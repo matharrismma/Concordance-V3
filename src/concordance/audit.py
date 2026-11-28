@@ -2114,15 +2114,22 @@ def _residual_params(value: str, residual: str, window: Optional[float]) -> Dict
     residual against the value itself, and the literal is the number claimed. That sum rounds to the value's own float
     and would swallow any residual below it (a value off by 2 at 1e20 would hold), and one figure's exact window grows
     with the value, so the sum is used only where it resolves the window to a part in a million. Everywhere else the
-    residual stands alone against 0 with no literal, written in millionths of the window so that numeric mode's own
-    1e-6 is that window: the same comparison, at the sympy precision the residual is worked in."""
+    residual stands alone with no literal, written in millionths of the window so that numeric mode's own 1e-6 is that
+    window: the same comparison, at the sympy precision the residual is worked in. It is sent as "1 + r" against 1
+    rather than "r" against 0 (2026-11-27) - the identical question, asked about a quantity of order one, because a
+    claim of zero cannot be judged by a relative window at all."""
     import math
     claimed = float(value)
     if window is not None and window >= 2 ** 20 * math.ulp(claimed):
         return {"numeric_expr": "(" + value + ") + (" + residual + ")", "claimed_value": claimed,
                 "claimed_literal": value}
-    return {"numeric_expr": "(" + residual + ") / (" + repr((window if window is not None else 1e-9) * 1e6) + ")",
-            "claimed_value": 0}
+    # OFF ZERO (2026-11-27): "1 + r" against "1", not "r" against "0". The question is identical -
+    # |r| <= 1e-6 * max(|1 + r|, 1), which is 1e-6 to thirteen figures - but it is asked about a
+    # quantity of order one, where a relative window means something. A claim of zero cannot be judged
+    # relatively ("no value is small relative to zero", PEP 485), and the flat absolute floor this line
+    # used to lean on is the same floor that confirmed "the Planck constant is 0".
+    return {"numeric_expr": "1 + (" + residual + ") / (" + repr((window if window is not None else 1e-9) * 1e6) + ")",
+            "claimed_value": 1}
 
 
 def _x_equation_solution(text: str):

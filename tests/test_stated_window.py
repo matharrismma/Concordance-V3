@@ -391,10 +391,18 @@ def test_a_stated_solution_is_the_claim_and_its_literal_is_the_claim():
 
 
 def test_where_the_sum_cannot_carry_the_residual_no_literal_is_sent():
+    """The load-bearing half is that NO literal is sent: nothing may widen this window.
+
+    The constant the residual is compared against moved from 0 to 1 on 2026-11-27. The residual is now sent as
+    "1 + r" against 1 instead of "r" against 0, because a claim of zero cannot be judged by a relative window at
+    all ("no value is small relative to zero", PEP 485) and the flat ABSOLUTE floor this comparison used to lean
+    on is the same floor that confirmed "the Planck constant is 0" on the live public door. The question asked is
+    unchanged to thirteen figures: |r| <= 1e-6 * max(|1 + r|, 1)."""
     for text in ("x^2 - 4 = 0 has solution x = 2", "x + 2 = 100000000000000000000 has solution x = 100000000000000000000.0",
                  "x^2 = 2 has solution x = 1.41421356237309510", "x + y = 2 and x - y = 0 has solution (1, 1)"):
         p = _packet(text)
-        assert "claimed_literal" not in p and p["claimed_value"] == 0
+        assert "claimed_literal" not in p, "nothing may widen the residual's own window"
+        assert p["claimed_value"] == 1 and p["numeric_expr"].startswith("1 + ("), p["numeric_expr"]
 
 
 # ── the moat's own literal cases ────────────────────────────────────────────────────────────────

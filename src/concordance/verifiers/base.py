@@ -315,7 +315,12 @@ def window_for(spec: Dict[str, Any], literal_key: str, default: float, unit_fact
     lit = spec.get(literal_key)
     if lit in (None, ""):
         return default, {}
-    exact = 1e-9 * max(1.0, abs(float(actual))) if actual is not None else 1e-9
+    # THE WINDOW IS THE SCALE OF THE QUANTITY, NEVER A FLAT FLOOR (2026-11-27). This was
+    # `1e-9 * max(1.0, abs(actual))`, a flat ABSOLUTE 1e-9 for anything below 1, and TEN verifiers take
+    # their default from here - physical_constants and units among them, whose quantities live far below 1
+    # in SI. So "the elementary charge is 0 coulombs" HELD on the live public door: a one-figure literal
+    # earns no stated window and fell onto a floor eleven orders wider than the charge itself.
+    exact = 1e-9 * abs(float(actual)) if actual is not None else 1e-9
     return stated_threshold(lit, default, exact, claimed=claimed, hedged=_exact_bool(spec.get("hedged"), "hedged", default=False),
                             unit_factor=unit_factor, literal_factor=literal_factor)
 

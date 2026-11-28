@@ -198,3 +198,4 @@ test_watchdog.py
 test_wordcraft.py
 test_log_scale.py
 test_certificate.py
+test_near_zero_window.py
