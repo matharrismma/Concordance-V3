@@ -44,7 +44,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
   Say what the thing is.
 - **Suite ≤ 60 s.** Anything slower goes behind `-m slow` (runs nightly).
 - **No new deps in the core.** stdlib HTTP. Optional extras are `math`, `signing` (cryptography + cbor2),
-  `scribe` (numpy), `schema`. Import them lazily inside the function that needs them.
+  `scribe` (numpy), `schema`, `time` (tzdata, pinned: one tz release on every machine). Import them lazily inside the function that needs them.
 - **Measure, then claim.** Every number in `README.md` or `MEASURED.md` comes from a tool in `tools/`. If you
   can't measure it, don't write it. Publish the negative result too (the mutation score is not 100% and says so).
 
@@ -71,7 +71,7 @@ deploy/           systemd unit (:8020), Caddy snippet, install.sh with gates and
 ## Daily loop
 
 ```bash
-pip install -e ".[math,scribe,signing,dev]"
+pip install -e ".[math,scribe,signing,time,dev]"
 PYTHONPATH=src python -m pytest -q                       # ≤ 60 s, must be green
 python tools/check.py                                    # every gate, the list CI runs: manifest, suite, benchmark
                                                          # (plain, --check, --json), schemas, vocab, unreached, closure, ruff

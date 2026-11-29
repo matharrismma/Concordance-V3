@@ -4,6 +4,23 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- One tz database on every machine, named in the record. `calendar_time.utc_offset` read zones through `zoneinfo`,
+  which takes the machine's own tz database: Linux and macOS ship one of whatever release the OS last updated to, and
+  Windows ships none, so the same claim (New York at UTC-4 on 4 July 2024) read HOLDS on Linux, macOS and a Windows
+  machine that had `tzdata`, and INCOMPLETE on Windows without it - found by `tools/seal_portability.py`'s first run on
+  four machines, the only verdict among 1,796 cases that differed. Zones now come only from the `tzdata` package,
+  pinned in a new `time` extra (`tzdata==2026.6`, IANA 2026f), never the machine's: without it the check declines
+  everywhere, naming the extra; a name that is not an IANA zone (a path among them) declines naming the release; and
+  the step's detail names the release (the seal keeps a step's detail, not its data; the data carries
+  `tz_database` too) so a receipt says which tz data it read. Every install line (CI,
+  `deploy/install.sh`, README, RUNBOOK, CLAUDE.md) adds `time`. A tz release is data that changes, so moving the pin
+  is a deliberate change of its own. As with any change to a verifier, calendar_time's memo entries miss once.
+- Seal portability. `tools/seal_portability.py` fingerprints every benchmark case the way the public door seals it
+  and compares machines; `.github/workflows/seal-portability.yml` runs it on Linux x86_64, Linux aarch64, Windows and
+  macOS arm64. Any verdict that differs fails; any seal that differs fails unless `tools/seal_portability_known.txt`
+  names it with its cause. Twelve are named: margins sealed from the C maths library's last bit (exp, a float power,
+  asin, erf, the normal quantile), which differs between platforms; the sealed record carrying no such bit is the
+  next change.
 - A certificate binds the claim's direction. `certificate.binds` bound a certificate to the inputs its check read, so
   a valid proof that 97 is prime under a claim that 97 is NOT prime bound as well as under the true claim; until
   cb7177a the engine read claimed_prime "false" as true and sealed exactly that receipt as HOLDS, and the stranger's

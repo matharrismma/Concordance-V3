@@ -54,7 +54,7 @@ rollback() {
     if git -C "$DEST" checkout -q --force "$was"; then
       put_benchmark_back || { echo "!! could not put $BENCHMARK back; a human must look"; code=3; }
       if ! git -C "$DEST" diff --quiet "$failed" "$was" -- pyproject.toml; then
-        ( cd "$DEST" && .venv/bin/pip install -q -e ".[math,scribe,signing,dev]" ) || { echo "!! the reinstall failed; a human must look"; code=3; }
+        ( cd "$DEST" && .venv/bin/pip install -q -e ".[math,scribe,signing,time,dev]" ) || { echo "!! the reinstall failed; a human must look"; code=3; }
       fi
     else
       echo "!! could not check out $was; a human must look"
@@ -124,7 +124,7 @@ fi
 cd "$DEST"
 [ -d .venv ] || python3 -m venv .venv
 .venv/bin/pip install -q --upgrade pip
-.venv/bin/pip install -q -e ".[math,scribe,signing,dev]"
+.venv/bin/pip install -q -e ".[math,scribe,signing,time,dev]"
 
 echo "== gates"
 PYTHONPATH=src .venv/bin/python -m pytest -q -p no:cacheprovider >/tmp/nh-v3-pytest.log 2>&1 || { tail -5 /tmp/nh-v3-pytest.log; rollback; }

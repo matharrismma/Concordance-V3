@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -e ".[math,scribe,signing,dev]"
+      - run: pip install -e ".[math,scribe,signing,time,dev]"
       - run: python tools/check.py   # the one gate list (it writes benchmark.json, uploaded below)
       - uses: actions/upload-artifact@v4
         with: {name: benchmark, path: benchmark.json}
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -e ".[math,scribe,signing,dev]"
+      - run: pip install -e ".[math,scribe,signing,time,dev]"
       - run: PYTHONPATH=src python -m pytest -q -m slow
       - run: PYTHONPATH=src python tools/mutate.py --sample 20 --seed 3 || true   # reported, not yet a hard gate
   integrations:

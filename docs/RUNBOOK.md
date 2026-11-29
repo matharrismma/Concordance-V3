@@ -1,7 +1,7 @@
 # Runbook
 
 ```bash
-pip install "concordance[math,scribe,signing]"
+pip install "concordance[math,scribe,signing,time]"
 python -m concordance serve --host 0.0.0.0 --port 8000     # HTTP API + MCP at /mcp
 python -m concordance mcp                                  # MCP over stdio
 ```

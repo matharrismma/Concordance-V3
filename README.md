@@ -7,7 +7,7 @@ For AI agents (MCP server, HTTP API, Python package) and for the people who have
 those agents produce.
 
 ```bash
-pip install "concordance[math,scribe]"      # stdlib core; sympy/numpy are optional extras
+pip install "concordance[math,scribe,time]" # stdlib core; sympy/numpy/tzdata are optional extras
 python -m concordance serve                 # http://127.0.0.1:8000  (MCP at /mcp)
 ```
 

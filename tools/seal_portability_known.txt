@@ -3,7 +3,9 @@
 # on every machine, compare says so and its line is deleted.
 #
 # Measured 2026-11-29, Windows AMD64 (MSVC runtime) against Linux x86_64 (glibc), both Python 3.14.4: 10 of 1,796
-# seals differ and no verdict does. Each differs only in the margin it seals (refutations.margin.used) and the trace
+# seals differ and no verdict does. CI's first run on four machines (Python 3.12) added two, on macOS arm64; per
+# machine against Linux x86_64: Linux aarch64 2 (the statistics interval), macOS arm64 4 (that pair and the
+# grating angle), Windows 8. Linux on 3.12 and on 3.14 sealed every case alike. Each differs only in the margin it seals (refutations.margin.used) and the trace
 # budget built from it (energy, worst_used): a value computed through the C maths library, whose last bit differs
 # between platforms. The cure is a sealed record that carries no such bit (exact or stated-precision numbers); until
 # then these seals are re-computable only on the platform that made them.
@@ -17,3 +19,5 @@ check:probability.normal_within_std:false#2497579229ea  # normal CDF Phi(k) - Ph
 check:probability.normal_within_std:true#5133bd531173  # normal CDF Phi(k) - Phi(-k) through the error function
 lighthouse:3937fc722441:statistics:correct#32c601c26369  # the 95% interval's normal quantile through the C maths library
 lighthouse:4bf6a769bd01:statistics:incorrect#0ba605dd7b3e  # the 95% interval's normal quantile through the C maths library
+check:photonics.grating_angle:false#175f3bf2c292  # grating angle d sin(theta) = m lambda through math.asin (macOS)
+check:photonics.grating_angle:true#1de24300bd35  # grating angle d sin(theta) = m lambda through math.asin (macOS)

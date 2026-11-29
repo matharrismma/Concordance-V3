@@ -86,7 +86,7 @@ def test_ci_gates_job_calls_check_py_and_keeps_no_second_list():
                         "tools/unreached.py", "tools/closure.py", "CORE_MODULES.txt", "ruff"):
         assert second_list not in gates_job, second_list
     run_lines = [ln.strip() for ln in gates_job.splitlines() if ln.strip().startswith("- run:")]
-    assert run_lines == ['- run: pip install -e ".[math,scribe,signing,dev]"',
+    assert run_lines == ['- run: pip install -e ".[math,scribe,signing,time,dev]"',
                          "- run: python tools/check.py   # the one gate list (it writes benchmark.json, uploaded below)"]
     assert gates_job.index("python tools/check.py") < gates_job.index("upload-artifact")
     assert "path: benchmark.json" in gates_job

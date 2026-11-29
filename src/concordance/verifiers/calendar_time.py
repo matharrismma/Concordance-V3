@@ -42,6 +42,7 @@ CAL_VERIFY packet shape (any subset of fields):
     }
 """
 from __future__ import annotations
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
@@ -180,7 +181,7 @@ def verify_duration_addition(spec: Dict[str, Any]) -> VerifierResult:
                     data)
 
 
-# ── IANA timezone math (Python stdlib zoneinfo) ────────────────────────
+# ── IANA timezone math (the pinned IANA tz database) ────────────────────────
 # Removed: verify_timezone_exists. Whether "America/New_York" is a valid
 # IANA tz name is a political/legal authority claim (the IANA committee
 # accepted the name) — it doesn't reduce to math. On the build queue at
@@ -188,6 +189,37 @@ def verify_duration_addition(spec: Dict[str, Any]) -> VerifierResult:
 #
 # Kept: verify_utc_offset. Given a tz, computing the UTC offset at a
 # datetime is mechanical math (DST rules + offset table), so it survives.
+#
+# ONE TZ DATABASE, NAMED (2026-11-29). The tz database is data that changes - a country moves its clocks and IANA
+# ships a new release - so a verdict about an offset is only as fixed as the release it read. Every machine must read
+# the same release, and the record must name it. Zones therefore come ONLY from the pinned `tzdata` package (the
+# `time` extra in pyproject.toml), never the machine's own database: Linux and macOS ship their own, of whatever
+# release the OS last updated to, and Windows ships none. Without the package this check declines, the same way on
+# every machine. tools/seal_portability.py found it: this verdict read HOLDS on Linux, macOS and a Windows laptop that
+# had tzdata, and INCOMPLETE on Windows without it.
+_TZ_KEY = re.compile(r"[A-Za-z0-9_+\-]+(?:/[A-Za-z0-9_+\-]+)*")   # IANA names; no dot, so never a path out
+
+
+def _pinned_zone(tz: str):
+    """(zone, IANA release) read from the pinned tzdata package alone, or (None, release) when it cannot be - the
+    release is None when the package is not installed."""
+    try:
+        import tzdata
+        from importlib import resources
+        from zoneinfo import ZoneInfo
+    except ImportError:
+        return None, None
+    release = str(getattr(tzdata, "IANA_VERSION", "") or "unknown")
+    if not _TZ_KEY.fullmatch(tz):
+        return None, release
+    path = resources.files("tzdata") / "zoneinfo"
+    for part in tz.split("/"):
+        path = path / part
+    try:
+        with path.open("rb") as fh:
+            return ZoneInfo.from_file(fh, key=tz), release
+    except (OSError, ValueError):            # no such zone, a directory, or not a zone file
+        return None, release
 
 
 def verify_utc_offset(spec: Dict[str, Any]) -> VerifierResult:
@@ -199,18 +231,13 @@ def verify_utc_offset(spec: Dict[str, Any]) -> VerifierResult:
     claimed_offset = spec.get("claimed_utc_offset_hours")
     if not tz or not iso or claimed_offset is None:
         return na(name)
-    try:
-        from zoneinfo import ZoneInfo
-    except ImportError:
-        return na(name)
-    try:
-        zi = ZoneInfo(tz)
-    except Exception:
-        # Cannot resolve the zone HERE — the IANA tz database is absent (the default on Windows
-        # without the `tzdata` package) or the name is unknown. Either way this is a cannot-check,
-        # NOT a verdict: our gap must never be sealed as a falsehood about the caller's claim, and
-        # it must not depend on which machine ran it. (Was a false BROKEN + a determinism leak.)
-        return na(name)
+    zi, release = _pinned_zone(tz)
+    if zi is None:
+        # A cannot-check, NOT a verdict: our gap must never be sealed as a falsehood about the caller's claim, and it
+        # must not depend on which machine ran it. (Was a false BROKEN, then a machine-dependent INCOMPLETE.)
+        if release is None:
+            return na(name, "the pinned IANA tz database is not installed here (the `time` extra: tzdata)")
+        return na(name, f"no zone named {tz!r} in IANA tz database {release}")
     try:
         dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
         if dt.tzinfo is None:
@@ -230,9 +257,13 @@ def verify_utc_offset(spec: Dict[str, Any]) -> VerifierResult:
         "actual_offset_hours": actual_offset,
         "claimed_offset_hours": co,
         "diff_hours": abs(actual_offset - co),
-        "source": "Python stdlib zoneinfo (IANA tz database)",
+        "tz_database": release,
+        "source": f"IANA tz database {release}, read from the pinned tzdata package",
     }
-    return band(name, actual_offset, co, tol, "offset_hours", data, fmt="{:+.2f}", unit="h")
+    r = band(name, actual_offset, co, tol, "offset_hours", data, fmt="{:+.2f}", unit="h")
+    # The release goes in the DETAIL, because the detail is what the sealed record keeps (receipts.py seals a step's
+    # status, detail and refutations, not its data): the receipt itself names the tz data its verdict read.
+    return VerifierResult(name=r.name, status=r.status, detail=f"{r.detail} (IANA tz database {release})", data=r.data)
 
 
 _RULES = [

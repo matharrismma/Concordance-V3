@@ -37,6 +37,7 @@ CONSUMERS: Set[str] = {
     "approximation.py:verify_get_close:m",
     "biology.py:verify_primer:merged",
     "biology.py:verify_primer:r",
+    "calendar_time.py:verify_utc_offset:r",       # status passed through; the tz release added to the detail
     "chess.py:verify_position:r",
     "computer_science.py:verify_runtime_complexity:b",
     "economics.py:verify_rule_of_72:r",
