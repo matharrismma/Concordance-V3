@@ -1,0 +1,19 @@
+# Seals that differ between machines today, each with its cause. tools/seal_portability.py compare fails on any
+# seal difference NOT listed here, and on any verdict difference at all. The list only shrinks: when a case agrees
+# on every machine, compare says so and its line is deleted.
+#
+# Measured 2026-11-29, Windows AMD64 (MSVC runtime) against Linux x86_64 (glibc), both Python 3.14.4: 10 of 1,796
+# seals differ and no verdict does. Each differs only in the margin it seals (refutations.margin.used) and the trace
+# budget built from it (energy, worst_used): a value computed through the C maths library, whose last bit differs
+# between platforms. The cure is a sealed record that carries no such bit (exact or stated-precision numbers); until
+# then these seals are re-computable only on the platform that made them.
+check:condensed_matter.phonon_occupation:false#45df63353a02  # Bose-Einstein occupation through math.exp / math.expm1
+check:condensed_matter.phonon_occupation:true#ec56fed25404  # Bose-Einstein occupation through math.exp / math.expm1
+check:ecology.trophic_efficiency:true#d770af23152c  # energy passed up the levels, float power eff ** levels
+golden:ecology:true#ff0e3ae57e5a  # energy passed up the levels, float power eff ** levels
+check:optics.critical_angle:false#98277b58d06e  # critical angle through math.asin
+check:optics.critical_angle:true#93b727e7b3c0  # critical angle through math.asin
+check:probability.normal_within_std:false#2497579229ea  # normal CDF Phi(k) - Phi(-k) through the error function
+check:probability.normal_within_std:true#5133bd531173  # normal CDF Phi(k) - Phi(-k) through the error function
+lighthouse:3937fc722441:statistics:correct#32c601c26369  # the 95% interval's normal quantile through the C maths library
+lighthouse:4bf6a769bd01:statistics:incorrect#0ba605dd7b3e  # the 95% interval's normal quantile through the C maths library

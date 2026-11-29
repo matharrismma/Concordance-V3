@@ -170,6 +170,7 @@ test_schema_covers_goldens.py
 test_schema_error.py
 test_schema_inputs.py
 test_scribe.py
+test_seal_portability.py
 test_si_units.py
 test_slotfill.py
 test_smith_chart.py

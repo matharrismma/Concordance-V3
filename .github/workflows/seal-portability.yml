@@ -1,0 +1,31 @@
+name: seal portability
+# Does every machine seal the same bytes? Each platform fingerprints every benchmark case the way the public door
+# seals it (tools/seal_portability.py emit); the last job compares them. Any verdict difference fails, and so does
+# any seal difference not listed with its cause in tools/seal_portability_known.txt.
+on: [push, pull_request]
+jobs:
+  emit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e ".[math,scribe,signing]"
+      - run: python tools/seal_portability.py emit seal-${{ matrix.os }}.json
+        env: {PYTHONPATH: src}
+      - uses: actions/upload-artifact@v4
+        with: {name: "seal-${{ matrix.os }}", path: "seal-${{ matrix.os }}.json"}
+  compare:
+    needs: emit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "seal-*", merge-multiple: true, path: seals}
+      - run: python tools/seal_portability.py compare seals/*.json
