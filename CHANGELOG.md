@@ -4,6 +4,14 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- The target's own installer runs the ship. `deploy/install.sh` started from the box's checkout is the deployed
+  commit's copy, and bash keeps reading that file after the checkout replaces it, so a change to the installer never
+  ran on its own first ship: 4fb6b23's install line gained the `time` extra, the started copy installed without it,
+  and the gate rolled the ship back. Once the target commit is checked out, the script now hands the rest of the ship
+  to that commit's copy (run from `<DEST>.install.sh`, beside the checkout, which no checkout or rollback reaches),
+  once, and only when it differs from the started copy and `bash -n` parses it; the record the started copy made
+  stays, so a failure still rolls back to what the ship replaced. The first ship that carries this still runs the
+  copy already deployed; every later change to the installer runs on its own first ship.
 - One tz database on every machine, named in the record. `calendar_time.utc_offset` read zones through `zoneinfo`,
   which takes the machine's own tz database: Linux and macOS ship one of whatever release the OS last updated to, and
   Windows ships none, so the same claim (New York at UTC-4 on 4 July 2024) read HOLDS on Linux, macOS and a Windows

@@ -6,7 +6,8 @@
 #
 # What it does: clone/pull /home/nh/concordance-3 at the tag or branch in $REF (default: main), build the venv, run the
 # gates (suite + benchmark --check + schema --check), install nh-v3.service, restart, health-check on :8020, then hold
-# past WatchdogSec. Any failure on the way puts the previous commit and unit back in place and restarts.
+# past WatchdogSec. Any failure on the way puts the previous commit and unit back in place and restarts. Once the new
+# commit is checked out, the rest of the ship runs from THAT commit's copy of this script (THE TARGET'S OWN INSTALLER).
 set -euo pipefail
 REF="${REF:-main}"
 DEST="${DEST:-/home/nh/concordance-3}"
@@ -99,7 +100,8 @@ if [ -d "$DEST/.git" ]; then
 fi
 # A record with a sha is a run that did not finish: what it replaced is still what a rollback must go back to.
 if [ -f "$RECORD/sha" ]; then
-  echo "== an earlier run did not finish: keeping what it recorded"
+  if [ -n "${NH_V3_HANDED_OVER:-}" ]; then echo "== keeping what the copy that started this ship recorded"
+  else echo "== an earlier run did not finish: keeping what it recorded"; fi
 else
   rm -rf "$RECORD" "$RECORD.new"
   mkdir "$RECORD.new"
@@ -120,6 +122,21 @@ if [ -d "$DEST/.git" ]; then
   put_benchmark_back
 else
   git clone -q --branch "$REF" "$REPO" "$DEST"
+fi
+
+# THE TARGET'S OWN INSTALLER (2026-11-29). Everything above ran from the copy that was started, and from the checkout
+# that is the deployed commit's: bash keeps reading the file it opened after the checkout replaces it. So a change to
+# this file never ran on its own first ship - 4fb6b23's install line gained `time`, the started copy installed without
+# it, and the gate rolled the ship back. From here the checked-out commit's copy runs, once, started over: the record
+# above stays, so its rollback still goes back to what this ship replaced. It runs from a copy beside the checkout, which
+# no checkout or rollback reaches, and only once `bash -n` has parsed it: exec fires no EXIT trap, so past it only the
+# new copy can roll back.
+own="$DEST/deploy/install.sh"
+if [ -z "${NH_V3_HANDED_OVER:-}" ] && [ -f "$own" ] && ! cmp -s "$own" "${BASH_SOURCE[0]:-}"; then
+  cp "$own" "$DEST.install.sh"
+  bash -n "$DEST.install.sh"
+  echo "== handing over to $REF's own installer"
+  exec env NH_V3_HANDED_OVER=1 REF="$REF" DEST="$DEST" REPO="$REPO" PORT="$PORT" bash "$DEST.install.sh"
 fi
 cd "$DEST"
 [ -d .venv ] || python3 -m venv .venv

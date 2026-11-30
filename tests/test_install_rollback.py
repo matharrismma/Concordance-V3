@@ -454,3 +454,91 @@ def test_a_first_install_that_fails_keeps_its_checkout_and_takes_its_unit_away(t
     done = box.run()
     assert done.returncode == 1, done.stdout + done.stderr
     assert box.dest.is_dir() and not box.unit.exists() and not box.record.exists()
+
+
+# ── the target's own installer ───────────────────────────────────────────────────────────────────────
+# Run from the box's checkout, install.sh is the DEPLOYED commit's copy, and bash keeps reading it after the checkout
+# replaces it: 4fb6b23's first ship ran ecd3f36's install line, without the `time` extra it had just gained, and its gate
+# rolled it back. Past the checkout the target commit's own copy must run the rest of the ship.
+STARTED_LINE = '\n.venv/bin/pip install -q -e ".[math,scribe,signing,time,dev]"\n'
+OWN_LINE = '\n.venv/bin/pip install -q -e ".[math,scribe,signing,time,dev,the-targets-own]"\n'
+
+
+def installer(change=None) -> str:
+    text = INSTALL.read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert text.count(STARTED_LINE) == 1, "the install line these tests change has moved"
+    return change(text) if change else text
+
+
+def with_installer(template: Path, tmp: Path, text: str) -> Path:
+    """The template, with one more commit on origin's main: the target carries its own deploy/install.sh."""
+    home = tmp / "own" / "home"
+    shutil.copytree(template, home)
+    work = home / "concordance-3"
+    old = git(work, "rev-parse", "HEAD")
+    git(work, "fetch", "-q", "origin")
+    git(work, "reset", "-q", "--hard", "origin/main")
+    put(work / "deploy" / "install.sh", text)
+    git(work, "add", "deploy/install.sh")
+    git(work, "commit", "-q", "-m", "the target's own installer")
+    git(work, "push", "-q", "origin", "main")
+    git(work, "reset", "-q", "--hard", old)
+    return home
+
+
+def own_box(template, tmp_path, text) -> Box:
+    return Box(with_installer(template, tmp_path, text), tmp_path)
+
+
+def test_the_target_commits_own_installer_runs_the_rest_of_the_ship(template, tmp_path):
+    target = installer(lambda t: t.replace(STARTED_LINE, OWN_LINE))
+    box = own_box(template, tmp_path, target)
+    seals = box.seals()
+    done = box.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("== handing over to main's own installer") == 1             # once, and not again
+    assert "keeping what the copy that started this ship recorded" in done.stdout
+    assert "pip install -q -e .[math,scribe,signing,time,dev,the-targets-own]" in box.log   # the target's line ran
+    assert "pip install -q -e .[math,scribe,signing,time,dev]" not in box.log               # the started copy's did not
+    assert box.code() == "new\n" and box.unit.read_text(encoding="utf-8") == box.new_unit
+    assert not box.record.exists() and box.seals() == seals
+    assert Path(f"{box.dest}.install.sh").read_text(encoding="utf-8") == target          # it ran from a copy of exactly that
+
+
+def test_a_ship_that_fails_after_the_hand_over_goes_back_to_what_the_started_copy_recorded(template, tmp_path):
+    box = own_box(template, tmp_path, installer(lambda t: t.replace(STARTED_LINE, OWN_LINE)))
+    before = box.kept()
+    box.set("fail_pytest")
+    done = box.run()
+    assert "== handing over" in done.stdout
+    rolled_back(box, done, before)          # the old commit and unit, though the copy that rolled back came from the new one
+
+
+@pytest.mark.slow
+def test_an_installer_that_does_not_parse_is_never_handed_over(template, tmp_path):
+    box = own_box(template, tmp_path, installer(lambda t: t + "\nif then (\n"))
+    before = box.kept()
+    done = box.run()
+    assert "== handing over" not in done.stdout
+    rolled_back(box, done, before)          # the started copy, its trap still set, rolled back
+
+
+@pytest.mark.slow
+def test_an_installer_the_same_as_the_started_copy_is_not_handed_over(template, tmp_path):
+    box = own_box(template, tmp_path, installer())
+    done = box.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "== handing over" not in done.stdout and not Path(f"{box.dest}.install.sh").exists()
+    assert box.code() == "new\n" and not box.record.exists()
+
+
+@pytest.mark.slow
+def test_a_first_install_hands_over_to_the_cloned_commits_own_installer(template, tmp_path):
+    box = Box(with_installer(template, tmp_path, installer(lambda t: t.replace(STARTED_LINE, OWN_LINE))), tmp_path,
+              previous_unit=False)
+    remove(box.dest)
+    done = box.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("== handing over") == 1
+    assert "pip install -q -e .[math,scribe,signing,time,dev,the-targets-own]" in box.log
+    assert box.code() == "new\n" and box.unit.exists() and not box.record.exists()
