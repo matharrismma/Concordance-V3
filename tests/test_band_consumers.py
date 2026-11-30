@@ -68,6 +68,8 @@ CONSUMERS: Set[str] = {
     "physics.py:verify_conservation:merged",
     "physics.py:verify_named_conservation:r",
     "physics.py:verify_named_conservation:result",
+    "photonics.py:verify_latency_reduction:r",          # a MISMATCH that IS the speed gain says so; else passed through
+    "photonics.py:verify_otdr_bidirectional_loss:r",    # a MISMATCH that IS one direction says so; else passed through
     "public_finance.py:verify_abatement_schedule:r",
     "retrieval.py:verify_recall_of_known:r",
     "spec.py:prove:r_false",

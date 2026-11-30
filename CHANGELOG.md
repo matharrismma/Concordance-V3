@@ -4,6 +4,25 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- Fiber timing, the hollow core and the OTDR: nine photonics checks. A hollow-core fiber carries light in air (group
+  index about 1.003 against 1.468 in silica), which total internal reflection cannot hold - `optics.critical_angle`
+  reads an air core BROKEN, "no TIR" - and the engine had no check for what does. `photonics.propagation_delay`
+  (t = n_g L / c: 4.90 us per km in glass, 3.35 in hollow core), `latency_reduction` (1 - n_g/n_ref, a fraction: hollow
+  core cuts the delay 31.7% and raises the speed 46.4%, so a claim that IS the speed gain n_ref/n_g - 1, the "47% lower
+  latency" headline among them, is refused with that said; a percent is refused as not a fraction),
+  `thermal_delay_drift` (TCD L dT), and `antiresonance` (a membrane's resonances lambda_m = 2 t sqrt(n^2 - 1) / m,
+  between which a hollow core guides; it locates a resonance, it does not price a loss). For the OTDR:
+  `otdr_distance` (c t / (2 n_g): a hollow-core fault 10 km out, read with the glass IOR, is shown at 6.83 km),
+  `otdr_resolution` (c tau / (2 n_g)), `otdr_range` (c / (2 n_g f_rep)), `otdr_bidirectional_loss` (the mean of the two
+  one-way readings, each of which carries half the backscatter step across the joint, so a claim that is one direction
+  alone is refused with that said: a joint into hollow core, whose backscatter is some 30-46 dB weaker, reads about
+  +15 dB one way and a gain the other) and `otdr_reflectance` (BC_1ns + 10 log10(tau / 1 ns) + 10 log10(10^(H/5) - 1);
+  dropping the "- 1" misreads a 1 dB peak by 4.3 dB). Each claim is judged by band() at its default window, or at the
+  window its own literal earns (`claimed_literal`, `hedged`); the resonance order is read by THE RULE.
+  `tests/test_fiber_checks.py` (45). No benchmark case reaches them, for the reason the explicit formula gave: a golden
+  pair grows the cited 1,796, so `tools/unreached.py` lists each with that reason and they join at the next benchmark
+  version. `docs/schemas.json` is left as it was, as then; the live schema is derived from the code and takes the new
+  fields (pinned in the tests).
 - The target's own installer runs the ship. `deploy/install.sh` started from the box's checkout is the deployed
   commit's copy, and bash keeps reading that file after the checkout replaces it, so a change to the installer never
   ran on its own first ship: 4fb6b23's install line gained the `time` extra, the started copy installed without it,

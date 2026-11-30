@@ -6,6 +6,9 @@ import ast, json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Reasons a function may stay unreached, stated: policy (no code execution), data-bound (needs the .org
 # corpus / Strong's / WordNet / the combat grammar), or over the wall-clock budget. Anything else is a gap.
+_FIBER = ("added after benchmark v2.2.0 froze (2026-11-30): tests/test_fiber_checks.py runs it in the suite; a "
+          "golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins at the "
+          "next benchmark version")
 ALLOWED = {
     "computer_science.static_termination": "policy: executes caller code",
     "computer_science.functional_correctness": "policy: executes caller code",
@@ -26,6 +29,15 @@ ALLOWED = {
     "number_theory.explicit_formula": "added after benchmark v2.2.0 froze (2026-11-26): tests/test_explicit_formula.py "
                                       "runs it in the suite; a golden case grows the cited 1,796 and the measurements "
                                       "MEASURED.md takes over them, so it joins at the next benchmark version",
+    "photonics.propagation_delay": _FIBER,
+    "photonics.latency_reduction": _FIBER,
+    "photonics.thermal_delay_drift": _FIBER,
+    "photonics.antiresonance": _FIBER,
+    "photonics.otdr_distance": _FIBER,
+    "photonics.otdr_resolution": _FIBER,
+    "photonics.otdr_range": _FIBER,
+    "photonics.otdr_bidirectional_loss": _FIBER,
+    "photonics.otdr_reflectance": _FIBER,
 }
 env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), CONCORDANCE_MEMO="0")   # a measurement is never served from the bucket
 subprocess.run([sys.executable, "-m", "coverage", "run", "--include=src/concordance/verifiers/*",

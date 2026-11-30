@@ -547,6 +547,7 @@ ALLOWED: Dict[Tuple[str, str], Tuple[Set[str], str]] = {
     ("verifiers/periodic_table.py", "verify_molar_mass"): ({LIT}, "window_for"),
     ("verifiers/physical_constants.py", "verify_physical_constant"): ({LIT}, "window_for, against the claim as written"),
     ("verifiers/physics.py", "verify_kinetic_energy_basic"): ({"claimed_kinetic_energy_as_written"}, "window_for"),
+    ("verifiers/photonics.py", "_stated_band"): ({LIT}, "window_for, against the claim each fiber and OTDR check compares"),
     ("verifiers/scale_base.py", "compare"): ({"as_written", "hedged"}, "stated_threshold, with the unit factor as literal_factor"),
     ("verifiers/units.py", "verify_conversion"): ({LIT}, "window_for"),
     # audit.py's reads at extraction build the literal from the claim: each takes the literal from the same match as the value
