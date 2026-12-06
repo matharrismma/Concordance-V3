@@ -44,9 +44,10 @@ ECON_VERIFY packet shape (any subset):
 """
 from __future__ import annotations
 import math
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
+from . import product_law as _law  # one law behind every value that is a product of powers
 
 
 def verify_simple_interest(spec: Dict[str, Any]) -> VerifierResult:
@@ -139,6 +140,9 @@ def verify_future_value(spec: Dict[str, Any]) -> VerifierResult:
     return band(name, actual, c, tol, "fv", data, fmt="{:,.4f}")
 
 
+_RULE_OF_72 = _law.Form(72, ("rate_percent", -1))
+
+
 def verify_rule_of_72(spec: Dict[str, Any]) -> VerifierResult:
     """Years to double ≈ 72 / rate_percent"""
     name = "economics.rule_of_72"
@@ -152,23 +156,62 @@ def verify_rule_of_72(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "rate_percent and claimed_doubling_years must be numeric")
     if rp <= 0:
         return error(name, f"rate_percent must be > 0, got {rp}")
-    actual = 72.0 / rp
-    tol = clamp_tol(spec, "tolerance", 0.5)
-    data = {"rate_percent": rp, "actual_doubling_years": round(actual, 2),
-            "claimed_doubling_years": c, "formula": "years ≈ 72 / rate_percent"}
-    # THE ONE RULE (2026-10-08, H6): "doubles in about 10 years" at 7% (10.29) holds by its hedge; a bare "10"
-    # states one figure and no hedge, so it is judged exactly and told how to say it.
-    if spec.get("claimed_doubling_years_as_written"):
-        from .base import window_for
-        tol, info = window_for(spec, "claimed_doubling_years_as_written", tol, 1.0, actual, claimed=c)
-        data.update(info)
-    r = band(name, actual, c, tol, "doubling_years", data, fmt="{:.2f}", unit="years")
-    if r.status != "MISMATCH":
+    inputs = {"rate_percent": rate_pct}
+    actual = _RULE_OF_72.value(**inputs)
+    flat = clamp_tol(spec, "tolerance", 0.5)
+    written = spec.get("claimed_doubling_years_as_written")
+
+    def reading(c: float, of: Dict[str, Any]) -> VerifierResult:
+        """The verdict on one stated figure. `of` holds the figure as written and its hedge, as a spec does: the claim's
+        own spec, or the same spec with a wording that the advice below is about to offer."""
+        written = of.get("claimed_doubling_years_as_written")
+
+        def judged(rounding: Optional[float] = None, settled: bool = False) -> VerifierResult:
+            tol = flat
+            data = {"rate_percent": rp, "actual_doubling_years": round(actual, 2),
+                    "claimed_doubling_years": c, "formula": "years ≈ 72 / rate_percent",
+                    "shared_law": _law.law(doubling_years=_RULE_OF_72)}
+            # THE ONE RULE (2026-10-08, H6): "doubles in about 10 years" at 7% (10.29) holds by its hedge; a bare "10"
+            # states one figure and no hedge, so it is judged exactly and told how to say it.
+            if written:
+                from .base import window_for
+                tol, info = window_for(of, "claimed_doubling_years_as_written", flat, 1.0, actual, claimed=c,
+                                       rounding=rounding)
+                data.update(info)
+            if settled:                     # the exact forms hold the claim: the stated window, widened to admit it
+                tol, data["settled_exactly"] = max(tol, abs(actual - c)), True
+            return band(name, actual, c, tol, "doubling_years", data, fmt="{:.2f}", unit="years")
+
+        # THE DOUBLES' VERDICT ON A STATED CLAIM IS OPENED AGAIN ON THE EXACT FORMS (verifiers/product_law.py)
+        return _law.opened_again(judged(), _RULE_OF_72, inputs, written, of.get("hedged"), c, lambda: judged(0.0, True))
+
+    r = reading(c, spec)
+    got = r.data or {}
+    if r.status != "MISMATCH" or got.get("settled_exactly"):
         return r
-    how = ((f" — '{spec['claimed_doubling_years_as_written']}' states one figure and no hedge, so it is judged "
-            f"exactly; 'about {c:g} years' or '{actual:.1f} years' would hold")
-           if spec.get("claimed_doubling_years_as_written") and tol < 0.5
-           and not data.get("literal_not_the_claim") else "")
+    window = got.get("band") or {}                  # the band the engine drew, not a tolerance a caller sent
+    tol = window["tolerance"] if "tolerance" in window else flat
+    if not written or tol >= 0.5 or got.get("literal_not_the_claim"):
+        return mismatch(name, r.detail, r.data)
+    # THE ADVICE SAYS ONLY WHAT IS TRUE OF THIS CLAIM (2026-12-04). It was one sentence for every refusal: that the
+    # claim states one figure and no hedge and is judged exactly, and that 'about <claimed>' or the value to one
+    # decimal would hold. Taken apart and checked, 1,365 of 1,374 such sentences held a false statement: '10.30'
+    # states four figures, a hedged claim has a hedge, and 'about 71.4 years' at 1% does not hold. So the figures, the
+    # hedge and the window are read from what this claim's own band recorded, and a wording is offered only once the
+    # check itself, asked that wording, confirms it.
+    figures, hedged = got["stated_sigfigs"], bool(got.get("hedged"))
+    stated = (f"'{written}' states {'one figure' if figures == 1 else f'{figures} figures'} and "
+              f"{'a hedge' if hedged else 'no hedge'}, so it is judged "
+              f"{'exactly' if figures == 1 and not hedged else f'to within {tol:g}'}")
+    wordings = []
+    if reading(c, {**spec, "hedged": True}).status == "CONFIRMED":
+        wordings.append(f"'about {written} years'")
+    for places in (1, 2, 3):        # 10.3 at 7%; below one year a single decimal states one figure, and 0.72 holds
+        value = f"{actual:.{places}f}"
+        if reading(float(value), {**spec, "claimed_doubling_years_as_written": value, "hedged": False}).status == "CONFIRMED":
+            wordings.append(f"'{value} years'")
+            break
+    how = f" — {stated}" + (f"; {' or '.join(wordings)} would hold" if wordings else "")
     return mismatch(name, r.detail + how, r.data)
 
 

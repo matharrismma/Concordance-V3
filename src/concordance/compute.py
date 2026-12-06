@@ -19,6 +19,10 @@ import re
 from typing import Optional
 
 # ── unit conversion — factor to a base unit per dimension (L=meter, M=gram, V=liter, T=second) ──
+# Each factor is the unit's definition, written out in full. An ounce is a sixteenth of a pound of 453.59237 g. A US
+# gallon is 231 cubic inches of 2.54 cm, which is 3.785411784 L, and a quart, a pint, a cup, a tablespoon and a
+# teaspoon are its 4th, 8th, 16th, 256th and 768th. Until 2026-12-04 those seven were cut to six to eight figures:
+# "1 gallon = 3.785411784 liters" was refuted, and "1 gallon = 16.000000 cups" was.
 _UNITS = {
     "meter": ("L", 1.0), "meters": ("L", 1.0), "metre": ("L", 1.0), "m": ("L", 1.0),
     "kilometer": ("L", 1000.0), "kilometers": ("L", 1000.0), "km": ("L", 1000.0),
@@ -33,18 +37,18 @@ _UNITS = {
     "microgram": ("M", 1e-6), "micrograms": ("M", 1e-6), "mcg": ("M", 1e-6),
     "kilogram": ("M", 1000.0), "kilograms": ("M", 1000.0), "kg": ("M", 1000.0),
     "pound": ("M", 453.59237), "pounds": ("M", 453.59237), "lb": ("M", 453.59237), "lbs": ("M", 453.59237),
-    "ounce": ("M", 28.349523), "ounces": ("M", 28.349523), "oz": ("M", 28.349523),
+    "ounce": ("M", 28.349523125), "ounces": ("M", 28.349523125), "oz": ("M", 28.349523125),
     "ton": ("M", 907184.74), "tons": ("M", 907184.74),
     "liter": ("V", 1.0), "liters": ("V", 1.0), "litre": ("V", 1.0), "l": ("V", 1.0),
     "milliliter": ("V", 0.001), "milliliters": ("V", 0.001), "ml": ("V", 0.001),
-    "gallon": ("V", 3.785411), "gallons": ("V", 3.785411),
-    "quart": ("V", 0.946353), "quarts": ("V", 0.946353),
-    "pint": ("V", 0.473176), "pints": ("V", 0.473176),
-    "cup": ("V", 0.236588), "cups": ("V", 0.236588),
+    "gallon": ("V", 3.785411784), "gallons": ("V", 3.785411784),
+    "quart": ("V", 0.946352946), "quarts": ("V", 0.946352946),
+    "pint": ("V", 0.473176473), "pints": ("V", 0.473176473),
+    "cup": ("V", 0.2365882365), "cups": ("V", 0.2365882365),
     # culinary / canning volume (US) — the kitchen conversions a homestead family actually asks for
     # (live 2026-08-31: "how many teaspoons in a tablespoon" fell through to a dictionary card). tsp x3 = tbsp.
-    "tablespoon": ("V", 0.01478676), "tablespoons": ("V", 0.01478676), "tbsp": ("V", 0.01478676),
-    "teaspoon": ("V", 0.00492892), "teaspoons": ("V", 0.00492892), "tsp": ("V", 0.00492892),
+    "tablespoon": ("V", 0.01478676478125), "tablespoons": ("V", 0.01478676478125), "tbsp": ("V", 0.01478676478125),
+    "teaspoon": ("V", 0.00492892159375), "teaspoons": ("V", 0.00492892159375), "tsp": ("V", 0.00492892159375),
     "second": ("T", 1.0), "seconds": ("T", 1.0), "sec": ("T", 1.0),
     "minute": ("T", 60.0), "minutes": ("T", 60.0), "min": ("T", 60.0),
     "hour": ("T", 3600.0), "hours": ("T", 3600.0), "hr": ("T", 3600.0),

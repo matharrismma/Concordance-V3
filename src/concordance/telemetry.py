@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List
+
+from . import clock as _clock
 
 _MAX_STR = 140
 
@@ -25,7 +26,7 @@ def _path() -> Path:
 def record(action: str, surface: str = "secular", **detail: Any) -> None:
     """Append one activity event. Best-effort — swallows all errors."""
     try:
-        ev: Dict[str, Any] = {"t": int(time.time()), "action": action, "surface": surface}
+        ev: Dict[str, Any] = {"t": int(_clock.now()), "action": action, "surface": surface}
         for k, v in detail.items():
             if isinstance(v, str) and len(v) > _MAX_STR:
                 v = v[:_MAX_STR] + "…"

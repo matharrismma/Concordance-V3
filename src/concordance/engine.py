@@ -15,10 +15,9 @@ Ported from 1.0 src/concordance_engine/engine.py — logic faithful, names neutr
 """
 from __future__ import annotations
 
-import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import verifiers as _verifiers
+from . import clock as _clock, verifiers as _verifiers
 from .config import EngineConfig
 from .domains import load_domain_validator
 from .gates import ok, quarantine, reject
@@ -224,7 +223,7 @@ def _run_validation(packet: Dict[str, Any], *, now_epoch: Optional[int],
     wait_s = max(_scope_seconds(scope), packet_wait)
     created = int(packet.get("created_epoch") or 0)
     if now_epoch is None:
-        now_epoch = int(time.time())
+        now_epoch = int(_clock.now())
     elapsed = max(0, now_epoch - created)
     if created == 0:
         gate_results.append(quarantine("WAIT", "created_epoch missing"))

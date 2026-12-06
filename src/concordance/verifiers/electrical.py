@@ -18,6 +18,13 @@ Checks performed:
   * electrical.rc_time_constant
       τ = R·C (seconds). Capacitor voltage v(t) = V·(1 - e^(-t/τ)).
       Given R, C, and t, the claimed fraction-of-final must match.
+  * electrical.loaded_gain
+      A = mu·R/(r + R): a source of open-circuit gain mu behind the resistance r inside it, into a load R.
+      All three fix it; with one missing, a claim above mu is false and any other is left open, the
+      missing fact and the proved limit named.
+  * electrical.miller_input_capacitance
+      C_in = C_i + C_f·(1 + A). Without the gain A the claim is held to the floor C_i + C_f (and, with
+      the open-circuit gain, to a ceiling) and otherwise left open.
   * electrical.reflection_coefficient — THE SMITH CHART'S OWN MAP, in its literal domain
       z = Z/Z0 (complex), Γ = (z − 1)/(z + 1), z = (1 + Γ)/(1 − Γ); |Γ| ≤ 1 for a passive load,
       VSWR = (1 + |Γ|)/(1 − |Γ|), return loss = −20·log10|Γ|. Given Z (re, im) and Z0, the claimed
@@ -27,6 +34,9 @@ Checks performed:
 ELEC_VERIFY packet shape (any subset of fields):
     {
       "voltage_V": 12.0, "current_A": 0.5, "resistance_ohm": 24.0,
+
+      "open_circuit_gain": 20, "output_resistance_ohm": 10000, "load_ohm": 30000, "claimed_loaded_gain": 15,
+      "miller_input_F": 3e-12, "miller_feedback_F": 8e-12, "miller_gain": 14, "claimed_miller_input_F": 123e-12,
 
       "power_W_claim": 6.0,
 
@@ -56,6 +66,184 @@ def _band(name: str, actual: float, claimed: float, what: str, data: Dict[str, A
           rel_tol: float = 1e-3, abs_tol: float = 1e-6, unit: str = ""):
     """The band every true claim must lie in: ±max(abs_tol, rel_tol·|actual|) around the recomputed value."""
     return band(name, actual, claimed, max(abs_tol, rel_tol * abs(actual)), what, data, unit=unit)
+
+
+from .base import bound, limit_in  # the one-sided limit an open claim is held to, and a limit handed in as an input
+
+
+# -- A STAGE WITH A FACT MISSING (2026-12-03) --------------------------------------------------------------------------
+# An amplifying stage is a source of open-circuit gain mu behind the resistance inside it, working into a load: the
+# load and that resistance divide the output, so the gain is A = mu * R / (r + R). A triode stage is this with its
+# amplification factor and plate resistance, and so is any amplifier's output into a load. Its output also reaches
+# back to its input through whatever capacitance joins the two, and that capacitance is seen 1 + A times over (Miller,
+# 1920): C_in = C_i + C_f * (1 + A). Each claim is fixed only when every fact in its formula is given. With one
+# missing, these two checks answer as geometry.quadrilateral_area does: a claim outside the limit the given facts
+# prove is a MISMATCH, false whatever the missing fact is; any other is NOT_APPLICABLE, with the missing fact (`need`)
+# and the proved limit (`limit`) named, and derivation._reduce_domain_results keeps the step from CONFIRMED.
+# The window is the scale of the quantity (rel_tol * actual), never a flat floor: a capacitance is 1e-12 of a farad.
+# A LIMIT HANDED ON. The gain that multiplies the capacitance may itself be open: a stage whose load is missing proves
+# only "above 0, below mu". An input named in LIMIT_INPUTS can be handed as that proved limit in place of a value
+# (the field `<name>_limit`, read with base.limit_in), by a caller or by a bind whose source is an open claim
+# (derivation.verify_derivation carries it only into an input named here). A limit refutes; it never confirms.
+LIMIT_INPUTS = ("miller_gain",)
+_STAGE_FACTS = (("open_circuit_gain", "the open-circuit gain"), ("output_resistance_ohm", "the resistance inside the source"),
+                ("load_ohm", "the load"))
+
+
+def _optional(value: Any) -> Any:
+    return None if value is None else float(value)
+
+
+def verify_loaded_gain(spec: Dict[str, Any]) -> VerifierResult:
+    """A = mu * R / (r + R): open_circuit_gain mu, output_resistance_ohm r (zero for an ideal source), load_ohm R, and
+    claimed_loaded_gain, the SIZE of the gain (no sign is read). All three facts fix it. With mu given and the load or
+    the resistance missing, the gain is above zero and never above mu, so a claim above mu is false whatever the
+    missing fact is. Without mu nothing limits it from above.
+      ELEC_VERIFY: {"open_circuit_gain": 20, "output_resistance_ohm": 10000, "load_ohm": 30000,
+                    "claimed_loaded_gain": 15}"""
+    name = "electrical.loaded_gain"
+    try:
+        claimed = float(spec.get("claimed_loaded_gain"))
+        mu = _optional(spec.get("open_circuit_gain"))
+        inside = _optional(spec.get("output_resistance_ohm"))
+        load = _optional(spec.get("load_ohm"))
+    except (TypeError, ValueError, OverflowError):
+        return error(name, "the claimed gain and each fact given must be numeric")
+    if mu is not None and not (math.isfinite(mu) and mu > 0):
+        return error(name, "open_circuit_gain must be positive and finite")
+    if inside is not None and not (math.isfinite(inside) and inside >= 0):
+        return error(name, "output_resistance_ohm must be zero or more, and finite")
+    if load is not None and not (math.isfinite(load) and load > 0):
+        return error(name, "load_ohm must be positive and finite")
+    if claimed < 0:
+        return error(name, "claimed_loaded_gain is the size of the gain: this check reads no sign, so send it without one")
+    data: Dict[str, Any] = {"formula": "A = mu * R / (r + R)"}
+    rel_tol = clamp_tol(spec, "tolerance_relative", 1e-3)
+    if mu is not None and inside is not None and (load is not None or inside == 0):
+        actual = mu if inside == 0 else mu * (load / (inside + load))
+        return band(name, actual, claimed, rel_tol * actual, "gain", dict(data, open_circuit_gain=mu))
+    # A fact is missing. The limit the given facts prove is all that can be judged.
+    if not math.isfinite(claimed) or claimed == 0:
+        return mismatch(name, f"claimed gain {claimed:g}: the size of a stage's gain is above zero and finite", data)
+    given = {"open_circuit_gain": mu, "output_resistance_ohm": inside, "load_ohm": load}
+    missing = [(k, words) for k, words in _STAGE_FACTS if given[k] is None]
+    need = " with ".join(k for k, _ in missing)
+    ask = ("What is " if len(missing) == 1 else "What are ") + " and ".join(words for _, words in missing) + "?"
+    limit: Dict[str, Any] = {"what": "gain", "above": 0.0}
+    if mu is None:
+        limit["holds_for"] = "every stage: no open-circuit gain was given to limit it from above"
+        room = f"The gain is above 0 and nothing given limits it from above; claimed {claimed:,.6g} is within that"
+    else:
+        over = bound(name, claimed, mu, "max", "claimed gain", data, tol=rel_tol * mu)
+        if over.status == "MISMATCH":
+            return mismatch(name, f"claimed gain {claimed:,.6g} is above {mu:,.6g}, the open-circuit gain, which the gain "
+                                  f"into a load never passes: false whatever {' and '.join(w for _, w in missing)} "
+                                  f"{'is' if len(missing) == 1 else 'are'}", over.data)
+        if over.status != "CONFIRMED":
+            return over
+        limit.update({"below" if inside is not None else "at_most": mu,
+                      "reached": ("by no load: the gain nears it as the load grows" if inside is not None
+                                  else "only with no resistance inside the source"),
+                      "holds_for": "every value of " + " and ".join(k for k, _ in missing)})
+        room = f"The gain is above 0 and never above {mu:,.6g}; claimed {claimed:,.6g} is within that"
+    return na(name, f"the gain into a load needs three facts and {('none was', 'one was', 'two were')[3 - len(missing)]} given. "
+                    f"Missing: {need}. {room}: neither confirmed nor refuted",
+              dict(data, limit=limit, need=need, framing_question=ask,
+                   example={"open_circuit_gain": 20, "output_resistance_ohm": 10000, "load_ohm": 30000,
+                            "claimed_loaded_gain": 15}))
+
+
+def verify_miller_input_capacitance(spec: Dict[str, Any]) -> VerifierResult:
+    """C_in = C_i + C_f * (1 + A): miller_input_F C_i from the input to the common side, miller_feedback_F C_f from the
+    input to the output, miller_gain A the size of the inverting gain, and claimed_miller_input_F. With the gain given
+    the claim is judged. Without it, C_in is at least C_i + C_f (no gain at all), and with open_circuit_gain mu given
+    it is at most C_i + C_f * (1 + mu), since no stage has more gain than that: a claim outside is false whatever the
+    gain is. The gain may also be given as the limit it is proved to lie in, miller_gain_limit (the shape an open
+    claim's own `limit` has; a stage whose load is missing hands its gain on this way through a bind). The capacitance
+    is then held to what the ends of that limit give: refuted outside them, never confirmed inside them.
+      ELEC_VERIFY: {"miller_input_F": 3e-12, "miller_feedback_F": 8e-12, "miller_gain": 14,
+                    "claimed_miller_input_F": 123e-12}"""
+    name = "electrical.miller_input_capacitance"
+    try:
+        claimed = float(spec.get("claimed_miller_input_F"))
+        c_in, c_fb = float(spec.get("miller_input_F")), float(spec.get("miller_feedback_F"))
+        gain = _optional(spec.get("miller_gain"))
+        mu = _optional(spec.get("open_circuit_gain"))
+    except (TypeError, ValueError, OverflowError):
+        return error(name, "the claimed capacitance and each fact given must be numeric")
+    try:
+        given = limit_in(spec.get("miller_gain_limit"), "miller_gain_limit")
+    except ValueError as e:
+        return error(name, str(e))
+    if not (math.isfinite(c_in) and c_in >= 0):
+        return error(name, "miller_input_F must be zero or more, and finite")
+    if not (math.isfinite(c_fb) and c_fb > 0):
+        return error(name, "miller_feedback_F must be positive and finite")
+    if gain is not None and not (math.isfinite(gain) and gain >= 0):
+        return error(name, "miller_gain is the size of the gain: zero or more, and finite")
+    if mu is not None and not (math.isfinite(mu) and mu > 0):
+        return error(name, "open_circuit_gain must be positive and finite")
+    if given is not None and gain is not None:
+        return error(name, "miller_gain and miller_gain_limit were both sent: send the gain, or the limit it lies in")
+    data: Dict[str, Any] = {"formula": "C_in = C_i + C_f * (1 + A)"}
+    rel_tol = clamp_tol(spec, "tolerance_relative", 1e-3)
+    if gain is not None:
+        if mu is not None and gain > mu * (1 + rel_tol):
+            return error(name, f"miller_gain and open_circuit_gain contradict each other: a stage's gain into a load "
+                               f"never passes its open-circuit gain, {mu:,.6g}, and {gain:,.6g} does")
+        actual = c_in + c_fb * (1.0 + gain)
+        return band(name, actual, claimed, rel_tol * actual, "input_capacitance", dict(data, multiplied_by=1.0 + gain), unit="F")
+    # The gain is missing, or known only as a limit. Its least value proves a floor and its greatest a ceiling. With
+    # nothing sent the least is no gain at all; the open-circuit gain, when given, is a greatest.
+    low, low_open, high, high_open = given or (None, False, None, False)
+    if low is not None and low < 0:
+        return error(name, "miller_gain_limit: the size of a gain is zero or more, and the low side given is below zero")
+    if high is not None and high <= 0:
+        return error(name, "miller_gain_limit: the high side given leaves no gain above zero")
+    least, least_open = (low, low_open) if low is not None else (0.0, False)
+    most, most_open, by_mu = high, high_open, False
+    if mu is not None and (most is None or mu < most):
+        most, most_open, by_mu = mu, False, True
+    if most is not None and not least < most:
+        return error(name, f"miller_gain_limit and open_circuit_gain contradict each other: the limit starts at "
+                           f"{least:,.6g}, and a stage's gain into a load never passes its open-circuit gain, {most:,.6g}")
+    floor = c_in + c_fb * (1.0 + least)
+    if not math.isfinite(claimed):
+        return mismatch(name, f"claimed capacitance {claimed:g}: a capacitance is finite", data)
+    under = bound(name, claimed, floor, "min", "claimed capacitance", data, unit="F", tol=rel_tol * floor)
+    if under.status == "MISMATCH":
+        why = ("with no gain at all: false whatever the gain is" if low is None else
+               f"at a gain of {least:,.6g}, the least the limit given for the gain allows: false whatever the gain is within it")
+        return mismatch(name, f"claimed capacitance {claimed:,.6g} F is below {floor:,.6g} F, what the two capacitances "
+                              f"come to {why}", under.data)
+    if under.status != "CONFIRMED":
+        return under
+    limit: Dict[str, Any] = {"what": "input_capacitance", "unit": "F", "above" if least_open else "at_least": floor,
+                             "holds_for": "every gain within the limit given" if given is not None else "every gain"}
+    if low is None:
+        limit["reached"] = "with no gain at all"
+    room = f"The input capacitance is {'above' if least_open else 'at least'} {floor:,.6g} F"
+    if most is not None:
+        ceiling = c_in + c_fb * (1.0 + most)
+        over = bound(name, claimed, ceiling, "max", "claimed capacitance", data, unit="F", tol=rel_tol * ceiling)
+        if over.status == "MISMATCH":
+            why = ("the open-circuit gain, which the gain into a load never passes: false whatever the gain is" if by_mu else
+                   f"a gain of {most:,.6g}, the most the limit given for the gain allows: false whatever the gain is within it")
+            return mismatch(name, f"claimed capacitance {claimed:,.6g} F is above {ceiling:,.6g} F, what it comes to at "
+                                  f"{why}", over.data)
+        if over.status != "CONFIRMED":
+            return over
+        limit["below" if most_open else "at_most"] = ceiling
+        if by_mu:
+            limit["holds_for"] += " up to the open-circuit gain"
+        room += f" and {'below' if most_open else 'at most'} {ceiling:,.6g} F"
+    reason = ("the gain was given as a limit, which fixes no value" if given is not None else
+              "the gain multiplies this capacitance and no gain was given")
+    return na(name, f"{reason}. Missing: miller_gain. {room}; claimed {claimed:,.6g} F is within that: neither confirmed "
+                    f"nor refuted",
+              dict(data, limit=limit, need="miller_gain", framing_question="What is the size of the stage's gain?",
+                   example={"miller_input_F": 3e-12, "miller_feedback_F": 8e-12, "miller_gain": 14,
+                            "claimed_miller_input_F": 123e-12}))
 
 
 def verify_ohms_law(spec: Dict[str, Any]) -> VerifierResult:
@@ -249,6 +437,8 @@ def verify_reflection_coefficient(spec: Dict[str, Any]) -> VerifierResult:
 
 
 _RULES = [
+    (lambda ev: "claimed_loaded_gain" in ev, verify_loaded_gain),
+    (lambda ev: all(k in ev for k in ("miller_input_F", "miller_feedback_F", "claimed_miller_input_F")), verify_miller_input_capacitance),
     (lambda ev: (all(ev.get(k) is not None for k in ("voltage_V", "current_A", "resistance_ohm"))), verify_ohms_law),
     (lambda ev: ("power_W_claim" in ev), verify_power),
     (lambda ev: ("voltages_in_loop" in ev and "claimed_loop_sum_V" in ev), verify_kirchhoff_voltage_loop),

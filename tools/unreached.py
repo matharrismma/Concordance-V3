@@ -9,7 +9,30 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _FIBER = ("added after benchmark v2.2.0 froze (2026-11-30): tests/test_fiber_checks.py runs it in the suite; a "
           "golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins at the "
           "next benchmark version")
+_OPEN = ("added after benchmark v2.2.0 froze (2026-12-03): tests/test_quadrilateral_area.py runs it in the suite; a "
+         "golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins at the "
+         "next benchmark version")
+_STAGE = ("added after benchmark v2.2.0 froze (2026-12-03): tests/test_loaded_gain_and_miller.py runs it in the suite; "
+          "a golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins at the "
+          "next benchmark version")
+_SCREEN = ("added after benchmark v2.2.0 froze (2026-12-05): tests/test_what_a_test_result_means.py runs it in the "
+           "suite; a golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins "
+           "at the next benchmark version")
+_CHORD = ("added after benchmark v2.2.0 froze (2026-12-06): tests/test_chords_on_the_circle.py runs it in the "
+          "suite; a golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins "
+          "at the next benchmark version")
+_NOTES_AND_KEYS = ("added after benchmark v2.2.0 froze (2026-12-06): tests/test_the_keys_a_note_leaves.py runs it "
+                   "in the suite; a golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, "
+                   "so it joins at the next benchmark version")
 ALLOWED = {
+    "geometry.quadrilateral_area": _OPEN,
+    "probability.predictive_value": _SCREEN,
+    "music_theory.chord_of_notes": _CHORD, "music_theory.notes_in_two_chords": _CHORD,
+    "music_theory.number_of_notes_in_two_chords": _CHORD, "music_theory.chord_plr": _CHORD,
+    "music_theory.chord_to_chord_plr": _CHORD,
+    "music_theory.keys_of_notes": _NOTES_AND_KEYS, "music_theory.number_of_keys_of_notes": _NOTES_AND_KEYS,
+    "music_theory.note_in_keys_of_notes": _NOTES_AND_KEYS, "music_theory.notes_to_chord_in_key": _NOTES_AND_KEYS,
+    "electrical.loaded_gain": _STAGE, "electrical.miller_input_capacitance": _STAGE,
     "computer_science.static_termination": "policy: executes caller code",
     "computer_science.functional_correctness": "policy: executes caller code",
     "computer_science.runtime_complexity": "policy: executes caller code",

@@ -303,7 +303,8 @@ def test_a_chain_never_certifies_over_a_step_with_no_meaning(shape, step):
     ("2+3 = 5. Next 7/2 = 9. #### 5", "BROKEN"),                # a false step, graded
     ("2+3 = 5. Next 8/2 = 4. #### 4", "HOLDS"),                 # a true one
     ("First 2+3 = 5. Then 4+4 = 8. #### 8", "HOLDS"),
-    ("2+3 = 5 and version 1.2.3+4 = 5", "HOLDS"),               # refused text that is prose still skips
+    ("2+3 = 5 and version 1.2.3+4 = 5", "PARTIAL"),             # refused text that is prose still skips, and
+                                                                # since 2026-12-05 the verdict says a part was left
 ])
 def test_prose_still_skips_and_arithmetic_is_still_graded(text, verdict):
     assert post("calc_chain", {"solution_text": text})["verdict"] == verdict

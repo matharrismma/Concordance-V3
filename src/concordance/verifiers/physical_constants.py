@@ -255,13 +255,14 @@ def verify_physical_constant(spec: Dict[str, Any]) -> VerifierResult:
             factor = (claim / orig) if orig else 1.0
         except (TypeError, ValueError, ZeroDivisionError):
             factor = 1.0
-        threshold, info = window_for(spec, "claimed_literal", threshold, abs(factor), actual, claimed=claimed)
+        threshold, info = window_for(spec, "claimed_literal", threshold, abs(factor), actual, claimed=claimed,
+                                     judged=claim)
         data.update(info)
         data["stated_tolerance"] = threshold
         stated_used = not info.get("literal_not_the_claim")
     r = band(name, actual, claim, threshold, "value", data, fmt="{:.10g}", unit=record["unit"])
     detail = f"{canonical}: {r.detail}"
-    if stated_used and r.passed:
+    if stated_used and r.passed and not data.get("rounding_allowance"):    # held by rounding alone: not said to be right
         detail += f" — to the {data.get('stated_sigfigs')} significant figure(s) stated"
     return VerifierResult(name=name, status=r.status, detail=detail, data=r.data)
 

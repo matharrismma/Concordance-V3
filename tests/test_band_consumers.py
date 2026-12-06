@@ -41,15 +41,21 @@ CONSUMERS: Set[str] = {
     "chess.py:verify_position:r",
     "computer_science.py:verify_runtime_complexity:b",
     "economics.py:verify_rule_of_72:r",
+    "electrical.py:verify_loaded_gain:over",                  # a claim above the open-circuit gain; else passed through
+    "electrical.py:verify_miller_input_capacitance:over",     # above the ceiling the open-circuit gain sets
+    "electrical.py:verify_miller_input_capacitance:under",    # below the floor with no gain at all
     "electrical.py:verify_reflection_coefficient:merged",
     "elliptic_curves.py:verify_l_value:b",
     "ephemeris.py:verify_sunrise_sunset:merged",
+    "finance.py:verify_compound_interest:first",       # judged once more, either way (base.judged_again)
     "game_theory.py:verify_iterated:merged",
     "game_theory.py:verify_population:b",
     "geography.py:verify_geodesic_distance:r",
     "geometry.py:verify_circle_properties:m",
     "geometry.py:verify_cube_properties:m",
     "geometry.py:verify_cylinder_properties:m",
+    "geometry.py:verify_quadrilateral_area:fit",       # with two figures left: is the claim either one's area
+    "geometry.py:verify_quadrilateral_area:over",
     "geometry.py:verify_rectangle_properties:m",
     "geometry.py:verify_sphere_properties:m",
     "history_chronology.py:verify_year_arithmetic:r",
@@ -61,13 +67,19 @@ CONSUMERS: Set[str] = {
     "medicine.py:verify_bmi:b",
     "medicine.py:verify_drug_dosage:r",
     "molecular_geometry.py:verify_vsepr:angle_band",
+    "music_theory.py:verify_chord_to_chord_plr:r",   # as verify_interval_semitones: an ERROR is returned as it came
+    "music_theory.py:verify_number_of_notes_in_two_chords:r",
+    "music_theory.py:verify_note_in_keys_of_notes:r",   # an ERROR is returned as it came, before the sentence
+    "music_theory.py:verify_number_of_keys_of_notes:r",
     "music_theory.py:verify_interval_semitones:r",
+    "periodic_table.py:verify_molar_mass:first",       # the same: an ERROR is handed back as it came
     "physical_constants.py:verify_constant_relation:r",
     "physical_constants.py:verify_physical_constant:r",
     "physics.py:run:r",
     "physics.py:verify_conservation:merged",
     "physics.py:verify_named_conservation:r",
     "physics.py:verify_named_conservation:result",
+    "product_law.py:opened_again:first",               # the doubles' verdict: handed back as it came, or replaced whole
     "photonics.py:verify_latency_reduction:r",          # a MISMATCH that IS the speed gain says so; else passed through
     "photonics.py:verify_otdr_bidirectional_loss:r",    # a MISMATCH that IS one direction says so; else passed through
     "public_finance.py:verify_abatement_schedule:r",

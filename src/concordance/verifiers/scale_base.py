@@ -46,11 +46,14 @@ def compare(name: str, actual: float, claimed: Any, rel_tol: float, data: Dict[s
         # one-figure claim without one — and the flat rel_tol no longer passes a prose claim first.
         # the band is the stated window, or float noise only (1e-9 relative) when the claim earned none
         tol, info = stated_threshold(as_written, rel_tol * abs(actual), 1e-9 * abs(actual), claimed=cl,
-                                     hedged=_exact_bool(hedged, "hedged", default=False), unit_factor=unit_factor, literal_factor=unit_factor)
+                                     hedged=_exact_bool(hedged, "hedged", default=False), unit_factor=unit_factor, literal_factor=unit_factor,
+                                     actual=actual)
         d["stated_sigfigs"] = info["stated_sigfigs"]
         d["hedged"] = info["hedged"]
         d["stated_tolerance"] = info["stated_window"]
         if info.get("literal_not_the_claim"):
             d.update({k: info[k] for k in ("stated_literal", "literal_not_the_claim")})
+        if "rounding_allowance" in info:                # held by the engine's own rounding (base.held_to_rounding)
+            d["rounding_allowance"] = info["rounding_allowance"]
         return band(name, actual, cl, tol, "value", d)
     return band(name, actual, cl, rel_tol * abs(actual), "value", d)

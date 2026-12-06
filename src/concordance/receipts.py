@@ -32,8 +32,13 @@ from .verifiers.base import VerifierResult
 # SYSTEM_ERROR maps to QUARANTINE, never REJECT: REJECT is a finding ABOUT THE CLAIM, and an
 # engine failure is a fact about US. Sealing our own bug as a rejection would put a permanent,
 # citable "this was rejected" on something we never actually checked. Held, unjudged, is honest.
+# PARTIAL maps to QUARANTINE, never PASS (2026-12-05): every step held, and one of them held over a line or a
+# step it did not read. The record's spec_hash commits to the whole of what was sent, the unread part with it,
+# so a PASS would be a pass on text nobody checked, and it would enter the ledger as a settled precedent. Held
+# says what is true: the steps are CONFIRMED in the record, the gate names PARTIAL and the step, and the step's
+# detail counts what was left.
 _VERDICT_TO_OVERALL = {"HOLDS": "PASS", "BROKEN": "REJECT", "INCOMPLETE": "QUARANTINE",
-                       "SYSTEM_ERROR": "QUARANTINE", "ERROR": "QUARANTINE"}
+                       "SYSTEM_ERROR": "QUARANTINE", "ERROR": "QUARANTINE", "PARTIAL": "QUARANTINE"}
 
 # Appending to the hash chain is read-then-write; serialize it within the process so
 # concurrent /verify requests cannot fork the chain (ThreadingHTTPServer is one process).
@@ -72,6 +77,17 @@ def _auto_summary(result: Dict[str, Any], domain: str) -> str:
     return f"{base} — {result.get('verdict')} ({result.get('confirmed_steps', 0)}/{result.get('steps', 0)} steps)"
 
 
+_OF_ONE_REPLY = ("bucket_hits",)      # how many steps the memo served: the reply's trace keeps it, the seal does not
+
+
+def _sealed_budget(budget: Any) -> Any:
+    """The link budget as it is sealed: without what is true of one reply only. A reply that worked a verdict
+    out and a reply that was served it from the memo give one verdict, and so one record."""
+    if not isinstance(budget, dict):
+        return budget
+    return {k: v for k, v in budget.items() if k not in _OF_ONE_REPLY}
+
+
 def record_from_derivation(result: Dict[str, Any], *, domain: str = "mathematics",
                            packet_id: Optional[str] = None) -> WitnessRecord:
     """Adapt a derivation result (verdict + trail) into the canonical WitnessRecord.
@@ -102,10 +118,11 @@ def record_from_derivation(result: Dict[str, Any], *, domain: str = "mathematics
                   **({"certificate": e["certificate"]} if isinstance(e.get("certificate"), dict) else {}),
                   # the inverted reading is sealed too: which refutations were attempted, the bands, and any
                   # counterexample — the strongest artifact a receipt can hold travels in the permanent record
-                  **({"refutations": e["refutations"]} if e.get("refutations") else {}),
-                  # served from the smallest bucket or recomputed — a reader should know which
-                  **({"bucket": {"hit": True, "verified_at": e["memo"].get("verified_at"), "engine": e["memo"].get("engine")}}
-                     if (e.get("memo") or {}).get("hit") else {})},
+                  **({"refutations": e["refutations"]} if e.get("refutations") else {})},
+            # Whether a verdict was worked out now or served from the memo is a fact about one reply, not about
+            # the verdict. The reply says which (the trail's `memo`, the trace's `bucket`); the record does not
+            # (2026-12-04). Sealed, it gave one verdict two hashes, the second holding a reading of the clock.
+            # A record sealed before then may hold `bucket` here; it still reads and re-hashes as it did.
         )
         for i, e in enumerate(trail)
     )
@@ -114,14 +131,17 @@ def record_from_derivation(result: Dict[str, Any], *, domain: str = "mathematics
         status="PASS" if overall == "PASS" else "REJECT",
         reasons=[f"derivation verdict: {verdict}"],
         details={"verdict": verdict, "read": result.get("read"), "refutations": result.get("refutations"),
-                 "budget": (result.get("trace") or {}).get("budget"),
+                 "budget": _sealed_budget((result.get("trace") or {}).get("budget")),
                  "steps": result.get("steps"),
                  "confirmed_steps": result.get("confirmed_steps"),
                  # error_at travels with the seal too: for a SYSTEM_ERROR, broken_at is correctly
                  # null, so without this the permanent record would name no step at all and
                  # anyone re-fetching it could not tell where our engine gave out.
                  "broken_at": result.get("broken_at"), "gap_at": result.get("gap_at"),
-                 "error_at": result.get("error_at")},
+                 "error_at": result.get("error_at"),
+                 # the step whose check held over something it did not read: sealed where there is one, so a
+                 # PARTIAL record names its step; absent where there is none, so such a record is unchanged
+                 **({"partial_at": result["partial_at"]} if result.get("partial_at") else {})},
     )
     return WitnessRecord(overall=overall, gate_results=(gate,), verifier_results=vrs,
                          axis_coords=axis_coords_for(domain), packet_id=packet_id)

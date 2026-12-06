@@ -29,6 +29,9 @@ from . import verifiers as _verifiers
 from .validate import canonical_json_bytes, sha256_bytes
 from .verifiers import bridges as _bridges
 from .verifiers import mathematics as _math
+from .compute import _UNITS as _FACTORS  # the one factor table: handed to the unit reader, which imports none
+from .verifiers import si_units as _units
+from .verifiers.base import limit_in as _limit_in
 
 _log = logging.getLogger("concordance")
 _TERMINAL_FAIL = ("MISMATCH", "ERROR")
@@ -62,10 +65,59 @@ def _set_spec_path(spec: Dict[str, Any], path: str, value: Any) -> None:
         d = nxt
     d[parts[-1]] = value
 
+
+def _drop_spec_path(spec: Dict[str, Any], path: str) -> None:
+    """Remove spec[...path...] if it is there: the twin of _set_spec_path. Mutates `spec` (a caller-owned deep
+    copy)."""
+    parts = [p for p in str(path).split(".") if p]
+    d: Any = spec
+    for p in parts[:-1]:
+        d = d.get(p) if isinstance(d, dict) else None
+    if parts and isinstance(d, dict):
+        d.pop(parts[-1], None)
+
+
+def _limit_inputs(domain: str) -> Tuple[str, ...]:
+    """The inputs a domain's checks declare they can be handed as a proved limit in place of a value: a module-level
+    LIMIT_INPUTS, each read as `<name>_limit` through verifiers.base.limit_in. Nothing declared, or a module that
+    cannot be loaded, is no inputs, and a limit then travels nowhere: the bind stays unresolved, as it always was."""
+    try:
+        _verifiers._load_plugins()
+        mod_path = _verifiers.VERIFIERS.get((domain or "").strip().lower())
+        if mod_path:
+            import importlib
+            names = getattr(importlib.import_module(mod_path), "LIMIT_INPUTS", ())
+            if isinstance(names, (tuple, list)):
+                return tuple(str(n) for n in names)
+    except Exception:  # noqa: BLE001 - fail closed: no declaration read is no limit carried
+        pass
+    return ()
+
+
+# the sides and labels of an open claim's `limit` that travel down a bind; its prose stays with the step that proved it
+_LIMIT_KEYS = ("what", "unit", "above", "at_least", "below", "at_most", "one_of")
+_NEED_JOINS = frozenset({"with", "or"})
+_ASK_KEYS = ("need", "framing_question", "example", "route")    # what a question at the top carries, from the trail
+
+
+def _need_fields(need: Any) -> set:
+    """The field names a `need` lists ("a", "a with b", "a, or b with c")."""
+    return set(str(need or "").replace(",", " ").split()) - _NEED_JOINS
+
 # DoS guards: reject oversized expressions before sympy sees them, and bound compute time
 # so a pathological-but-small expression cannot pin a request thread forever.
 _MAX_SPEC_CHARS = int(os.environ.get("CONCORDANCE_MAX_EXPR_CHARS", "4000") or 4000)
 _VERIFY_TIMEOUT_S = float(os.environ.get("CONCORDANCE_VERIFY_TIMEOUT_S", "8") or 8)
+
+
+def _too_large(what: str) -> Dict[str, str]:
+    """What a packet over the size bound is answered: it was not checked. That is no failure of ours and no verdict
+    on the claim, so it is NOT_APPLICABLE and the composite reads INCOMPLETE. Until 2026-12-04 it was ERROR, and a
+    long true column of amounts came back SYSTEM_ERROR, "a failure on our side". `setting` names the bound that
+    refused it. The memo keeps no answer that carries one (bucket.store): its key is the packet and the code, and
+    an operator who raises the bound changes neither."""
+    return {"status": "NOT_APPLICABLE", "detail": f"{what} too large to check (> {_MAX_SPEC_CHARS} chars)",
+            "setting": "CONCORDANCE_MAX_EXPR_CHARS"}
 
 
 # Bounded, PROCESS-WIDE verify pool: at most _MAX_WORKERS reads run at once, and excess verifications get an
@@ -155,7 +207,7 @@ def verify_math(spec: Dict[str, Any]) -> Dict[str, str]:
     if fn is None:
         return {"status": "ERROR", "detail": f"unknown math mode {mode!r}"}
     if len(json.dumps(params, default=str)) > _MAX_SPEC_CHARS:  # DoS guard, before sympy
-        return {"status": "ERROR", "detail": f"expression too large (> {_MAX_SPEC_CHARS} chars)"}
+        return _too_large("expression")
     try:
         res = _call_with_timeout(fn, params)  # a VerifierResult, time- and pool-bounded
     except _futures.TimeoutError:
@@ -178,8 +230,15 @@ def _reduce_domain_results(results: List[Any]) -> Dict[str, str]:
     A no-verdict step keeps each check's own reason, named as a verdict's are, with its data and its refutations,
     so a decline is actionable (Kind B): the explicit formula past 356 says the zeros cannot hear that far and to
     lower X, and calc_chain's question and example reach the trail's guidance. Only a domain no check answered
-    at all reads the generic line. Its data is never bound: a bind reads a source only once it is confirmed."""
+    at all reads the generic line. Its data is never bound as a value: a bind reads a source's value only once it
+    is confirmed. The one thing an unsettled step hands on is the limit below, and only as a limit.
+
+    A check that READ a claim and could not settle it declines with the limit it proved (`data.limit`). That is not
+    "nothing to say": beside another check's confirmation it keeps the step from CONFIRMED, since one claim of the
+    packet is still open, and the step reads NOT_APPLICABLE with that check's reason, its `need` and its `limit`.
+    A refutation or an error beside it outranks it, as each outranks a confirmation."""
     applicable = [r for r in results if r.applicable]
+    open_claims = [r for r in results if not r.applicable and isinstance((getattr(r, "data", None) or {}).get("limit"), dict)]
     if not applicable:
         if not results:
             return {"status": "NOT_APPLICABLE",
@@ -207,6 +266,9 @@ def _reduce_domain_results(results: List[Any]) -> Dict[str, str]:
     if errs:
         return {"status": "ERROR", "detail": "; ".join(f"{r.name}: {r.detail}" for r in errs)[:300],
                 "data": merged, "refutations": ref}
+    if open_claims:
+        return {"status": "NOT_APPLICABLE", "detail": "; ".join(f"{r.name}: {r.detail}" for r in open_claims)[:300],
+                "data": {k: v for r in open_claims for k, v in r.data.items()}, "refutations": ref}
     return {"status": "CONFIRMED",
             "detail": "; ".join(f"{r.name}: {r.detail}" for r in applicable if r.passed)[:300],
             "data": merged, "refutations": ref}
@@ -272,7 +334,7 @@ def verify_domain(domain: str, spec: Dict[str, Any]) -> Dict[str, str]:
     every domain this reaches, so a CONFIRMED here is as trustworthy as a math CONFIRMED."""
     packet = spec or {}
     if len(json.dumps(packet, default=str)) > _MAX_SPEC_CHARS:  # DoS guard, before any verifier
-        return {"status": "ERROR", "detail": f"packet too large (> {_MAX_SPEC_CHARS} chars)"}
+        return _too_large("packet")
     try:
         results = _call_with_timeout(_read_domain, domain, packet)
     except _futures.TimeoutError:
@@ -459,13 +521,27 @@ def _trust() -> Optional[Dict[str, Any]]:
         return None
 
 
-def _read(verdict: str, agg: Dict[str, int]) -> str:
+def _read(verdict: str, agg: Dict[str, int], left: Iterable[Dict[str, Any]] = ()) -> str:
     """One sentence that says what the verdict is NOT. HOLDS is not truth: it is the set of refutations that
-    failed. BROKEN is a counterexample, which is a finding. The rest are facts about the engine."""
+    failed. PARTIAL is a HOLDS on less than was sent: `left` holds the count of each check that held over
+    something it did not read. BROKEN is a counterexample, which is a finding. The rest are facts about the
+    engine."""
     a, s, c = agg["attempted"], agg["survived"], agg["counterexamples"]
     if verdict == "HOLDS":
         return (f"survived {s} attempted refutation{'s' if s != 1 else ''}; not shown true — shown not false by "
                 f"these checks, and silent on anything they did not test")
+    if verdict == "PARTIAL":
+        counts = list(left)
+        n = sum(int(cov.get("unread") or 0) for cov in counts)
+        units = sorted({str(cov.get("unit") or "part") for cov in counts})
+        named = " or ".join(u if n == 1 else u + "s" for u in units)
+        one = len(counts) == 1
+        of = "a check" if one else f"{len(counts)} checks"
+        what = (f"{n} {named} of what {of} {'was' if one else 'were'} given {'was' if n == 1 else 'were'} "
+                f"not graded{' in full' if 'line' in units else ''}"
+                if n else f"{of} did not grade all {'it was' if one else 'they were'} given")
+        return (f"what was graded survived {s} attempted refutation{'s' if s != 1 else ''}; {what}, and nothing "
+                f"is said of what was left: `coverage` on the trail names it; not shown true")
     if verdict == "BROKEN":
         return f"{c} counterexample{'s' if c != 1 else ''} out of {a} attempted; the claim is outside the band"
     if verdict == "INCOMPLETE":
@@ -480,19 +556,35 @@ def _read(verdict: str, agg: Dict[str, int]) -> str:
 # them: _transfer (the per-step rule the closure iterates), _meet (Kleene's strong meet, for the composite
 # only) and _readout (Moisil's r1 and r2, the one place a rail is read off, then the precedence). Both rails on
 # at once would be Belnap's "both"; no rule produces it.
+# HELD, AND SOMETHING WAS LEFT (2026-12-05). A check may hold over less than it was given: a worked chain is
+# confirmed when every line it graded holds, and a line it could not read is counted in its `coverage` and not
+# graded. Such a step's P rail is on, because what it graded holds and a step that uses it may stand on it, and
+# the cause "partial" rides beside it. The composite then reads PARTIAL and never HOLDS: until this day it read
+# HOLDS, and the verdict claimed every line of a text of which some were never checked.
 class _Rails(NamedTuple):
     p: bool                 # a check holds
     r: bool                 # a check breaks
-    why: FrozenSet[str]     # beside the rails: "confirmed", "broken", "error" (our failure), "gap", "cap"
+    why: FrozenSet[str]     # beside the rails: "confirmed", "partial", "broken", "error" (our failure), "gap", "cap"
 
 
 _CONFIRMED = _Rails(True, False, frozenset({"confirmed"}))
+_PARTIAL = _Rails(True, False, frozenset({"confirmed", "partial"}))   # held, over less than it was given
 _BROKEN = _Rails(False, True, frozenset({"broken"}))
 _ERROR = _Rails(False, False, frozenset({"error"}))
 _GAP = _Rails(False, False, frozenset({"gap"}))
 _CUT = _Rails(False, False, frozenset({"cap"}))       # a gap the pass cap left unsettled
 # a verifier's status as the step's own check; an unknown status is our failure, never the caller's
 _OWN = {"CONFIRMED": _CONFIRMED, "MISMATCH": _BROKEN, "ERROR": _ERROR, "NOT_APPLICABLE": _GAP}
+
+
+def _left(result: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The count of a check that held over something it did not read: its `data.coverage`, where that says it
+    is not complete. None for a check that says nothing of the kind, and for one that did not hold: a false
+    line is false whatever was left beside it, and a check that read nothing gave no verdict to qualify."""
+    if not result or result.get("status") != "CONFIRMED":
+        return None
+    coverage = (result.get("data") or {}).get("coverage")
+    return coverage if isinstance(coverage, dict) and coverage.get("complete") is False else None
 
 
 def _transfer(node: Dict[str, Any], own: Optional[_Rails], deps: List[Optional[_Rails]],
@@ -570,8 +662,10 @@ def _r2(v: _Rails) -> bool:
 
 def _readout(c: _Rails) -> str:
     """The composite verdict, read off the rails at the output and nowhere else: r2 false is BROKEN, r1 true is
-    HOLDS, and the causes beside the rails give the precedence BROKEN > SYSTEM_ERROR > INCOMPLETE > HOLDS. A run
-    the pass cap cut off reads INCOMPLETE rather than SYSTEM_ERROR: a step it left unsettled could still break."""
+    HOLDS, and the causes beside the rails give the precedence BROKEN > SYSTEM_ERROR > INCOMPLETE > PARTIAL >
+    HOLDS. A run the pass cap cut off reads INCOMPLETE rather than SYSTEM_ERROR: a step it left unsettled could
+    still break. Where every step holds and one of them held over something it did not read, the composite is
+    PARTIAL: what was graded holds, and nothing is said of the rest."""
     if not _r2(c):
         return "BROKEN"
     if "cap" in c.why:
@@ -579,7 +673,7 @@ def _readout(c: _Rails) -> str:
     if "error" in c.why:
         return "SYSTEM_ERROR"
     if _r1(c):
-        return "HOLDS"
+        return "PARTIAL" if "partial" in c.why else "HOLDS"
     return "INCOMPLETE"
 
 
@@ -645,12 +739,17 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Verify a derivation, in whatever order its steps are listed. The full trail is always returned, in
     listed order; the COMPOSITE verdict reports the most serious thing that happened, and `broken_at` /
     `error_at` / `gap_at` each name the FIRST step, in listed order, where that kind of outcome ORIGINATES —
-    where trust stopped, and why — never a step that only inherited it.
+    where trust stopped, and why — never a step that only inherited it. `partial_at` names the first step
+    whose check held over something it did not read (its `coverage` on the trail counts what was left).
+    `asks` lists every question the trail
+    asks, once, at the step where the fact is missing, so a caller learns what to send without reading the trail.
 
     The steps resolve as a monotone closure. A step settles only from settled evidence (its own check, the
     settled outcomes of the steps it uses, its seams), never from the absence of a dependency not yet settled.
     Its verifier runs exactly once, on its final spec, as soon as every source it binds from has settled, or
-    never if a bind stays unresolved. The closure halts on the first pass in which nothing settles and no
+    never if a bind stays unresolved. (A bind from an open claim, into an input whose module takes a limit there,
+    is resolved with that proved limit in place of a value: the step runs, may be refuted, is never confirmed.)
+    The closure halts on the first pass in which nothing settles and no
     verifier runs, within k + 1 passes for k steps, and only then does a step still unsettled become a gap:
     one on a cycle, or one the pass cap cut off (INCOMPLETE, never HOLDS). `halt` says how it stopped. The
     rule is monotone, so each step's outcome, the set of steps originating each kind and the verdict do not
@@ -666,9 +765,11 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
     bug. Someone checking a dosage deserves to know which of the two happened.
 
     Precedence, so honesty runs BOTH ways:
-        BROKEN > SYSTEM_ERROR > INCOMPLETE > HOLDS
+        BROKEN > SYSTEM_ERROR > INCOMPLETE > PARTIAL > HOLDS
     A genuine MISMATCH anywhere still governs — an engine error elsewhere in the derivation
-    must not become a place for a real falsehood to hide.
+    must not become a place for a real falsehood to hide. PARTIAL is a HOLDS on less than was sent: every
+    step held, and one of them (a worked chain) left a line or a step ungraded. It carries no `trust`, and
+    its seal is held and not passed (receipts.py).
     """
     if not isinstance(steps, list) or not steps:
         return {"verdict": "SYSTEM_ERROR", "detail": "no steps provided", "trail": [],
@@ -689,6 +790,22 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
     # with a fabricated value — it becomes a GAP, never a guessed HOLDS and never a MISMATCH manufactured from
     # our own inability to resolve a ref. Substitution is into a deep copy, so the caller's spec is never
     # mutated and the spec_hash binds the seal to exactly what was checked.
+    # A LIMIT DOWN A BIND. One kind of unconfirmed source still has something proved to hand on: an OPEN CLAIM, a
+    # check that read its claim, could not settle it, and declined with the limit it proved for that very output
+    # (`data.limit`, `limit.what` naming the output the bind reads). If the reading step's module names the bound
+    # input in LIMIT_INPUTS, the step is built with `<input>_limit` in place of the value and its check runs: it
+    # can refute a claim the limit already refutes, and otherwise it stays open with a limit of its own, which
+    # the next bind carries in turn. A limit fixes no value, so such a step is never CONFIRMED (a check that
+    # confirms from one is our ERROR). Its trail entry names the step where the fact is really missing
+    # (`guidance.awaits`), so one answer there settles the whole branch. Anything else stays UNRESOLVED as before.
+    # THE UNIT RIDES THE BIND. A confirmed source hands on a number, and the number has a unit: the one its check
+    # recorded for that output (`band.unit`). The field it is bound into reads a unit too: the one its name ends in
+    # (`battery_wh`), or for `<x>_value` the one the caller wrote beside it in `<x>_unit`. Where BOTH are units we
+    # know (verifiers/si_units.py, two closed tables) and they differ, the number is not put in: kWh into a field that
+    # reads Wh is self-consistent arithmetic about the wrong quantity, and every step of it would confirm. The bind
+    # is unresolved, the step is a GAP, and the trail names both units (`unit_mismatch`) and asks for the
+    # conversion as a step of its own. Nothing is converted here, and nothing is refuted: the caller may have
+    # meant either unit. Where either unit is not one we know, nothing is said and the bind resolves as before.
     uses_of: List[List[str]] = []
     binds_of: List[List[Tuple[Any, Any, str, str]]] = []
     for step in steps:
@@ -761,9 +878,49 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
     origin = [False] * k
     bridge: List[Optional[Dict[str, Any]]] = [None] * k
 
-    def _resolve(i: int) -> Tuple[List[Tuple[Any, Any]], List[str], bool]:
-        """Step i's binds against what has settled: (resolved (path, value) pairs, unresolved, pending)."""
-        resolved, unresolved, pending = [], [], False
+    fed: List[List[Tuple[str, str, int]]] = [[] for _ in range(k)]   # the binds each step ran on as a limit
+    crossed: List[List[Dict[str, str]]] = [[] for _ in range(k)]     # the binds each step refused on their units
+
+    def _unit_handed(j: int, key: str) -> Optional[str]:
+        """The unit step j's checks recorded for this output: every band that names it must name one unit we know."""
+        bands = ((sr[j] or {}).get("refutations") or {}).get("bands") or []
+        said = [_units.unit_named(b.get("unit"), _FACTORS) for b in bands
+                if isinstance(b, dict) and "actual_" + str(b.get("what")) == key]
+        return said[0] if said and all(u == said[0] for u in said) else None
+
+    def _unit_read(i: int, path: Any) -> Optional[str]:
+        """The unit the bound field of step i reads, from its name or from the unit written beside it."""
+        parts = [p for p in str(path).split(".") if p]
+        body: Any = steps[i].get("spec")
+        for p in parts[:-1]:
+            body = body.get(p) if isinstance(body, dict) else None
+        return _units.unit_read_at(body, parts[-1], _FACTORS) if parts else None
+
+    def _limit_from(i: int, j: int, path: Any, key: str) -> Optional[Dict[str, Any]]:
+        """The limit step j proved for the output this bind reads, if j is an open claim and nothing worse, step i's
+        checks declare they can be handed a limit at that input, and the limit is one the shared reader takes (a
+        side or two; a limit that is only a list of values has no reader yet). Otherwise None, and the bind is
+        unresolved."""
+        own = sr[j] or {}
+        limit = (own.get("data") or {}).get("limit")
+        if own.get("status") != "NOT_APPLICABLE" or not isinstance(limit, dict):
+            return None
+        if "actual_" + str(limit.get("what")) != key or val[j] is None or val[j].why != _GAP.why:
+            return None
+        if str(path).rpartition(".")[2] not in _limit_inputs(domains[i]):
+            return None
+        handed = {kk: limit[kk] for kk in _LIMIT_KEYS if kk in limit}
+        try:
+            _limit_in(handed, "limit")                  # what the reading check could only reject is not handed to it
+        except ValueError:
+            return None
+        return handed
+
+    def _resolve(i: int) -> Tuple[List[Tuple[Any, Any]], List[str], bool, List[Tuple[Any, Any, int, Dict[str, Any]]]]:
+        """Step i's binds against what has settled: (resolved (path, value) pairs, unresolved, pending, and the
+        binds whose open source hands on a limit, as (path, ref, source step, limit))."""
+        resolved, unresolved, pending, limits = [], [], False, []
+        crossed[i] = []
         for path, ref, src, key in binds_of[i]:
             js = carriers.get(src, ())
             if len(js) == 1:
@@ -773,23 +930,58 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
                     continue
                 data = (sr[js[0]] or {}).get("data") or {}
                 if v.p and isinstance(data, dict) and key in data:
+                    handed, read = _unit_handed(js[0], key), _unit_read(i, path)
+                    if handed and read and handed != read:
+                        # the number is right and the quantity is not this field's: never put in, never converted
+                        crossed[i].append({"bind": "%s<-%s" % (path, ref), "carries": handed, "reads": read})
+                        unresolved.append("%s<-%s" % (path, ref))
+                        continue
                     resolved.append((path, data[key]))
                     continue
+                limit = _limit_from(i, js[0], path, key)
+                if limit is not None:
+                    limits.append((path, ref, js[0], limit))
+                    continue
             unresolved.append("%s<-%s" % (path, ref))
-        return resolved, unresolved, pending
+        return resolved, unresolved, pending, limits
 
-    def _built(i: int, resolved: List[Tuple[Any, Any]]) -> Any:
+    def _built(i: int, resolved: List[Tuple[Any, Any]], limits: Iterable[Tuple[Any, Any, int, Dict[str, Any]]] = ()) -> Any:
         spec = steps[i].get("spec") or {}
         if binds_of[i]:
             spec = copy.deepcopy(spec)
             for path, value in resolved:
                 _set_spec_path(spec, str(path), value)
+            for path, _ref, _j, limit in limits:
+                _drop_spec_path(spec, str(path))        # a value the caller left there is not the source's: never read
+                _set_spec_path(spec, str(path) + "_limit", limit)
         return spec
+
+    def _awaited(i: int) -> List[Dict[str, Any]]:
+        """Where the facts a limit-fed step waits on are really missing: each source it was handed a limit by,
+        followed up through every source that was itself handed one, to the steps whose own `need` is not just the
+        input they were handed."""
+        out: List[Dict[str, Any]] = []
+        seen: set = set()
+        queue = [j for _, _, j in fed[i]]
+        while queue:
+            j = queue.pop(0)
+            if j in seen:
+                continue
+            seen.add(j)
+            need = ((sr[j] or {}).get("data") or {}).get("need")
+            if not fed[j] or not _need_fields(need) <= {p.rpartition(".")[2] for p, _, _ in fed[j]}:
+                out.append({"step": ids[j], "need": need})
+            queue.extend(jj for _, _, jj in fed[j])
+        return out
 
     def _own(i: int) -> Optional[_Rails]:
         if blocked[i]:
             return _GAP                                 # it could not be BUILT: we cannot check what we could not assemble
-        return _OWN.get(sr[i]["status"], _ERROR) if sr[i] is not None else None
+        if sr[i] is None:
+            return None
+        if _left(sr[i]) is not None:
+            return _PARTIAL                             # it held, over less than it was given
+        return _OWN.get(sr[i]["status"], _ERROR)
 
     # ── the closure: visit the steps a change could move, in evaluation order, until a pass moves nothing ──
     order = _evaluation_order(k)
@@ -812,13 +1004,20 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
         while heap:
             i = order[heapq.heappop(heap)]
             if sr[i] is None and not blocked[i]:
-                resolved, unresolved, pending = _resolve(i)
+                resolved, unresolved, pending, limits = _resolve(i)
                 if unresolved:
                     blocked[i] = True
                 elif not pending:
                     # the smallest bucket: exactly these bytes under exactly this verifier — a hit is served
-                    spec = checked[i] = _built(i, resolved)
+                    spec = checked[i] = _built(i, resolved, limits)
+                    fed[i] = [(str(path), str(ref), j) for path, ref, j, _ in limits]
                     sr[i] = _bucket.through(domains[i], _spec_hash(spec), lambda: verify_step(domains[i], spec))
+                    if fed[i] and sr[i].get("status") == "CONFIRMED":
+                        # a limit fixes no value, so nothing built on one can be confirmed: the check is at fault
+                        sr[i] = {"status": "ERROR", "data": {},
+                                 "detail": "the check confirmed a claim from a limit, which fixes no value: our fault, "
+                                           "and no verdict on the claim (" + ", ".join(
+                                               "%s_limit<-%s" % (p, r) for p, r, _ in fed[i]) + ")"}
                     moved = True
             if val[i] is None:
                 res = _transfer(nodes[i], _own(i), [val[j] for j in below[i]])
@@ -857,17 +1056,41 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
 
     confirmed_ids = {ids[i] for i in range(k) if val[i].p}
     trail: List[Dict[str, Any]] = []
+    asks: List[Dict[str, Any]] = []
     for i, step in enumerate(steps):
-        resolved, unresolved, _ = _resolve(i)
+        resolved, unresolved, _, limits = _resolve(i)
         if sr[i] is not None:
             spec, s = checked[i], sr[i]
         else:
             # the step could not be BUILT (or the cap stopped the closure before its check ran) — a gap, never
             # a false verdict; the dependency gating still records what it stood on
-            spec = _built(i, resolved)
+            spec = _built(i, resolved, limits)
             s = {"status": "NOT_APPLICABLE", "data": {},
                  "detail": ("unresolved binding(s): " + ", ".join(unresolved)) if unresolved else
                            "not checked: the pass cap stopped the closure before this step's check ran"}
+            if crossed[i]:
+                # the fact that is missing is the value in the unit the field reads: name both, and ask for it
+                first = crossed[i][0]
+                into, _, source = first["bind"].partition("<-")
+                s["detail"] = ("unit mismatch: " + "; ".join(
+                    "%s is in %s and %s reads %s" % (c["bind"].partition("<-")[2], c["carries"],
+                                                     c["bind"].partition("<-")[0], c["reads"])
+                    for c in crossed[i]) + ". Nothing was converted and this step was not checked."
+                    + ("" if len(unresolved) == len(crossed[i]) else
+                       " Also unresolved: " + ", ".join(u for u in unresolved
+                                                        if u not in {c["bind"] for c in crossed[i]})))[:300]
+                s["data"] = {
+                    "need": "%s in %s" % (source, first["reads"]),
+                    "framing_question": (
+                        "%s is in %s and %s reads %s. Which is meant? If %s, send that value as a step of its own "
+                        "and bind this field to it; nothing is converted for you."
+                        % (source, first["carries"], into, first["reads"], first["reads"]))}
+                between = _units.conversion_between(first["carries"], first["reads"], _FACTORS)
+                if between:
+                    # a step that can be checked here: the caller adds the value it claims, and binds to its output
+                    s["data"]["route"] = ("units CONV_VERIFY from_unit=%s to_unit=%s, from_value bound to %s, "
+                                          "to_value yours; then bind %s to that step's actual_value"
+                                          % (between["from_unit"], between["to_unit"], source, into))
         uses = uses_of[i]
         missing = [u for u in uses if u not in carriers]       # an id no step carries, as at 45fcd3c
         unconfirmed = [u for u in uses if u in carriers and u not in confirmed_ids]
@@ -889,9 +1112,26 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
         if s.get("memo"):
             entry["memo"] = s["memo"]
         _g = s.get("data") or {}
-        _framing = {kk: _g[kk] for kk in ("framing_question", "need", "example", "route") if kk in _g}
+        _framing = {kk: _g[kk] for kk in ("framing_question", "need", "example", "route", "limit") if kk in _g}
+        waits = False                                   # it only waits on a fact that is asked for upstream
+        if fed[i]:
+            entry["limit_carried"] = ["%s_limit<-%s" % (p, r) for p, r, _ in fed[i]]
+            if s["status"] == "NOT_APPLICABLE":
+                # the fact is missing upstream, and its question is asked there once: name where, and ask nothing
+                # here that that answer already answers
+                if _need_fields(_framing.get("need")) <= {p.rpartition(".")[2] for p, _, _ in fed[i]}:
+                    _framing.pop("framing_question", None)
+                    _framing.pop("example", None)
+                    waits = True
+                _framing["awaits"] = _awaited(i)
         if _framing:
             entry["guidance"] = _framing
+        if not waits and ("framing_question" in _framing or "need" in _framing):
+            # THE QUESTION AT THE TOP. Every question the trail asks is listed once on the reply itself, at the
+            # step where the fact is missing, in listed order and in the trail's own words (a copy, never a
+            # rewording), so a caller learns what to send without reading the trail. A step that only waits on
+            # a fact asked for upstream adds none, and what a step proved (`limit`) stays on the trail.
+            asks.append({"step": ids[i], **copy.deepcopy({kk: _framing[kk] for kk in _ASK_KEYS if kk in _framing})})
         # the one shared law the check applied and its constants (verifiers/log_scale.py): curated like the
         # framing, so the seal can name the law without the verifier's whole data dict travelling out
         if isinstance(_g.get("shared_law"), dict):
@@ -900,12 +1140,19 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
         # the seal carries a proof anyone can re-check without this engine
         if isinstance(_g.get("certificate"), dict):
             entry["certificate"] = _g["certificate"]
+        # what a worked chain graded and what it left alone (verifiers/mathematics.py), curated the same way.
+        # Response only, like `asks`: record_from_derivation does not name it, so the seal and the receipt are
+        # unchanged. The step's detail, which is sealed, says the count in words.
+        if isinstance(_g.get("coverage"), dict):
+            entry["coverage"] = _g["coverage"]
         if missing:
             entry["missing_refs"] = missing
         if unconfirmed:
             entry["builds_on_unconfirmed"] = unconfirmed
         if unresolved:
             entry["unresolved_binding"] = unresolved
+        if crossed[i]:
+            entry["unit_mismatch"] = [dict(c) for c in crossed[i]]
         if bridge[i]:
             entry["bridge"] = bridge[i]
         if nodes[i]["repeated"]:
@@ -923,6 +1170,7 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
     broken_at = _first("broken")
     error_at = _first("error")
     gap_at = next((ids[i] for i in range(k) if origin[i] and val[i].why & {"gap", "cap"}), None)
+    partial = [i for i in range(k) if "partial" in val[i].why]     # held, and something was left: its own, never inherited
     verdict = _readout(_meet(val))
 
     agg = {"attempted": 0, "survived": 0, "counterexamples": 0, "errored": 0, "not_applicable": 0}
@@ -931,7 +1179,7 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
             agg[kk] += len((t.get("refutations") or {}).get(kk) or [])
     out = {
         "verdict": verdict,
-        "read": _read(verdict, agg),
+        "read": _read(verdict, agg, [_left(sr[i]) or {} for i in partial]),
         "refutations": agg,
         "trace": _trace(trail),
         # the Bayesian discount on a survival, from the recorded benchmark counts — only a HOLDS carries one
@@ -941,6 +1189,13 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
         "broken_at": broken_at,
         "gap_at": gap_at,
         "error_at": error_at,
+        # the first step, in listed order, whose check held over something it did not read. None where every
+        # check read all it was given. Sealed only where it names a step (receipts.py), so a record with none
+        # is the record it was.
+        "partial_at": ids[partial[0]] if partial else None,
+        # every question the trail asks, once, at the step where the fact is missing. Response only, like
+        # `halt`: record_from_derivation does not name it, so the seal and the receipt are unchanged.
+        "asks": asks,
         "trail": trail,
         "note": ("The trail is the trust: each step is machine-verified and stands only on "
                  "steps that are themselves confirmed, wherever they are listed. The engine "

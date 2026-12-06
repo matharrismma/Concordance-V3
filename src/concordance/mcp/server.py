@@ -9,7 +9,7 @@ import json
 import sys
 from typing import Any, Dict, List, Optional
 
-from .. import __version__, cas
+from .. import __version__, cas, clock as _clock
 from .. import tool_registry as _registry
 from ..config import EngineConfig
 from ..derivation import verify_derivation
@@ -21,7 +21,8 @@ INSTRUCTIONS = (
     "Not a truth engine: what can be computed is computed and the claim must fall in a narrow band around it; "
     "the rest is narrowed by attempted refutation, never proven. Start with find_verifier(query) for a packet "
     "schema, then verify(steps=[{id, domain, spec}]). Read the verdict exactly: HOLDS = survived every attempted "
-    "refutation, not shown true; BROKEN = a re-runnable counterexample, the only finding about the claim; "
+    "refutation, not shown true; PARTIAL = what was checked held and something was left unchecked, which "
+    "`coverage` names; BROKEN = a re-runnable counterexample, the only finding about the claim; "
     "INCOMPLETE = nothing applied; SYSTEM_ERROR = our verifier failed; SCHEMA_ERROR names the field to fix. "
     "`read` and `refutations` say what was attempted. seal_fetch returns a record whose re-hash must reproduce "
     "its content hash. Arithmetic and formula application only — never whether a correct result is safe, legal, "
@@ -132,6 +133,7 @@ def _verify_plain(claim: str, config: EngineConfig, seal_on: bool, hint: Optiona
                        "detail": c.get("detail")} for c in results],
            "trail": trail, "seal": ar.get("seal") if isinstance(ar.get("seal"), dict) else None,
            "coverage": ar.get("coverage"), "generated": False, "note": ar.get("note", "")}
+    out["asks"] = list(ar.get("asks") or [])            # the questions the checks asked, at the top of the reply
     if hint:
         out["domain_hint"] = str(hint)
     # out-door: the user gets their context back everywhere except the sealed parts; the record stays stripped
@@ -140,7 +142,17 @@ def _verify_plain(claim: str, config: EngineConfig, seal_on: bool, hint: Optiona
     governed = ((ar.get("coverage") or {}).get("governed") or []) if isinstance(ar.get("coverage"), dict) else []
     if out["verdict"] == "INCOMPLETE":
         out["gap_at"] = claim
-        if governed:
+        if out["asks"]:
+            # a check read the claim and asked for a fact: say so, and point at the question, never at the
+            # arithmetic template offered when nothing was recognised
+            out["means"] = ("a check read this claim, and a fact it needs was not stated: `asks` names the fact, the "
+                            "question and an example to send. This says nothing about whether the claim is true.")
+        elif any(c.get("status") == "NOT_APPLICABLE" for c in results):
+            # a check read a claim, gave no verdict and asked for nothing (too large to check, a text it could not
+            # parse): say that, and never that nothing was recognised or that every claim was governed
+            out["means"] = ("a check read this claim and could not judge it: `checks` gives the reason in each "
+                            "`detail`. This says nothing about whether the claim is true.")
+        elif governed:
             out["means"] = ("every checkable claim here is governed by a negation, a reported belief or a condition "
                             "(see coverage.governed), so it was declined rather than checked as asserted; this says "
                             "nothing about whether the bare claim is true.")
@@ -155,7 +167,7 @@ def _verify_plain(claim: str, config: EngineConfig, seal_on: bool, hint: Optiona
     return out
 
 
-def _call_tool(name: str, args: dict, config: EngineConfig) -> Any:
+def _answer(name: str, args: dict, config: EngineConfig) -> Any:
     args = args or {}
     if name == "verify":
         from .. import receipts, schema as _schema
@@ -205,6 +217,12 @@ def _call_tool(name: str, args: dict, config: EngineConfig) -> Any:
             doms = [d for i, d in enumerate(doms) if d and d not in doms[:i]]
             r["domain"] = r.get("decision")
             r["schemas"] = {d: _schema.schema_for(d) for d in doms[:6]}
+            # WHAT ELSE OBEYS IT. The laws the named domain's checks compute by, and any law the query names by
+            # its form: each with every check, in any domain, that computes by it. Where no one domain is named,
+            # only a law the query names is answered (each candidate's schema still lists its own). Read from
+            # the checks themselves (schema.by_law); nothing here goes into a seal.
+            named = [r["decision"]] if r.get("decision") else []
+            r["by_law"] = {} if r.get("crisis") else _schema.by_law(str(args.get("query") or ""), named)
         return r
     if name == "seal_fetch":
         h = str(args.get("hash", ""))
@@ -244,6 +262,28 @@ def _call_tool(name: str, args: dict, config: EngineConfig) -> Any:
         from .. import ledger as _ledger
         return _ledger.verify_chain()
     raise KeyError(f"unknown tool: {name}")
+
+
+# THE TIME IS STATED (2026-12-04). A reply that gives a judgement says when it was given: `judged_at`, the instant
+# read from the one clock (clock.py) as text and as a whole second, and whose clock it is. It is put on after the
+# verdict and any seal are finished, so it is in the reply and adds nothing to what is sealed. Before this, no
+# reply said when it was given. A reply that is only an error judged nothing: it states no time, and so it is still
+# typed as an error on the wire (_is_business_error reads the reply's keys).
+# Each tool is one or the other, and tests/test_the_time_is_stated.py fails for a tool that is in neither:
+_JUDGES = frozenset({"verify", "audit", "scribe", "ledger_verify"})
+_STATES_NO_TIME = {
+    "seal_fetch": "the reply is the sealed record itself, and it must hash to its own name as it is",
+    "discern": "a proposal: it reads the text and judges nothing",
+    "find_verifier": "a lookup of which check to send a claim to",
+    "capabilities": "a statement of what this engine is",
+}
+
+
+def _call_tool(name: str, args: dict, config: EngineConfig) -> Any:
+    out = _answer(name, args, config)
+    if name in _JUDGES and isinstance(out, dict) and not _is_business_error(out):
+        out = dict(out, judged_at=_clock.stated())
+    return out
 
 
 def handle(request: dict, config: EngineConfig, session: Optional[Dict[str, Any]] = None,

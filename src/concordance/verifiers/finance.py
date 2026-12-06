@@ -104,13 +104,39 @@ def verify_compound_interest(spec: Dict[str, Any]) -> VerifierResult:
     # in its last stated place, times the scale; below two figures no window. Structured calls without the
     # literal keep the flat tolerances above.
     lit = spec.get("claimed_future_value_as_written")
-    if lit:
-        from .base import literal_scale, window_for
-        lit_num, factor = literal_scale(lit)
-        threshold, info = window_for({**spec, "_lit": lit_num}, "_lit", threshold, factor, actual,
-                                     claimed=cf, literal_factor=factor)
-        data.update(info)
-    return band(name, actual, cf, threshold, "future_value", data, fmt="{:,.4f}")
+    if not lit:
+        return band(name, actual, cf, threshold, "future_value", data, fmt="{:,.4f}")
+    from .base import ROUNDING_EPS, judged_again, literal_scale, rounding_allowance, window_for
+    lit_num, factor = literal_scale(lit)
+    stated, plain = {**spec, "_lit": lit_num}, dict(data)
+    threshold, info = window_for(stated, "_lit", threshold, factor, actual, claimed=cf, literal_factor=factor)
+    data.update(info)
+    first = band(name, actual, cf, threshold, "future_value", data, fmt="{:,.4f}")
+    # THE POWER MULTIPLIES THE BASE'S ROUNDING (2026-12-03). 1 + r/n is rounded once, half a part in 2**52; raising it
+    # to n·t multiplies that by n·t, so daily compounding over decades is computed thousands of parts off (measured
+    # against 60-digit decimals: up to 11,533 units in the last place at n·t <= 14,600, and 45 of 300 true values
+    # written to 12 figures were refuted). So before a stated claim is refuted it is judged once more, against
+    # P·exp(n·t·log1p(r/n)), which loses a few parts times the exponent and no more. The power's verdict is opened
+    # again on that steadier value (base.judged_again), and where the two differ the steadier one stands: so a claim
+    # that is the power's own rounding is refuted too (2026-12-04; 6 of 300 daily claims false in their twelfth
+    # figure had been confirmed). Every other result is the power's.
+    def steadier() -> Any:
+        if not 1.0 + rf / nf > 0.0:
+            return None
+        try:
+            growth = nf * tf * math.log1p(rf / nf)
+            steady = pf * math.exp(growth)
+        except (OverflowError, ValueError):
+            return None
+        if not math.isfinite(steady):
+            return None
+        window, held = window_for(stated, "_lit", max(abs_tol, rel_tol * abs(steady)), factor, steady, claimed=cf,
+                                  literal_factor=factor,
+                                  rounding=rounding_allowance(steady, ROUNDING_EPS + 4.0 * abs(growth)))
+        return band(name, steady, cf, window, "future_value",
+                    dict(plain, **held, actual_future_value=steady, diff=abs(steady - cf), power_form_value=actual,
+                         recomputed_as="P·exp(n·t·log1p(r/n))"), fmt="{:,.4f}")
+    return judged_again(first, steadier)
 
 
 def verify_npv(spec: Dict[str, Any]) -> VerifierResult:

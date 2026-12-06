@@ -9,6 +9,13 @@
 # budget built from it (energy, worst_used): a value computed through the C maths library, whose last bit differs
 # between platforms. The cure is a sealed record that carries no such bit (exact or stated-precision numbers); until
 # then these seals are re-computable only on the platform that made them.
+#
+# 2026-12-06: until this date 84 of the 1,796 cases had no seal on any machine. Each is a statistics p-value check;
+# its record held numpy's own yes or no, which JSON cannot write, so the case raised the same TypeError everywhere,
+# and cases that agree everywhere passed the comparison. The record is fixed and compare now fails on any case that
+# raised. Those 84 seals are new and have been made on one machine only (Windows AMD64, Python 3.14.4): the first
+# comparison between machines may find some that differ, since a p-value goes through the C maths library, and each
+# one that does is to be listed below with its cause.
 check:condensed_matter.phonon_occupation:false#45df63353a02  # Bose-Einstein occupation through math.exp / math.expm1
 check:condensed_matter.phonon_occupation:true#ec56fed25404  # Bose-Einstein occupation through math.exp / math.expm1
 check:ecology.trophic_efficiency:true#d770af23152c  # energy passed up the levels, float power eff ** levels

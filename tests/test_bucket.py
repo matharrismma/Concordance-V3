@@ -111,14 +111,24 @@ def test_disabled_recomputes(tmp_path, monkeypatch):
     assert r["trail"][0]["memo"] == {"hit": False, "key": None, "reason": "memo disabled"}
 
 
-def test_sealed_record_and_page_name_the_bucket(tmp_path, monkeypatch):
+def test_the_reply_names_the_bucket_and_the_sealed_record_does_not(tmp_path, monkeypatch):
+    """A verdict served from the bucket is the verdict that was worked out, so it has the one record and the one
+    hash (2026-12-04, the owner's decision). Which of the two a reply was, the reply says. Before this the record
+    of a hit held `data.bucket` with a reading of the clock, every record's budget held a hit count, and one
+    verdict had two hashes; this test then pinned that the record and its page named the bucket.
+    tests/test_one_verdict_one_seal.py holds the rest."""
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    S._call_tool("verify", {"steps": [STEP]}, EngineConfig())
+    first = S._call_tool("verify", {"steps": [STEP]}, EngineConfig())
     r = S._call_tool("verify", {"steps": [STEP]}, EngineConfig())
+    assert first["trail"][0]["memo"]["hit"] is False and r["trail"][0]["memo"]["hit"] is True
+    assert r["trail"][0]["memo"]["verified_at"] and r["trail"][0]["memo"]["engine"]          # said on the reply
+    assert (first["trace"]["budget"]["bucket_hits"], r["trace"]["budget"]["bucket_hits"]) == (0, 1)
+    assert r["seal"]["content_hash"] == first["seal"]["content_hash"]
     rec = cas.fetch(r["seal"]["content_hash"])
-    assert rec["verifier_results"][0]["data"]["bucket"]["hit"] is True
+    assert "bucket" not in rec["verifier_results"][0]["data"]
+    assert "bucket_hits" not in rec["gate_results"][0]["details"]["budget"]
     from concordance import http_api
-    assert "Served from the bucket" in http_api._receipt_html(rec, r["seal"]["content_hash"]).decode()
+    assert "Served from the bucket" not in http_api._receipt_html(rec, r["seal"]["content_hash"]).decode()
     # the memo record itself is plain JSON a reader can open
     k = r["trail"][0]["memo"]["key"]
     m = json.loads((bucket._dir() / (k + ".json")).read_text())

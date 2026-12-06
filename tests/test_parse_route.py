@@ -42,7 +42,10 @@ def _no_marker():
 
 
 def _ledger() -> dict:
-    return json.loads(http_api.route("GET", "/ledger/verify", {}, {}, {}, b"")[2])
+    """The chain's state. The reply also says when it was given (`judged_at`), which is not the ledger moving."""
+    state = json.loads(http_api.route("GET", "/ledger/verify", {}, {}, {}, b"")[2])
+    state.pop("judged_at")
+    return state
 
 
 def _post(domain: str, spec: dict) -> dict:

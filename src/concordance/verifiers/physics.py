@@ -22,11 +22,13 @@ Conservation format:
      "tolerance_relative": 0.001}
 """
 from __future__ import annotations
+from fractions import Fraction
 from keyword import iskeyword
 from typing import Any, Dict, List, Optional
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from .mathematics import ExpressionRefused, parse_expression  # the one way a text reaches sympy
+from . import product_law as _law  # one law behind every value that is a product of powers
 from . import rela_scale as _rela  # c-anchored mass-energy / Lorentz factor
 from . import grav_scale as _grav  # G-anchored Newtonian gravitation
 from . import planck_scale as _planck  # h-anchored; the Planck units join h, G, c, k_B
@@ -301,6 +303,9 @@ def verify_newtons_second_law(spec: Dict[str, Any]) -> VerifierResult:
     return band(name, actual_F, Ff, threshold, "force_N", data, unit="N")
 
 
+_KINETIC_ENERGY = _law.Form(Fraction(1, 2), ("mass_kg", 1), ("velocity_m_per_s", 1), ("velocity_m_per_s", 1))
+
+
 def verify_kinetic_energy_basic(spec: Dict[str, Any]) -> VerifierResult:
     """KE = ½ × m × v²  (magnitude check, SI units).
 
@@ -319,23 +324,34 @@ def verify_kinetic_energy_basic(spec: Dict[str, Any]) -> VerifierResult:
         mf, vf, Kf = float(m), float(v), float(KE_claimed)
     except (TypeError, ValueError):
         return error(name, "mass_kg, velocity_m_per_s, claimed_kinetic_energy_J must be numeric")
-    actual = 0.5 * mf * vf * vf
+    inputs = {"mass_kg": m, "velocity_m_per_s": v}
+    actual = _KINETIC_ENERGY.value(**inputs)
     rel_tol = clamp_tol(spec, "rel_tol", 1e-3)
     abs_tol = clamp_tol(spec, "abs_tol", 1e-6)
-    threshold = max(abs_tol, abs(actual) * rel_tol)
-    extra: Dict[str, Any] = {}
-    if spec.get("claimed_kinetic_energy_as_written"):            # the one rule (2026-10-08, H6)
-        from .base import window_for
-        threshold, extra = window_for(spec, "claimed_kinetic_energy_as_written", threshold, 1.0, actual, claimed=Kf)
-    diff = abs(actual - Kf)
-    data = {
-        "mass_kg": mf, "velocity_m_per_s": vf,
-        "actual_kinetic_energy_J": actual, "claimed_kinetic_energy_J": Kf,
-        "diff": diff, "tol_abs": threshold, **extra,
-        "formula": "KE = ½ m v²",
-        "source": "classical mechanics (definition of kinetic energy)",
-    }
-    return band(name, actual, Kf, threshold, "kinetic_energy_J", data, unit="J")
+    flat = max(abs_tol, abs(actual) * rel_tol)
+    written = spec.get("claimed_kinetic_energy_as_written")
+
+    def judged(rounding: Optional[float] = None, settled: bool = False) -> VerifierResult:
+        threshold, extra = flat, {}
+        if written:                                                 # the one rule (2026-10-08, H6)
+            from .base import window_for
+            threshold, extra = window_for(spec, "claimed_kinetic_energy_as_written", flat, 1.0, actual, claimed=Kf,
+                                          rounding=rounding)
+        if settled:                     # the exact forms hold the claim: the stated window, widened to admit it
+            threshold, extra = max(threshold, abs(actual - Kf)), dict(extra, settled_exactly=True)
+        data = {
+            "mass_kg": mf, "velocity_m_per_s": vf,
+            "actual_kinetic_energy_J": actual, "claimed_kinetic_energy_J": Kf,
+            "diff": abs(actual - Kf), "tol_abs": threshold, **extra,
+            "formula": "KE = ½ m v²",
+            "source": "classical mechanics (definition of kinetic energy)",
+            "shared_law": _law.law(kinetic_energy_J=_KINETIC_ENERGY),
+        }
+        return band(name, actual, Kf, threshold, "kinetic_energy_J", data, unit="J")
+
+    # THE DOUBLES' VERDICT ON A STATED CLAIM IS OPENED AGAIN ON THE EXACT FORMS (verifiers/product_law.py)
+    return _law.opened_again(judged(), _KINETIC_ENERGY, inputs, written, spec.get("hedged"), Kf,
+                             lambda: judged(0.0, True))
 
 
 def verify_mass_energy(spec: Dict[str, Any]) -> VerifierResult:

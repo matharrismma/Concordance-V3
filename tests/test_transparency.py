@@ -90,9 +90,11 @@ def test_seal_fetch_carries_attest_beside_an_intact_record(issuer):
 
 
 def _clock(monkeypatch, start):
-    """Fix the clock transparency reads (time.time(), the envelope's iat); returns its setter."""
+    """Fix the one clock (concordance/clock.py), which transparency reads for the envelope's iat; returns its
+    setter."""
+    from concordance import clock
     now = [start]
-    monkeypatch.setattr(T, "time", types.SimpleNamespace(time=lambda: now[0]))
+    monkeypatch.setattr(clock, "_read", lambda: now[0])
     return now
 
 

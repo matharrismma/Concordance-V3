@@ -40,10 +40,10 @@ import ast
 import json
 import math
 import os
-import time
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from .. import clock as _clock
 from .base import VerifierResult, band, clamp_tol, confirm, error, merge_checks, mismatch, na
 
 SPEC_FILE = "verifier_specs.jsonl"
@@ -355,7 +355,7 @@ def admit(spec: Dict[str, Any], data_dir: Optional[Path] = None, *, seal: bool =
         return {"ok": False, "why": fails}
     rec = dict(spec)
     rec["status"] = "admitted"
-    rec["admitted_at"] = int(time.time())
+    rec["admitted_at"] = int(_clock.now())
     if seal:
         from .. import cas
         body = {k: v for k, v in rec.items() if k not in ("seal", "admitted_at")}

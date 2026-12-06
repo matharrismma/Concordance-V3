@@ -18,11 +18,10 @@ import hashlib
 import json
 import os
 import sys
-import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 
-from . import __version__, cas
+from . import __version__, cas, clock as _clock
 from .validate import canonical_json_bytes, sha256_bytes
 
 _MEMO_STATUSES = frozenset({"CONFIRMED", "MISMATCH", "NOT_APPLICABLE"})   # never ERROR: a timeout is not a verdict
@@ -154,11 +153,14 @@ def lookup(key: str) -> Optional[Dict[str, Any]]:
 
 
 def store(key: str, result: Dict[str, Any], domain: str, spec_hash: str) -> bool:
-    if result.get("status") not in _MEMO_STATUSES:
+    # An answer a setting gave is not kept (derivation._too_large). The key is the packet and the code, and a
+    # setting changes with neither: a refusal kept here would still be served after the operator raised the bound.
+    # And the size guard exists to spend nothing on an oversize packet, which a file for each one would not be.
+    if result.get("status") not in _MEMO_STATUSES or result.get("setting"):
         return False
     rec = {"status": result.get("status"), "detail": result.get("detail", ""), "data": result.get("data") or {},
            "refutations": result.get("refutations"), "domain": domain, "spec_hash": spec_hash,
-           "engine": __version__, "verifier": verifier_fingerprint(domain), "verified_at": time.time(), "hits": 0}
+           "engine": __version__, "verifier": verifier_fingerprint(domain), "verified_at": _clock.now(), "hits": 0}
     try:
         (_dir() / (key + ".json")).write_text(json.dumps(rec, ensure_ascii=False, default=str), encoding="utf-8")
         return True

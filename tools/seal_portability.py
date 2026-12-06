@@ -14,9 +14,14 @@ strips the held fields, verify_derivation checks the steps, the seal's domain is
 what a seal stores: cas.content_hash_of(receipts.record_from_derivation(result, domain).to_dict()). The memo is off and
 the data directory is a scratch one, so nothing is served from the bucket and nothing is stored.
 
-COMPARE fails on (1) any verdict that differs between machines — always, known or not — and (2) any seal hash that
-differs, unless the case is listed in tools/seal_portability_known.txt with its reason. A listed case that now agrees
-on every machine compared is named so its line can be deleted: the list only ever shrinks.
+COMPARE fails on (1) any verdict that differs between machines — always, known or not — (2) any seal hash that
+differs, unless the case is listed in tools/seal_portability_known.txt with its reason, and (3) any case that raised
+on any machine, listed or not: it has no seal at all. A listed case that now agrees on every machine compared is named
+so its line can be deleted: the list only ever shrinks.
+
+(3) is there because agreement is not the same as a seal. Until 2026-12-06 a case that raised was written down as a
+fingerprint like any other, 84 statistics cases raised the same TypeError on every machine, and so they agreed
+everywhere and the comparison passed over them: none of the 84 could be sealed anywhere.
 """
 from __future__ import annotations
 
@@ -53,6 +58,9 @@ def _cases() -> List[Tuple[str, Any]]:
     return out
 
 
+RAISED = "RAISED"                 # in place of a verdict: the case raised here, so it has no seal
+
+
 def fingerprint(steps: Any) -> Dict[str, str]:
     """The verdict and the seal hash the public door would store for these steps, with nothing stored.
 
@@ -76,12 +84,16 @@ def emit(out_path: str) -> int:
     for cid, steps in _cases():
         try:
             cases[cid] = fingerprint(steps)
-        except Exception as e:  # noqa: BLE001 - an error is a fingerprint too, and it must agree everywhere
-            cases[cid] = {"verdict": "RAISED", "hash": f"{type(e).__name__}"}
+        except Exception as e:  # noqa: BLE001 - written down, so the comparison can name it and fail on it
+            cases[cid] = {"verdict": RAISED, "hash": f"{type(e).__name__}"}
     doc = {"platform": f"{platform.system()} {platform.machine()}", "python": platform.python_version(),
            "cases": cases}
     Path(out_path).write_text(json.dumps(doc, indent=0, sort_keys=True), encoding="utf-8")
-    print(f"{doc['platform']} python {doc['python']}: {len(cases)} cases fingerprinted -> {out_path}")
+    raised = sorted(cid for cid, row in cases.items() if row["verdict"] == RAISED)
+    print(f"{doc['platform']} python {doc['python']}: {len(cases)} cases fingerprinted -> {out_path}"
+          + (f"; {len(raised)} RAISED and have no seal" if raised else ""))
+    for cid in raised:
+        print(f"  RAISED {cases[cid]['hash']}: {cid}")
     return 0
 
 
@@ -99,11 +111,14 @@ def known() -> Dict[str, str]:
 
 def compare_docs(docs: List[Dict[str, Any]], allowed: Dict[str, str]) -> Dict[str, Any]:
     """The verdict of a comparison, as data: which cases disagree in verdict, in an unlisted hash, in a listed hash,
-    and which listed cases now agree everywhere. ok is False on any verdict or unlisted hash difference."""
+    which raised on some machine, and which listed cases now agree everywhere. ok is False on any verdict or unlisted
+    hash difference, and on any case that raised, however well the machines agree about it."""
     ids = set().union(*(d["cases"] for d in docs)) if docs else set()
-    verdicts, unlisted, listed, missing = [], [], [], []
+    verdicts, unlisted, listed, missing, raised = [], [], [], [], []
     for cid in sorted(ids):
         rows = [d["cases"].get(cid) for d in docs]
+        if any(r is not None and r["verdict"] == RAISED for r in rows):
+            raised.append(cid)
         if any(r is None for r in rows):
             missing.append(cid)
             continue
@@ -112,8 +127,8 @@ def compare_docs(docs: List[Dict[str, Any]], allowed: Dict[str, str]) -> Dict[st
         elif len({r["hash"] for r in rows}) > 1:
             (listed if cid in allowed else unlisted).append(cid)
     agree_now = sorted(c for c in allowed if c in ids and c not in listed and c not in verdicts)
-    return {"ok": not (verdicts or unlisted or missing), "cases": len(ids), "verdicts_differ": verdicts,
-            "hashes_differ_unlisted": unlisted, "hashes_differ_listed": listed, "missing": missing,
+    return {"ok": not (verdicts or unlisted or missing or raised), "cases": len(ids), "verdicts_differ": verdicts,
+            "hashes_differ_unlisted": unlisted, "hashes_differ_listed": listed, "missing": missing, "raised": raised,
             "listed_now_agree": agree_now, "listed_not_a_case": sorted(c for c in allowed if c not in ids)}
 
 
@@ -123,9 +138,10 @@ def compare(paths: List[str]) -> int:
     print("machines: " + "; ".join(f"{d['platform']} python {d['python']}" for d in docs))
     print(f"{r['cases']} cases. verdicts differ: {len(r['verdicts_differ'])}. seal hashes differ: "
           f"{len(r['hashes_differ_unlisted'])} unlisted, {len(r['hashes_differ_listed'])} listed. "
-          f"missing on some machine: {len(r['missing'])}.")
+          f"missing on some machine: {len(r['missing'])}. raised, so no seal: {len(r['raised'])}.")
     for key, label in (("verdicts_differ", "VERDICT DIFFERS"), ("hashes_differ_unlisted", "SEAL DIFFERS (unlisted)"),
-                       ("missing", "MISSING"), ("hashes_differ_listed", "seal differs (listed)"),
+                       ("missing", "MISSING"), ("raised", "RAISED (no seal)"),
+                       ("hashes_differ_listed", "seal differs (listed)"),
                        ("listed_now_agree", "listed, now agrees everywhere - delete its line"),
                        ("listed_not_a_case", "listed, not a case any more - delete its line")):
         for cid in r[key]:

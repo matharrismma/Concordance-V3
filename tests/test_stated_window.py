@@ -356,12 +356,16 @@ TEXT_HOLDS = [
     "x^2 = 2 has solution x = 1.41421356237309505", "x^2 - 4 = 0 has solution x = 2.0000000000000000",
     "x + 1 = 1000000000000000000000 has solution x = 999999999999999999999.0",
     "x^2 = 2500000010 has solution x = 50000.00010", "x^2 = 2 has solution x = -1.41", "x^2 + x = 0 has solution x = 0.00",
+    # sqrt(2) is 1.41421356237309505..., so this IS the root to its 15 figures: 4.95e-15 away, where half a unit is 5e-15.
+    # It was pinned BROKEN until 2026-12-04. The doubles lose the residual's second figure where x*x - 2 cancels, and
+    # that pushed it out; the exact forms hold it (mathematics._opened_again).
+    "x^2 = 2 has solution x = 1.41421356237310",
 ]
 TEXT_BROKEN = [
     "the speed of light is 3.1e8 m/s", "1 mile is 1.7 km", "the escape velocity of earth is 12.5 km/s", "pi is 3.2", "x^2 = 2 has solution x = 1.42",
     "x^2 = 2 has solution x = 1.5", "x^2 = 2 has solution x = -1.5", "x^3 = 27 has root x = 3.0001", "x + y = 1000000000000000000002.0 and x - y = 0 has solution (1000000000000000000000.0, 1000000000000000000000.0)",
     # the value is off by less than its own float can show: value + residual would swallow every one of these
-    "x^2 = 2 has solution x = 1.41421356237309510", "x^2 = 2 has solution x = 1.4142135623730951", "x^2 = 2 has solution x = 1.41421356237310",
+    "x^2 = 2 has solution x = 1.41421356237309510", "x^2 = 2 has solution x = 1.4142135623730951",
     "x^2 - 4 = 0 has solution x = 2.0000000000000001", "x + 1 = 1000000000000000000000 has solution x = 999999999999999990000.0",
     "x + 2 = 100000000000000000000 has solution x = 100000000000000000000.0",
     "0.125x^2 = 0.5000000008 has solution x = 2",                               # one figure is judged exactly, however large the value
@@ -428,7 +432,7 @@ def test_every_moat_case_with_a_literal_keeps_its_reading():
 
 
 # ── EVERY CALLER: the walk ──────────────────────────────────────────────────────────────────────
-READERS = frozenset({"stated_window", "stated_tolerance_abs", "stated_precision", "literal_scale"})
+READERS = frozenset({"stated_window", "stated_tolerance_abs", "stated_precision", "stated_place", "literal_scale"})
 CARRIERS = frozenset({"hedged", "as_written", LIT})        # the same things under a name: a parameter, or a local
 
 
@@ -521,6 +525,7 @@ def read(source: str) -> _Readers:
 AS_WRITTEN_GEOMETRY = "the first *_as_written key, tested against the check's own claim by window_for"
 # (file, function) -> (what it reads, why that is safe). A new read fails until it is listed; a stale one fails too.
 ALLOWED: Dict[Tuple[str, str], Tuple[Set[str], str]] = {
+    ("verifiers/base.py", "stated_precision"): ({"stated_place"}, "a definition: half a unit in the place stated_place reads"),
     ("verifiers/base.py", "stated_window"): ({"hedged", "stated_precision"}, "the rule itself: how a literal that has passed widens"),
     ("verifiers/base.py", "stated_threshold"): ({"hedged", "stated_precision", "stated_window"},
                                                 "the one test: literal_is_claim decides before any of it counts"),
@@ -531,25 +536,56 @@ ALLOWED: Dict[Tuple[str, str], Tuple[Set[str], str]] = {
         "splits the number from its unit and hands both to scale_base.compare, which tests them against the claim"),
     ("verifiers/chemistry.py", "_matches_at_precision"): ({LIT}, "called on a literal verify_phase_point has tested, or beside the claim's own"),
     ("verifiers/chemistry.py", "verify_phase_point"): ({LIT}, "literal_is_claim, then the literal can only narrow"),
-    ("verifiers/economics.py", "verify_rule_of_72"): ({"claimed_doubling_years_as_written"}, "window_for, and the detail of a mismatch"),
+    ("verifiers/economics.py", "verify_rule_of_72"): (
+        {"claimed_doubling_years_as_written", "hedged"},
+        "the detail of a mismatch: the figures and the hedge it names are the ones the band recorded for a literal that "
+        "passed, and each wording it offers is asked of reading first"),
+    ("verifiers/economics.py", "verify_rule_of_72.reading"): (
+        {"claimed_doubling_years_as_written", "hedged"}, "hands them to product_law.opened_again, which tests the literal"),
+    ("verifiers/economics.py", "verify_rule_of_72.reading.judged"): ({"claimed_doubling_years_as_written"}, "window_for"),
     ("verifiers/finance.py", "verify_compound_interest"): ({"claimed_future_value_as_written", "literal_scale"},
                                                            "window_for, with the literal's scale as literal_factor"),
     ("verifiers/geometry.py", "_literal_key"): ({"_as_written"}, AS_WRITTEN_GEOMETRY),
+    ("verifiers/geometry.py", "_by_law"): ({"hedged"}, "hands the literal and its hedge to product_law.opened_again, which tests them"),
     ("verifiers/grav_scale.py", "compare"): ({"as_written", "hedged"}, "passes them through to scale_base.compare"),
-    ("verifiers/labor.py", "verify_annual_to_hourly"): ({"claimed_hourly_as_written", "literal_scale"},
-                                                        "window_for, with the literal's scale as literal_factor"),
+    ("verifiers/labor.py", "verify_annual_to_hourly"): (
+        {"claimed_hourly_as_written", "hedged", "literal_scale"},
+        "window_for, with the literal's scale as literal_factor; then product_law.opened_again, which tests the literal"),
     ("verifiers/labor.py", "verify_hourly_to_annual"): ({"claimed_annual_as_written", "literal_scale"},
                                                         "window_for, with the literal's scale as literal_factor"),
-    ("verifiers/mathematics.py", "<module>"): ({"stated_precision", "stated_window"}, "the import"),
+    ("verifiers/mathematics.py", "<module>"): ({"stated_place", "stated_precision", "stated_window"}, "the import"),
     ("verifiers/mathematics.py", "verify_equality"): ({LIT, "hedged", "stated_precision", "stated_window"},
                                                       "the window is used only after literal_is_claim against the claimed side"),
-    ("verifiers/mathematics.py", "verify_numeric"): ({LIT}, "window_for, and the detail of a confirm the test allowed"),
+    ("verifiers/mathematics.py", "verify_numeric"): (
+        {LIT, "hedged"}, "window_for, and the detail of a confirm the test allowed; the hedge it hands to _within_exactly and "
+                         "_opened_again is the one window_for recorded, which is set only for a literal that passed"),
+    ("verifiers/mathematics.py", "_within_exactly"): (
+        {"hedged", "stated_place", "stated_precision"}, "asked to settle the doubles' verdict, either way, and only about a literal "
+                                        "that has passed literal_is_claim in verify_numeric, verify_equality or _differ_exactly"),
+    ("verifiers/mathematics.py", "_opened_again"): ({"hedged"}, "carries verify_numeric's recorded hedge to _within_exactly"),
+    ("verifiers/mathematics.py", "_differ_exactly"): (
+        {"hedged", "stated_precision", "stated_window"}, "literal_is_claim against the claimed side decides, in it, whether the "
+                                                         "window counts; it can only refute, and never widens"),
+    ("verifiers/mathematics.py", "_figures_right"): ({"stated_place"}, "counts the figures of a literal already refuted; widens nothing"),
+    ("verifiers/mathematics.py", "_refuted_exactly"): ({"hedged"}, "words a refutation already decided: the hedge window_for recorded"),
+    ("verifiers/mathematics.py", "_earned"): ({"hedged"}, "the words for the window a refuted claim had; decides nothing"),
     ("verifiers/periodic_table.py", "verify_molar_mass"): ({LIT}, "window_for"),
+    ("verifiers/periodic_table.py", "verify_molar_mass.unrounded"): ({LIT}, "window_for again, against the unrounded sum"),
     ("verifiers/physical_constants.py", "verify_physical_constant"): ({LIT}, "window_for, against the claim as written"),
-    ("verifiers/physics.py", "verify_kinetic_energy_basic"): ({"claimed_kinetic_energy_as_written"}, "window_for"),
+    ("verifiers/physics.py", "verify_kinetic_energy_basic"): (
+        {"claimed_kinetic_energy_as_written", "hedged"}, "hands them to product_law.opened_again, which tests the literal"),
+    ("verifiers/physics.py", "verify_kinetic_energy_basic.judged"): ({"claimed_kinetic_energy_as_written"}, "window_for"),
+    ("verifiers/product_law.py", "<module>"): ({"stated_precision"}, "the import"),
+    ("verifiers/product_law.py", "opened_again"): (
+        {"hedged", "stated_precision"}, "literal_is_claim against the check's own claim decides, in it, before a figure is "
+                                         "counted; the exact forms then settle the doubles' verdict, either way"),
     ("verifiers/photonics.py", "_stated_band"): ({LIT}, "window_for, against the claim each fiber and OTDR check compares"),
+    ("verifiers/probability.py", "verify_predictive_value"): ({LIT}, "window_for, against the claimed share"),
+    ("verifiers/probability.py", "_band"): ({LIT}, "window_for, against the claim each check there compares"),
+    ("verifiers/music_theory.py", "verify_note_in_keys_of_notes"): ({LIT}, "window_for, against the claimed bits"),
     ("verifiers/scale_base.py", "compare"): ({"as_written", "hedged"}, "stated_threshold, with the unit factor as literal_factor"),
-    ("verifiers/units.py", "verify_conversion"): ({LIT}, "window_for"),
+    ("verifiers/units.py", "verify_conversion"): ({LIT, "hedged"}, "hands them to product_law.opened_again, which tests the literal"),
+    ("verifiers/units.py", "verify_conversion.judged"): ({LIT}, "window_for"),
     # audit.py's reads at extraction build the literal from the claim: each takes the literal from the same match as the value
     ("audit.py", "_f"): ({"literal_scale"}, "reads the claimed value; the literal beside it is the same text"),
     ("audit.py", "_x_sqrt"): ({"stated_window"}, "declines a one-figure value; the literal and the claimed value are one match"),
@@ -600,9 +636,10 @@ def test_every_caller_of_window_for_gives_the_claimed_value():
     ('from .base import stated_window\n', "stated_window"),
     ('def f(lit):\n    return base.stated_precision(lit)\n', "stated_precision"),
     ('def f(lit):\n    return stated_tolerance_abs(lit)\n', "stated_tolerance_abs"),
+    ('def f(lit):\n    return stated_place(lit)\n', "stated_place"),
     ('def f(lit):\n    return literal_scale(lit)\n', "literal_scale"),
     ('def f(name, hedged=False):\n    return name\n', "hedged"),
-], ids=["literal", "as-written", "as-written-pattern", "hedged", "import", "attribute", "tolerance", "scale", "parameter"])
+], ids=["literal", "as-written", "as-written-pattern", "hedged", "import", "attribute", "tolerance", "place", "scale", "parameter"])
 def test_the_walk_fails_on_a_planted_reader(source, what):
     found = {w for _, w in read(source).found}
     assert what in found and what not in ALLOWED.get(("verifiers/planted.py", "f"), (set(), ""))[0]

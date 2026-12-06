@@ -4,18 +4,30 @@ For each verifier module: the artifact key its run() reads (e.g. RE_VERIFY), the
 verify_* function reads from its spec, and the docstring's check list. `schema_for(domain)` serves
 that as JSON Schema-ish; `validate_steps(steps)` turns a misnamed field into SCHEMA_ERROR naming the
 field and its nearest known name, instead of a silent NOT_APPLICABLE.
+
+The same reading gives what each check says about ITSELF: the law written once that it computes by (the call it
+makes to that law's own `law()`, which is what it records as `shared_law`), the unit of each output it weighs
+(its `band(..., unit=)`), and the unit each field reads (the chain's own reader, verifiers/si_units.py). Nothing
+here assigns a law or a unit to a check: where a check's source cannot be read this way, the index says nothing.
+`by_law` turns it round: every check, in any domain, that computes by a given law.
 """
 from __future__ import annotations
 
 import ast
+import copy
 import difflib
 import importlib
+import importlib.util
 import inspect
 import re
+import sys
 from functools import lru_cache
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import verifiers as _V
+from .compute import _UNITS as _FACTORS  # the factor table the chain hands the unit reader (derivation.py)
+from .verifiers import base as _base
+from .verifiers import si_units as _si
 
 _MATH_MODES = {"equality", "inequality", "derivative", "integral", "limit", "solve", "numeric",
                "calc_chain", "system", "number_theory", "polynomial"}
@@ -30,6 +42,151 @@ def _str_consts(node: ast.AST) -> List[str]:
     return [n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
 
 
+class _FromClaim:
+    """Stands where a check's source reads what a claim sets. It is no value, and it is neither true nor false."""
+
+    def __bool__(self) -> bool:
+        raise TypeError("set by the claim")
+
+
+_FROM_CLAIM = _FromClaim()
+_ARITH = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b,
+          ast.Div: lambda a, b: a / b}
+
+
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _fixed(node: Optional[ast.AST], mod: Any, local: set) -> Any:
+    """What an expression in a check's source is before any claim arrives: a literal, a name the module binds, an
+    attribute of one, or arithmetic over those. Whatever reads a name the check binds itself is _FROM_CLAIM."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Name):
+        return _FROM_CLAIM if node.id in local else getattr(mod, node.id, _FROM_CLAIM)
+    if isinstance(node, ast.Attribute):
+        held = _fixed(node.value, mod, local)
+        return _FROM_CLAIM if held is _FROM_CLAIM else getattr(held, node.attr, _FROM_CLAIM)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        v = _fixed(node.operand, mod, local)
+        return -v if _number(v) else _FROM_CLAIM
+    if isinstance(node, ast.BinOp) and type(node.op) in _ARITH:
+        a, b = _fixed(node.left, mod, local), _fixed(node.right, mod, local)
+        if _number(a) and _number(b):
+            try:
+                return _ARITH[type(node.op)](a, b)
+            except ArithmeticError:
+                return _FROM_CLAIM
+    return _FROM_CLAIM
+
+
+def _law_builder(f: Any) -> bool:
+    """A law written once is a module that names its FORM and builds its record with law(). No list names them."""
+    if f is _FROM_CLAIM:
+        return False
+    m = sys.modules.get(getattr(f, "__module__", None) or "")
+    return m is not None and getattr(m, "law", None) is f and isinstance(getattr(m, "FORM", None), str)
+
+
+def _binds(fn: ast.AST) -> set:
+    """Every name a function binds itself: its parameters and whatever it assigns."""
+    return ({n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+            | {a.arg for a in ast.walk(fn) if isinstance(a, ast.arg)})
+
+
+def _spread(call: ast.Call) -> bool:
+    """A call written with * or **: what it passes is not in the source."""
+    return any(isinstance(x, ast.Starred) for x in call.args) or any(k.arg is None for k in call.keywords)
+
+
+def _weighed(fn: ast.AST, mod: Any) -> List[Tuple[Optional[ast.AST], Optional[ast.AST]]]:
+    """Each band() a function calls, as the two expressions it passes for `what` and for `unit` (None, None where
+    the call does not spell its arguments out)."""
+    local, out = _binds(fn), []
+    for n in ast.walk(fn):
+        if isinstance(n, ast.Call) and _fixed(n.func, mod, local) is _base.band:
+            kw = {k.arg: k.value for k in n.keywords}
+            out.append((None, None) if _spread(n) else
+                       (n.args[4] if len(n.args) > 4 else kw.get("what", ast.Constant("value")),
+                        kw.get("unit", ast.Constant(""))))
+    return out
+
+
+def _through(helper: ast.FunctionDef, call: ast.Call, mod: Any, local: set) -> Optional[List[Tuple[Any, Any]]]:
+    """The (what, unit) of each band() a check reaches through one helper of its own module: where the helper
+    passes on one of its own parameters, that is the expression the check gave it, or the parameter's default.
+    None where the check's call does not spell its arguments out."""
+    a = helper.args
+    params = [p.arg for p in a.posonlyargs + a.args]
+    default = dict(zip(params[len(params) - len(a.defaults):], a.defaults))
+    default.update({p.arg: d for p, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None})
+    if _spread(call):
+        return None
+    given: Dict[str, ast.AST] = dict(zip(params, call.args))
+    given.update({k.arg: k.value for k in call.keywords})
+    inner = _binds(helper)
+
+    def read(node: Optional[ast.AST]) -> Any:
+        if isinstance(node, ast.Name) and node.id in params + [p.arg for p in a.kwonlyargs]:
+            if node.id in given:
+                return _fixed(given[node.id], mod, local)
+            return _fixed(default[node.id], mod, set()) if node.id in default else _FROM_CLAIM
+        return _fixed(node, mod, inner)
+    return [(read(what), read(unit)) for what, unit in _weighed(helper, mod)]
+
+
+def _says_of_itself(fn: ast.AST, mod: Any, helpers: Dict[str, ast.FunctionDef]) -> Tuple[List[Dict[str, Any]], Dict[str, str]]:
+    """What one check's own source says: (the shared laws it records, the unit each output it weighs hands on).
+
+    A law is each call the check makes to a law's own `law()`, built by that builder from the arguments that are
+    fixed before a claim arrives; an argument the check computes from the claim is listed under `from_claim` and
+    given no value. A unit is read as a bind reads it (derivation._unit_handed): every band() that weighs the
+    output `actual_<what>`, called by the check or through one helper of its module, must name one unit the
+    chain's reader knows. A call that cannot be read this way adds nothing."""
+    local = _binds(fn)
+    records = "shared_law" in _str_consts(fn)
+    laws: List[Dict[str, Any]] = []
+    units: Dict[str, set] = {}
+    unread = False
+    for n in ast.walk(fn):
+        if not isinstance(n, ast.Call):
+            continue
+        f = _fixed(n.func, mod, local)
+        if _law_builder(f):
+            kw = {k.arg: k.value for k in n.keywords}
+            if not records or n.args:                       # a law() takes its arguments by name
+                continue
+            try:
+                rec = f(**{k: _fixed(v, mod, local) for k, v in kw.items()})
+            except Exception:  # noqa: BLE001  (the builder had to read what only a claim sets)
+                continue
+            if isinstance(rec, dict) and isinstance(rec.get("form"), str):
+                claim = sorted(k for k, v in rec.items() if v is _FROM_CLAIM)
+                rec = {k: v for k, v in rec.items() if v is not _FROM_CLAIM}
+                if claim:
+                    rec["from_claim"] = claim
+                if rec not in laws:
+                    laws.append(rec)
+        elif isinstance(n.func, ast.Name) and n.func.id in helpers and n.func.id not in local:
+            reached = _through(helpers[n.func.id], n, mod, local)
+            unread = unread or reached is None
+            for what, unit in reached or ():
+                if isinstance(what, str):
+                    units.setdefault("actual_" + what, set()).add(_si.unit_named(unit, _FACTORS))
+                else:
+                    unread = True
+    for what, unit in _weighed(fn, mod):
+        what = _fixed(what, mod, local)
+        if isinstance(what, str):
+            units.setdefault("actual_" + what, set()).add(_si.unit_named(_fixed(unit, mod, local), _FACTORS))
+        else:
+            unread = True
+    # an output whose name the source does not fix could be any of them: then nothing is said of any
+    return laws, ({} if unread else
+                  {k: next(iter(v)) for k, v in sorted(units.items()) if len(v) == 1 and None not in v})
+
+
 @lru_cache(maxsize=None)
 def _analyse(mod_path: str) -> Dict[str, Any]:
     mod = importlib.import_module(mod_path)
@@ -39,7 +196,11 @@ def _analyse(mod_path: str) -> Dict[str, Any]:
     artifacts: List[str] = []
     root_fields: set = set()
     checks: Dict[str, List[str]] = {}
+    laws: Dict[str, List[Dict[str, Any]]] = {}
+    hands_on: Dict[str, Dict[str, str]] = {}
     fields: set = set()
+    helpers = {n.name: n for n in tree.body
+               if isinstance(n, ast.FunctionDef) and not n.name.startswith("verify_") and _weighed(n, mod)}
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == "run":
             for n in ast.walk(node):
@@ -85,6 +246,11 @@ def _analyse(mod_path: str) -> Dict[str, Any]:
                     and s_ not in ("spec", "True", "False", "None")}
             checks[node.name[7:]] = sorted(keys)
             fields |= keys
+            law, unit = _says_of_itself(node, mod, helpers)
+            if law:
+                laws[node.name[7:]] = law
+            if unit:
+                hands_on[node.name[7:]] = unit
         # module-level tables (_RULES, _PLANCK_CHECKS, _CLASSES, …): their identifier-like strings are field
         # names or vocabulary; both are safe to accept
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and (t.id.isupper() or t.id.startswith("_"))
@@ -134,9 +300,11 @@ def _analyse(mod_path: str) -> Dict[str, Any]:
     m = re.search(r"packet shape[^\n]*\n(\s*\{.*?\n\s*\})", doc, re.S | re.I)
     if m:
         example = m.group(1).strip()
+    reads = {f: u for f in sorted(input_fields) for u in (_si.unit_of_field(f),) if u}
     return {"module": mod_path.rsplit(".", 1)[-1], "artifact_key": artifact, "artifact_keys": artifacts, "root_fields": sorted(root_fields),
             "checks": checks, "named_checks": named, "fields": sorted(fields),
-            "input_fields": sorted(input_fields), "example": example}
+            "input_fields": sorted(input_fields), "example": example,
+            "laws": laws, "units": {"reads": reads, "hands_on": hands_on}}
 
 
 def schema_for(domain: str) -> Dict[str, Any]:
@@ -163,8 +331,50 @@ def schema_for(domain: str) -> Dict[str, Any]:
             "packet": {"type": "object", "properties": {a["artifact_key"] or "SPEC": {
                 "type": "object", "properties": props, "additionalProperties": True}}},
             "checks": a["checks"], "named_checks": a["named_checks"], "example": a["example"],
+            "laws": copy.deepcopy(a["laws"]), "units": copy.deepcopy(a["units"]),
             "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a "
-                     "check fires when its trigger fields are present (see the module's run())"}
+                     "check fires when its trigger fields are present (see the module's run()). `laws` is the "
+                     "shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what "
+                     "the claim sets); `units` is the unit each field reads and each output hands on, as a bind "
+                     "between steps reads them. Both are read from the checks; a check not listed says nothing"}
+
+
+def _named(mod_path: str) -> str:
+    """The domain a caller names a module by: a core module by its own name, a plugin by the name it registered."""
+    if mod_path.startswith("concordance."):
+        return mod_path.rsplit(".", 1)[-1]
+    return next(k for k, v in sorted(_V.VERIFIERS.items()) if v == mod_path)
+
+
+@lru_cache(maxsize=None)
+def _law_index(mod_paths: Tuple[str, ...]) -> Dict[str, List[Dict[str, Any]]]:
+    index: Dict[str, List[Dict[str, Any]]] = {}
+    for mp in mod_paths:
+        where = getattr(importlib.util.find_spec(mp), "origin", None) or ""
+        if where.endswith(".py"):
+            with open(where, encoding="utf-8") as fh:
+                if "shared_law" not in fh.read():   # records no law: not loaded for this question
+                    continue
+        for check, recs in sorted(_analyse(mp)["laws"].items()):
+            for rec in recs:
+                index.setdefault(rec["form"], []).append(
+                    {"domain": _named(mp), "check": check, **{k: v for k, v in rec.items() if k != "form"}})
+    return index
+
+
+def by_law(query: str = "", domains: Sequence[str] = ()) -> Dict[str, List[Dict[str, Any]]]:
+    """What else obeys it: every check, in any domain, that computes by a law a check of `domains` computes by, or
+    by a law `query` names by its form ("log scale", "product of powers"). Keyed by the law's form; empty when
+    neither names one."""
+    _V._load_plugins()
+    index = _law_index(tuple(sorted(set(_V.VERIFIERS.values()))))
+    words = " %s " % " ".join(re.findall(r"[a-z0-9]+", str(query or "").lower()))
+    want = {form for form in index if " %s " % " ".join(re.findall(r"[a-z0-9]+", form.lower())) in words}
+    for d in domains:
+        mod = _module_for(d)
+        if mod:
+            want |= {rec["form"] for recs in _analyse(mod)["laws"].values() for rec in recs}
+    return {form: copy.deepcopy(index[form]) for form in sorted(want) if form in index}
 
 
 def validate_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -222,4 +432,4 @@ def validate_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return problems
 
 
-__all__ = ["schema_for", "validate_steps"]
+__all__ = ["schema_for", "validate_steps", "by_law"]

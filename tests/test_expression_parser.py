@@ -635,9 +635,9 @@ def test_a_symbols_key_must_be_a_plain_identifier(key):
 
 
 # ── A REFUSAL NEVER PASSES ────────────────────────────────────────────────────────────────────────────────────
-@pytest.mark.parametrize("refused_text", ["1 +", "x.y", "print", "2^20000", "x**10001", f"({B}**(1/2))**10000",
-                                          f"Pow(sqrt({B}),10000)"])
-@pytest.mark.parametrize("name, params, verdict", [
+NO_MATHEMATICS = ["1 +", "x.y", "print"]
+PAST_A_POWER_BOUND = ["2^20000", "x**10001", f"({B}**(1/2))**10000", f"Pow(sqrt({B}),10000)"]
+READINGS = [
     ("equality", {"expr_a": "{t}", "expr_b": "1"}, "INCOMPLETE"),
     ("equality", {"expr_a": "1", "expr_b": "{t}"}, "INCOMPLETE"),
     ("solve", {"equation": "x = {t}", "claimed_solutions": ["1"]}, "INCOMPLETE"),
@@ -650,12 +650,28 @@ def test_a_symbols_key_must_be_a_plain_identifier(key):
     ("system", {"equations": ["x = {t}"], "claimed_solution": {"x": 1}}, "SYSTEM_ERROR"),
     ("system", {"equations": ["x = 1"], "claimed_solution": {"x": "{t}"}}, "SYSTEM_ERROR"),
     ("calc_chain", {"calc_steps": ["{t} = 2"]}, "BROKEN"),
-])
-def test_each_mode_keeps_its_reading_of_a_refused_text(name, params, verdict, refused_text):
+]
+
+
+def _reads(name, params, verdict, refused_text):
     filled = json.loads(json.dumps(params).replace("{t}", refused_text))
     r = mode(name, filled)
     assert r["verdict"] == verdict and r["verdict"] != "HOLDS", r
     assert not r.get("seal")
+
+
+@pytest.mark.parametrize("refused_text", NO_MATHEMATICS)
+@pytest.mark.parametrize("name, params, verdict", READINGS)
+def test_each_mode_keeps_its_reading_of_a_refused_text(name, params, verdict, refused_text):
+    _reads(name, params, verdict, refused_text)
+
+
+@pytest.mark.parametrize("refused_text", PAST_A_POWER_BOUND)
+@pytest.mark.parametrize("name, params, verdict", READINGS)
+def test_a_power_past_a_bound_was_not_checked_whatever_the_mode(name, params, verdict, refused_text):
+    """Until 2026-12-05 numeric, system and inequality mode read it SYSTEM_ERROR and a worked chain read it BROKEN.
+    Nothing had failed and no step was false: the power was not computed (tests/test_past_a_bound.py)."""
+    _reads(name, params, "INCOMPLETE", refused_text)
 
 
 REFUSED_PACKETS = {

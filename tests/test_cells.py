@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -141,6 +142,115 @@ def test_a_stuck_read_costs_its_cell_and_nothing_else(cells_on, monkeypatch):
     assert cells_on.status()["ended"] == {"stuck": 1}   # one end, counted once
     assert cells_on.status()["taken"] == 0 and cells_on.status()["live"] == 0
     assert step("pid")["data"]["pid"] != first          # and it came back by itself
+
+
+# ── the window is told by the clock ──────────────────────────────────────────────────────────────────
+class _Clock:
+    """A clock the test moves, so nothing here waits on the machine's timer."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+
+class _Pipe:
+    """A cell's pipe on that clock. Each wait ends early by the next of `early` (a timed wait can: on Windows up
+    to a timer tick), and by nothing once they are used up. An answer arrives `answer_at` after the read was sent."""
+
+    def __init__(self, clock, early=(), answer_at=None):
+        self.clock, self.early, self.answer_at, self.asked, self.sent = clock, list(early), answer_at, [], None
+
+    def send_bytes(self, _job):
+        self.sent = self.clock.now
+
+    def poll(self, timeout=0.0):
+        assert len(self.asked) < 100, "the wait never ends"
+        self.asked.append(timeout)
+        wake = self.clock.now + max(0.0, timeout - (self.early.pop(0) if self.early else 0.0))
+        if self.answer_at is not None and self.sent + self.answer_at <= wake:
+            self.clock.now = max(self.clock.now, self.sent + self.answer_at)
+            return True
+        self.clock.now = wake
+        return False
+
+    def recv_bytes(self):
+        return b"answer"
+
+
+def ask(cells, monkeypatch, window, **pipe):
+    """One read asked of a stand-in cell: (the answer or what was raised, the pipe, each end as (why, seconds after
+    the read was sent))."""
+    clock, ended = _Clock(), []
+    monkeypatch.setattr(cells, "time", clock)
+    conn = _Pipe(clock, **pipe)
+    pool = types.SimpleNamespace(_end=lambda cell, why: ended.append((why, clock.now - conn.sent)))
+    try:
+        out = cells.Cells._ask(pool, types.SimpleNamespace(conn=conn), b"job", window)
+    except Exception as exc:  # noqa: BLE001 — what was raised is what the test reads
+        out = exc
+    return out, conn, ended
+
+
+def test_a_wait_that_ends_early_does_not_end_the_cell_before_its_window(cells, monkeypatch):
+    """Read by the wait alone, a cell was ended up to 8 ms short of a 0.3 s window, and its read shed as timed out."""
+    out, conn, ended = ask(cells, monkeypatch, 0.3, early=[0.02])
+    assert type(out) is cells._futures.TimeoutError
+    assert ended == [("stuck", pytest.approx(0.3))] and ended[0][1] >= 0.3
+    assert conn.asked == [pytest.approx(0.3), pytest.approx(0.02)]         # asked again, for what was left and no more
+
+
+def test_a_wait_may_end_early_more_than_once(cells, monkeypatch):
+    out, conn, ended = ask(cells, monkeypatch, 0.3, early=[0.02, 0.005, 0.001])
+    assert type(out) is cells._futures.TimeoutError and ended == [("stuck", pytest.approx(0.3))] and ended[0][1] >= 0.3
+    assert conn.asked == [pytest.approx(0.3), pytest.approx(0.02), pytest.approx(0.005), pytest.approx(0.001)]
+
+
+def test_an_answer_that_comes_after_an_early_wake_and_inside_the_window_is_taken(cells, monkeypatch):
+    out, conn, ended = ask(cells, monkeypatch, 0.3, early=[0.02], answer_at=0.29)
+    assert out == b"answer" and ended == [] and len(conn.asked) == 2
+
+
+def test_an_answer_that_comes_after_the_window_is_not_waited_for(cells, monkeypatch):
+    """Asking again never stretches the window: what is asked for is what is left of it."""
+    out, conn, ended = ask(cells, monkeypatch, 0.3, early=[0.02], answer_at=0.31)
+    assert type(out) is cells._futures.TimeoutError and ended == [("stuck", pytest.approx(0.3))]
+    assert sum(conn.asked[1:]) == pytest.approx(0.02)
+
+
+def test_a_wait_that_keeps_its_time_is_asked_once(cells, monkeypatch):
+    out, conn, ended = ask(cells, monkeypatch, 0.3)
+    assert type(out) is cells._futures.TimeoutError and ended == [("stuck", pytest.approx(0.3))]
+    assert conn.asked == [pytest.approx(0.3)]
+    out, conn, ended = ask(cells, monkeypatch, 0.3, answer_at=0.1)
+    assert out == b"answer" and ended == [] and conn.asked == [pytest.approx(0.3)]
+
+
+@pytest.mark.parametrize("window", [0, 0.0, -1])
+def test_no_window_is_no_wait(cells, monkeypatch, window):
+    """What has already arrived is taken, and nothing is waited for: as it was."""
+    out, conn, ended = ask(cells, monkeypatch, window)
+    assert type(out) is cells._futures.TimeoutError and [why for why, _at in ended] == ["stuck"] and conn.asked == [0.0]
+    out, conn, ended = ask(cells, monkeypatch, window, answer_at=0.0)
+    assert out == b"answer" and ended == [] and conn.asked == [0.0]
+
+
+def test_a_pipe_that_fails_while_it_is_asked_again_is_a_failed_cell(cells, monkeypatch):
+    clock = _Clock()
+    monkeypatch.setattr(cells, "time", clock)
+
+    class Broken(_Pipe):
+        def poll(self, timeout=0.0):
+            if self.asked:
+                raise OSError("the pipe is gone")
+            return super().poll(timeout)
+
+    ended = []
+    pool = types.SimpleNamespace(_end=lambda cell, why: ended.append(why))
+    with pytest.raises(cells.CellFailed):
+        cells.Cells._ask(pool, types.SimpleNamespace(conn=Broken(clock, early=[0.02])), b"job", 0.3)
+    assert ended == []                                  # call() ends the cell of a failed read, as it did
 
 
 # ── a read in a cell reads as it did ─────────────────────────────────────────────────────────────────

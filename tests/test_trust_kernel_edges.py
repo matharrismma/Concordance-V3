@@ -248,7 +248,8 @@ def test_derivation_guards_speak_their_reasons():
     assert s["status"] == "ERROR" and "domain" in s["detail"]
     s2 = verify_step("mathematics", {"mode": "equality",
                                      "params": {"expr_a": "x" * 5000, "expr_b": "1"}})
-    assert s2["status"] == "ERROR" and "too large" in s2["detail"]
+    # too large to check is not our failure: it reads NOT_APPLICABLE (tests/test_oversize_claims.py)
+    assert s2["status"] == "NOT_APPLICABLE" and "too large" in s2["detail"]
 
 
 if __name__ == "__main__":

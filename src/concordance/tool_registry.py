@@ -28,8 +28,15 @@ REGISTRY: List[ToolSpec] = [
              "computed it is, and the claim must fall in a narrow band around it; everything else is "
              "narrowed, not proven. Returns verdict HOLDS | PARTIAL | BROKEN | INCOMPLETE | SCHEMA_ERROR | "
              "SYSTEM_ERROR, `read` (one sentence on what the verdict is not), `refutations` (attempted / "
-             "survived / counterexamples / not_applicable, with bands), the worked trail, and a seal. HOLDS "
-             "means survived every attempted refutation — never shown true. BROKEN carries a re-runnable "
+             "survived / counterexamples / not_applicable, with bands), the worked trail (a `calc_chain` "
+             "step's entry carries `coverage`: the lines or steps found, graded and left, each with why), "
+             "`asks` (each fact a "
+             "check still needs: the step, the question, an example to send), a seal, and `judged_at` "
+             "(when the reply was given, by the host's own clock; in the reply, never in the seal). HOLDS "
+             "means survived every attempted refutation — never shown true. PARTIAL means what was checked "
+             "held and something was left unchecked: a plain claim's `coverage.unchecked_text` names the text, "
+             "and for a worked chain `partial_at` names the step and its `coverage` the lines or steps left. "
+             "BROKEN carries a re-runnable "
              "counterexample, the strongest finding here. SYSTEM_ERROR and INCOMPLETE say nothing about the claim.",
              {"type": "object", "properties": {
                  "steps": {"type": "array", "items": {"type": "object"}},
@@ -46,7 +53,9 @@ REGISTRY: List[ToolSpec] = [
              "hint. A cry for help is discerned first and never routed to arithmetic.",
              {"type": "object", "properties": {"text": _S}, "required": ["text"]}),
     ToolSpec("find_verifier", "read",
-             "Keyword or claim in; the domain, its named checks, and the JSON schema of its packet out.",
+             "Keyword or claim in; the domain, its named checks, and the JSON schema of its packet out, with "
+             "the shared law each check computes by, the unit each field reads and each output hands on, and "
+             "every check in any domain that computes by the same law (`by_law`).",
              {"type": "object", "properties": {"query": _S}, "required": ["query"]}),
     ToolSpec("seal_fetch", "read",
              "Fetch a sealed record by content hash. Re-hash the record to confirm it matches.",

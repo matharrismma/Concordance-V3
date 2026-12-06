@@ -141,9 +141,12 @@ _ATTR = re.compile(
 def _framing_end(text: str) -> int:
     """End offset of a leading attribution frame ('my mom said (that) ', 'according to X, '), else 0.
     Only a leading, high-confidence frame — conservative, so a claim's own conditions are never taken
-    for framing."""
-    m = _ATTR.match(text or "")
-    return m.end() if m else 0
+    for framing. Blanks that open the text are stepped over first and counted in the offset: left to the
+    pattern, two of its gaps share them, and a long run costs the square of its length."""
+    text = text or ""
+    rest = text.lstrip()
+    m = _ATTR.match(rest)
+    return len(text) - len(rest) + m.end() if m else 0
 
 
 @dataclass(frozen=True)

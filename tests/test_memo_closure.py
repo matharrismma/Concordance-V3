@@ -22,17 +22,22 @@ from concordance.verifiers import base, physical_constants, scale_base, si_units
 P = "concordance."
 V = P + "verifiers."
 RUNNER = {P[:-1], P + "cas", P + "config", P + "layers", P + "validate", P + "derivation", V[:-1], V + "base", V + "spec",
-          V + "_integer"}       # base.py reads its digits through THE RULE (run 2026-11-11-exact-integers, step fix-b)
+          V + "_integer",       # base.py reads its digits through THE RULE (run 2026-11-11-exact-integers, step fix-b)
+          # verifiers/spec.py stamps a registered check's admission from the one clock (2026-12-04), so the module is
+          # named in every key. No check reads the clock: tests/test_one_clock.py lists every place that does.
+          P + "clock"}
 GRAVITY = {V + "grav_scale", V + "scale_base", V + "physical_constants", V + "si_units"}
 CLOSURES = {
     "public_finance": RUNNER | {V + "public_finance"},
-    "economics": RUNNER | {V + "economics"},
+    # the product of powers, written once, is asked again on the exact forms: economics, physics, geometry, labor
+    # and units read verifiers/product_law.py, and through it the exact forms in mathematics (2026-12-04)
+    "economics": RUNNER | {V + "economics", V + "product_law", V + "mathematics", V + "_boolean"},
     "chess": RUNNER | {V + "chess", P + "chess"},
     "mathematics": RUNNER | {V + "mathematics", V + "_boolean", V + "_integer"},
     "math": RUNNER | {V + "mathematics", V + "_boolean", V + "_integer"},
     "astronomy": RUNNER | GRAVITY | {V + "astronomy", V + "rela_scale", V + "log_scale"},
     "physics": RUNNER | GRAVITY | {V + "physics", V + "mathematics", V + "_boolean", V + "_integer", V + "rela_scale",
-                                   V + "planck_scale"},
+                                   V + "planck_scale", V + "product_law"},
 }
 
 

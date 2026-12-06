@@ -41,9 +41,10 @@ def door(tmp_path, monkeypatch):
     return lambda args: _server._call_tool("verify", {**args, "seal": True}, cfg)
 
 
-# optics carries a value through math.asin (a listed case); acoustics and mathematics do not.
+# optics carries a value through math.asin (a listed case); acoustics and mathematics do not. statistics works in
+# numpy: until 2026-12-06 its record held numpy's own yes or no, which JSON cannot write, and the reply had no seal.
 @pytest.mark.parametrize("dom,which", [("mathematics", "true"), ("acoustics", "true"), ("acoustics", "false"),
-                                       ("optics", "true")])
+                                       ("optics", "true"), ("statistics", "true"), ("statistics", "false")])
 def test_the_fingerprint_is_the_hash_the_door_seals(door, dom, which):
     steps = _steps(dom, which)
     out = door({"steps": steps})
@@ -58,6 +59,20 @@ def test_a_mode_packet_is_fingerprinted_as_the_door_wraps_it(door):
     out = door({"mode": "numeric", "params": params})
     fp = sp.fingerprint([{"id": "b", "domain": "mathematics", "spec": {"mode": "numeric", "params": params}}])
     assert fp["hash"] == out["seal"]["content_hash"] and fp["verdict"] == out["verdict"] == "HOLDS"
+
+
+def test_every_statistics_case_of_the_benchmark_has_a_seal(monkeypatch, tmp_path):
+    """84 of them had none: each raised TypeError where its record was written, on every machine alike."""
+    monkeypatch.setenv("CONCORDANCE_MEMO", "0")
+    monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
+    cases = [(cid, steps) for cid, steps in sp._cases() if "statistics" in cid]
+    assert len(cases) >= 84
+    seen = {}
+    for cid, steps in cases:
+        fp = sp.fingerprint(steps)                               # it raised here
+        assert fp["verdict"] in ("HOLDS", "BROKEN", "INCOMPLETE") and len(fp["hash"]) == 64, cid
+        seen[fp["verdict"]] = seen.get(fp["verdict"], 0) + 1
+    assert seen.get("HOLDS") and seen.get("BROKEN")
 
 
 def _doc(name, **cases):
@@ -82,6 +97,33 @@ def test_a_verdict_difference_fails_even_when_the_case_is_listed():
     a, b = _doc("A", x=("HOLDS", "h1")), _doc("B", x=("BROKEN", "h1"))
     r = sp.compare_docs([a, b], {"x": "listed for its seal, never for its verdict"})
     assert not r["ok"] and r["verdicts_differ"] == ["x"]
+
+
+def test_a_case_that_raised_fails_however_well_the_machines_agree():
+    a, b = _doc("A", x=("RAISED", "TypeError"), y=("HOLDS", "h1")), _doc("B", x=("RAISED", "TypeError"), y=("HOLDS", "h1"))
+    r = sp.compare_docs([a, b], {})
+    assert not r["ok"] and r["raised"] == ["x"] and r["verdicts_differ"] == [] and r["hashes_differ_unlisted"] == []
+    assert not sp.compare_docs([a, b], {"x": "listed, and no reason excuses a case with no seal"})["ok"]
+    assert not sp.compare_docs([a], {})["ok"]                                    # one machine is enough to say so
+    one = sp.compare_docs([a, _doc("B", x=("HOLDS", "h2"), y=("HOLDS", "h1"))], {})
+    assert not one["ok"] and one["raised"] == ["x"] and one["verdicts_differ"] == ["x"]
+    assert sp.compare_docs([_doc("A", y=("HOLDS", "h1")), _doc("B", y=("HOLDS", "h1"))], {})["raised"] == []
+
+
+def test_emit_names_each_case_that_raised(monkeypatch, tmp_path, capsys):
+    def fingerprint(steps):
+        if steps == "bad":
+            raise TypeError("Object of type bool is not JSON serializable")
+        return {"verdict": "HOLDS", "hash": "h"}
+    monkeypatch.setattr(sp, "_cases", lambda: [("good#1", "good"), ("poor#2", "bad")])
+    monkeypatch.setattr(sp, "fingerprint", fingerprint)
+    out = tmp_path / "seals.json"
+    assert sp.emit(str(out)) == 0
+    doc = json.loads(out.read_text(encoding="utf-8"))
+    assert doc["cases"] == {"good#1": {"verdict": "HOLDS", "hash": "h"}, "poor#2": {"verdict": "RAISED", "hash": "TypeError"}}
+    said = capsys.readouterr().out
+    assert "1 RAISED and have no seal" in said and "RAISED TypeError: poor#2" in said
+    assert not sp.compare_docs([doc, doc], {})["ok"]
 
 
 def test_a_case_missing_on_one_machine_fails():

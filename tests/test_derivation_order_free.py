@@ -225,7 +225,7 @@ def verify_derivation_45fcd3c(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
         if sr.get("memo"):
             entry["memo"] = sr["memo"]
         _g = sr.get("data") or {}
-        _framing = {k: _g[k] for k in ("framing_question", "need", "example", "route") if k in _g}
+        _framing = {k: _g[k] for k in ("framing_question", "need", "example", "route", "limit") if k in _g}
         if _framing:
             entry["guidance"] = _framing
         if missing:
@@ -384,8 +384,13 @@ class Recorder:
 
 
 def strip(r):
-    """45fcd3c's fields: everything but the note string and the new halting record."""
-    return {k: v for k, v in r.items() if k not in ("note", "halt")}
+    """45fcd3c's fields: everything but the note string, the three fields added since on the reply (the halting
+    record, the questions lifted to the top, and the step whose check held over something it did not read), and
+    the one added since on a trail entry: the law a check records it computed by (`shared_law`, lifted to the
+    trail from the check's own data)."""
+    out = {k: v for k, v in r.items() if k not in ("note", "halt", "asks", "partial_at")}
+    out["trail"] = [{k: v for k, v in t.items() if k != "shared_law"} for t in r.get("trail") or []]
+    return out
 
 
 # ── RED TO GREEN ──────────────────────────────────────────────────────────────────────────────────────────
@@ -443,8 +448,15 @@ def test_a_dependency_sorted_listing_returns_every_field_45fcd3c_returns(name):
     steps = SORTED[name]
     new = D.verify_derivation(copy.deepcopy(steps))
     old = verify_derivation_45fcd3c(copy.deepcopy(steps))
-    assert set(new) - set(old) == {"halt"}
+    assert set(new) - set(old) == {"halt", "asks", "partial_at"}
     assert strip(new) == strip(old)
+    assert new["partial_at"] is None        # no listing here holds a check that left part of what it was given
+    # the questions at the top are the ones 45fcd3c's trail already asked, one for one, in listed order
+    asked = [t for t in old["trail"] if {"framing_question", "need"} & set(t.get("guidance") or {})]
+    assert [a["step"] for a in new["asks"]] == [t["id"] for t in asked]
+    for a, t in zip(new["asks"], asked):
+        assert {k: v for k, v in a.items() if k != "step"} == {
+            k: t["guidance"][k] for k in ("need", "framing_question", "example", "route") if k in t["guidance"]}
     assert new["halt"]["reason"] == "settled"
 
 

@@ -95,8 +95,8 @@ def _math_texts(p: dict) -> Iterator[str]:
     if isinstance(text, str):
         for match in M._CALC_ANNOTATION.finditer(text):
             yield from match.groups()
-        for match in M._INLINE_EQ.finditer(text):
-            yield from (M._norm_inline(g) for g in match.groups())
+        for _start, _end, left, result in M._Inline(text).equations():
+            yield from (M._norm_inline(left), M._norm_inline(result))
         for match in M._FINAL_ANSWER.finditer(text):
             yield match.group(1).replace(",", "")
 

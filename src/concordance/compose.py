@@ -9,7 +9,11 @@ changes.
     doc = {"title": "...", "steps": [{id, domain, spec, bind?, uses?, label?}, ...],
            "parents": ["<seal hash>", ...], "text": "optional prose with {step_id} references"}
     root = compose.seal_document(doc, config)
-    -> {"root": "<hash>", "cite_url": "/s/<hash>", "verdict": ..., "steps": [...], "derivation_seal": {...}}
+    -> {"root": "<hash>", "cite_url": "/s/<hash>", "verdict": ..., "steps": [...], "derivation_seal": {...},
+        "asks": [...]}
+
+`asks` is each question the steps ask, once, at the step where the fact is missing (derivation.py). It is on
+the reply only: the root record does not name it, so the root is the same with or without a question.
 
 The root record is stored in the CAS like any seal (re-fetch it, re-hash it, it must match); its
 derivation seal is ledgered. No new primitive: claim, verifier, seal — applied to their own outputs.
@@ -68,6 +72,7 @@ def seal_document(doc: Dict[str, Any], config: Optional[EngineConfig] = None, *,
     }
     out: Dict[str, Any] = {"verdict": sealed.get("verdict"), "title": title, "steps": tree,
                            "derivation_seal": sealed.get("seal"), "parents": parents, "generated": False}
+    out["asks"] = list(sealed.get("asks") or [])        # the questions the steps ask, at the top of the reply
     if seal:
         root = cas.store(root_record, index=False, card=False)
         if root:

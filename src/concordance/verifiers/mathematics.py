@@ -12,18 +12,22 @@ stays fast. Ported as-is from 1.0 — the derivation moat, the 0-false-positive 
 from __future__ import annotations
 
 import ast as _ast
+import bisect as _bisect
 import builtins as _builtins
+import decimal as _decimal
+import fractions as _fractions
 import functools as _functools
 import itertools as _itertools
 import math as _math
 import operator as _operator
 import re as _re
+import threading as _threading
 import types as _types
 import unicodedata as _unicodedata
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 from .base import VerifierResult, band, clamp_tol, confirm, error, mismatch, na
-from .base import literal_is_claim, stated_precision, stated_window, window_for
+from .base import held_to_rounding, literal_is_claim, stated_place, stated_precision, stated_window, window_for
 from .base import dispatch  # declarative run() driver
 from ._integer import _claimed_integer, _exact_integer, _exact_bool  # THE RULE's two readers (verifiers/_integer.py)
 
@@ -228,6 +232,19 @@ class PowerRefused(ExpressionRefused):
     is a pole that could not be looked for, and it must never read as no pole."""
 
 
+class BoundRefused(ExpressionRefused):
+    """A text past a bound on what a read may cost: its length, the nodes or the depth of its tree, the size of a
+    power. Its own kind, because every mode reads it as not checkable, as it reads UnboundRefused. Nothing failed
+    and nothing was found wrong with the claim: it was not read. Until 2026-12-05 numeric, system and inequality
+    mode read it as an error, which the composite calls a failure on our side, and a worked chain read a true step
+    past a bound as a false one."""
+
+
+class PowerBoundRefused(PowerRefused, BoundRefused):
+    """A power past the exponent bound or the bit bound: a PowerRefused to the unevaluated read, and a
+    BoundRefused to every mode."""
+
+
 def _normalise_expression(expr, word_mod: bool) -> str:
     """The one normal form, and the only text anything reads: no surrounding whitespace (ast.parse
     rejects it as an IndentationError), one spelling of a power, and, for mathematics alone, the word
@@ -237,19 +254,49 @@ def _normalise_expression(expr, word_mod: bool) -> str:
     return expr.replace("^", "**")
 
 
+# What a tree of written numbers is made of, beside the numbers: see _only_numbers.
+_NUMBER_ARITHMETIC = (_ast.Expression, _ast.BinOp, _ast.UnaryOp, _ast.Add, _ast.Sub, _ast.Mult, _ast.Div, _ast.USub,
+                      _ast.UAdd)
+
+
+def _only_numbers(tree) -> bool:
+    """Whether a tree is arithmetic on written numbers and nothing else: +, -, *, / and a sign, on integers and
+    decimals. No name, no call, no power and no %, so what it costs to read is its arithmetic."""
+    return all(isinstance(node, _NUMBER_ARITHMETIC)
+               or (isinstance(node, _ast.Constant) and type(node.value) in (int, float))
+               for node in _ast.walk(tree))
+
+
+def _continues(node, child) -> bool:
+    """Whether `child` is the left side of `node` and carries its sum, or its product, on. "a + b - c" is one sum
+    to its writer, and to Python a tree that goes down its left side one level for every term."""
+    return (isinstance(node, _ast.BinOp) and child is node.left and isinstance(child, _ast.BinOp)
+            and any(isinstance(node.op, ops) and isinstance(child.op, ops) for ops in (_TERMS, _FACTORS)))
+
+
 def _bound_tree(tree) -> None:
     """Today's node and depth limits, on the tree itself. Iterative, so a long chain is refused here
-    and cannot overflow the stack; it is what keeps _Reader's recursion shallow."""
+    and cannot overflow the stack; it is what keeps _Reader's recursion shallow.
+
+    A LONG SUM IS NOT A DEEP ONE (2026-12-04). A sum written flat is one level to its writer and a level for
+    every term to Python, so a column of sixty numbers added up was refused as too deeply nested. Where the tree
+    is arithmetic on written numbers and nothing else (_only_numbers), a step down the left side that carries
+    the same sum or product on (_continues) is no deeper. Nothing is nested there: every walker of the tree goes
+    along it in a loop, and what it costs to read is its arithmetic. A tree that holds a name, a call, a power
+    or a % is counted as it always was, because there the depth also bounds what sympy is handed: a hundred
+    fractions in x added up is a long sum too, and no small thing to simplify."""
+    flat = _only_numbers(tree)
     nodes = 0
     todo = [(tree, 1)]
     while todo:
         node, depth = todo.pop()
         nodes += 1
         if nodes > _MAX_AST_NODES:
-            raise ExpressionRefused("expression too large")
+            raise BoundRefused("expression too large")
         if depth > _MAX_AST_DEPTH:
-            raise ExpressionRefused("expression too deeply nested")
-        todo.extend((child, depth + 1) for child in _ast.iter_child_nodes(node))
+            raise BoundRefused("expression too deeply nested")
+        todo.extend((child, depth if flat and _continues(node, child) else depth + 1)
+                    for child in _ast.iter_child_nodes(node))
 
 
 def _ceiling(value) -> int:
@@ -306,9 +353,9 @@ def _bound_power(base, exponent) -> None:
     if not getattr(exponent, "is_Number", False) or not exponent.is_finite:
         return
     if abs(exponent) > _MAX_POW_EXP:
-        raise PowerRefused("exponent too large")
+        raise PowerBoundRefused("exponent too large")
     if exponent.is_Rational and _power_bits(base, exponent) > _MAX_POW_BITS:
-        raise PowerRefused("power too large")
+        raise PowerBoundRefused("power too large")
 
 
 def _require_sympy_values(value) -> None:
@@ -863,6 +910,56 @@ def _limit_call(name: str, args: list):
     return value
 
 
+_CLAIM = _threading.local()      # .record: what each diff and integrate handed back, for the one claim being read
+
+
+def _structure(value):
+    """A value's exact structure, as a key: the class of every node and its arguments in the order they stand. srepr is
+    no such key, because it sorts a sum's terms and a product's factors, and so reads s/a as written and s/a evaluated
+    alike. A leaf is keyed by its class and its srepr, which holds a symbol's assumptions and a float's precision."""
+    if isinstance(value, (list, tuple)):
+        return (type(value), *map(_structure, value))
+    args = getattr(value, "args", None) if isinstance(value, _sp.Basic) else None
+    if not args:
+        return type(value), (_sp.srepr(value) if isinstance(value, _sp.Basic) else repr(value))
+    return (type(value), *map(_structure, args))
+
+
+def _once_a_claim(name, function, args):
+    """What a diff or an integrate hands back, run once for each way one claim writes it. verify_equality reads a side
+    more than once: evaluated, as written for the pole guard, and again in the proof that reads a call. Each read ran
+    the call again, so an integral that took 2.0 s on the base took 4.1 s once that proof read it, and a refusal near a
+    verify's time limit would have become a timeout. The record is keyed on the exact structure of the arguments, so
+    a read is handed back only what that same call on those same arguments returned. It lives for one verify_equality
+    in one thread and is dropped when that returns: nothing one claim computed reaches another. Outside
+    verify_equality there is no record, and the call runs as it always did, as it does for arguments too deep to key."""
+    record = getattr(_CLAIM, "record", None)
+    if record is None:
+        return function(*args)
+    try:
+        key = (name, _structure(args))
+    except RecursionError:
+        return function(*args)
+    if key not in record:
+        record[key] = function(*args)
+    return record[key]
+
+
+def _one_claim(check):
+    """Give a check one record for _once_a_claim for as long as it runs. A check called inside another keeps the outer
+    record, and leaves it standing."""
+    @_functools.wraps(check)
+    def run(spec):
+        if getattr(_CLAIM, "record", None) is not None:
+            return check(spec)
+        _CLAIM.record = {}
+        try:
+            return check(spec)
+        finally:
+            _CLAIM.record = None
+    return run
+
+
 class _Reader:
     """Builds sympy objects from a bounded tree. A node it does not name is refused."""
 
@@ -907,7 +1004,7 @@ class _Reader:
             written = _ast.get_source_segment(self.source, node)
             exponent = _WRITTEN_EXPONENT_RE.search(written)    # a written 1eN is the power 10**N,
             if exponent and abs(_exact_integer(exponent.group(1))) > _MAX_POW_EXP:    # and sympy expands it whole
-                raise ExpressionRefused("exponent too large")
+                raise BoundRefused("exponent too large")
             return _sp.Rational(written) if self.rational else _sp.Float(written)
         raise ExpressionRefused(f"a {type(node.value).__name__} literal is not a number here")
 
@@ -927,7 +1024,10 @@ class _Reader:
         return self if self.evaluate else _Reader(self.source, self.names, self.rational, True, self.binders)
 
     def _operand(self, node):
-        value = self.read(node)
+        return self._arithmetic_value(self.read(node))
+
+    @staticmethod
+    def _arithmetic_value(value):
         if not isinstance(value, _SYMPY_VALUES) or isinstance(value, _sp.Tuple):
             raise ExpressionRefused("arithmetic is on sympy values only, never a tuple or list")
         return value
@@ -946,25 +1046,47 @@ class _Reader:
         if op is not _ast.Pow and not self.evaluate:
             kind = _sp.Add if op in _TERMS else _sp.Mul
             return kind(*self._unevaluated_args(node), evaluate=False)
-        left, right = self._operand(node.left), self._operand(node.right)
         if op is _ast.Pow:
+            left, right = self._operand(node.left), self._operand(node.right)
             _bound_power(left, right)
             return left ** right if self.evaluate else _sp.Pow(left, right, evaluate=False)
-        return _ARITHMETIC[op](left, right)
+        return self._folded(node)
+
+    def _folded(self, node):
+        """Arithmetic written flat, folded from its first operand in a loop. Python nests "a + b - c" down its left
+        side, a level for every term, and a read that went down after it would be as deep as the sum is long. Each
+        value built on the way is treated as the value of a node of its own (see read and _operand): it meets the
+        rule with what the value before it and the operand just read carried, and what it carries is for the value
+        built on it. The last value is this node's own: read tests it once more, and changes nothing by that."""
+        chain = [node]
+        while isinstance(chain[-1].left, _ast.BinOp) and type(chain[-1].left.op) in _ARITHMETIC:
+            chain.append(chain[-1].left)
+        value = self._operand(chain[-1].left)
+        for link in reversed(chain):
+            value = _ARITHMETIC[type(link.op)](value, self._operand(link.right))
+            self.carried = _refuse_no_meaning(value, False, self.carried)
+            self._arithmetic_value(value)
+        return value
 
     def _unevaluated_args(self, node) -> list:
         """The arguments sympy's evaluate=False gives one Add or Mul. It flattens a sum written in a
         sum and a product written in a product, so x+(y+z) and x+y+z have one pole base. It does that
         to the tree, before anything is built: by the value built, a sum a call returned would be
-        flattened too, and a product holding a matrix, which is a matrix by then, would not be."""
-        op = type(node.op)
-        ops = _TERMS if op in _TERMS else _FACTORS
-        left = self._flattened(node.left, ops)
-        if op is _ast.Sub:
-            return left + [_sp.Mul(-1, self._operand(node.right), evaluate=False)]
-        if op is _ast.Div:
-            return left + [_sp.Pow(self._operand(node.right), -1, evaluate=False)]
-        return left + self._flattened(node.right, ops)
+        flattened too, and a product holding a matrix, which is a matrix by then, would not be. The left
+        side, where Python nests a sum written flat, is gone along in a loop (see _folded)."""
+        ops = _TERMS if type(node.op) in _TERMS else _FACTORS
+        chain = [node]
+        while isinstance(chain[-1].left, _ast.BinOp) and type(chain[-1].left.op) in ops:
+            chain.append(chain[-1].left)
+        args = [self._operand(chain[-1].left)]
+        for link in reversed(chain):
+            if isinstance(link.op, _ast.Sub):
+                args.append(_sp.Mul(-1, self._operand(link.right), evaluate=False))
+            elif isinstance(link.op, _ast.Div):
+                args.append(_sp.Pow(self._operand(link.right), -1, evaluate=False))
+            else:
+                args.extend(self._flattened(link.right, ops))
+        return args
 
     def _flattened(self, node, ops) -> list:
         if isinstance(node, _ast.BinOp) and type(node.op) in ops:
@@ -1021,6 +1143,8 @@ class _Reader:
             value = _limit_call(name, args)
         elif not self.evaluate and name in _UNEVALUATED_FUNCS:
             value = function(*args, evaluate=False)
+        elif name in _CALCULUS:
+            value = _once_a_claim(name, function, args)
         else:
             value = function(*args)
         if name in _PLAIN_RESULT_FUNCS:
@@ -1030,6 +1154,24 @@ class _Reader:
                 return _sp.Integer(value)
         _require_sympy_values(value)
         return value
+
+
+_PYTHON_NESTING = "too many nested parentheses"     # Python's tokenizer, past 200 open brackets: 3.12 and 3.14 measured
+
+
+def _python_tree(source: str):
+    """The tree Python's parser builds from a text. Where that parser gives out on the nesting, before _bound_tree
+    can count it, the text is past a bound like any other. Past 200 open brackets it says so in a SyntaxError. A
+    long run of signs ends in a RecursionError on some versions: 3,900 of them did on 3.12 and were read on 3.14,
+    where _bound_tree then refused them. Any other failure is the caller's to read, as it was."""
+    try:
+        return _ast.parse(source, mode="eval")
+    except RecursionError:
+        raise BoundRefused("expression too deeply nested") from None
+    except SyntaxError as e:
+        if _PYTHON_NESTING in str(e):
+            raise BoundRefused("expression too deeply nested") from None
+        raise
 
 
 def parse_expression(text, names: Dict[str, Any] = None, rational: bool = False, evaluate: bool = True,
@@ -1054,7 +1196,7 @@ def parse_expression(text, names: Dict[str, Any] = None, rational: bool = False,
         names = names or {}
         source = _normalise_expression(text, word_mod)
         if len(source) > _MAX_EXPR_CHARS:
-            raise ExpressionRefused("expression too long")
+            raise BoundRefused("expression too long")
         if _INVALID_EXPR_RE.search(source):
             raise ExpressionRefused(f"invalid characters in expression: {source!r}")
         # ast normalises identifiers, so a name NFKC would change would become two symbols: one as the
@@ -1062,7 +1204,7 @@ def parse_expression(text, names: Dict[str, Any] = None, rational: bool = False,
         for word in (source, *names):
             if _unicodedata.normalize("NFKC", word) != word:
                 raise ExpressionRefused("a text or name Unicode normalisation would change")
-        tree = _ast.parse(source, mode="eval")
+        tree = _python_tree(source)
         _bound_tree(tree)
         return _Reader(source, names, rational, evaluate, binders).read(tree.body)
     except ExpressionRefused:
@@ -1151,11 +1293,14 @@ def _written_out(node) -> bool:
     the unevaluated read, so what sat under them was never read for a pole. A decimal reads as a float, where two zeros can
     become one. A sign stands on a name or an integer alone: sympy adds a negated sum's terms back up, so -(1/x - 1/x) is 0
     in the unevaluated read and its pole is gone with no call in the text."""
+    while isinstance(node, _ast.BinOp) and type(node.op) in _ARITHMETIC:     # along a flat chain, never down it
+        if not _written_out(node.right):
+            return False
+        node = node.left
     if isinstance(node, _ast.BinOp):
-        if isinstance(node.op, _ast.Pow):
-            exponent = node.right.operand if isinstance(node.right, _ast.UnaryOp) else node.right
-            return _written_out(node.left) and isinstance(exponent, _ast.Constant) and _written_out(node.right)
-        return type(node.op) in _ARITHMETIC and _written_out(node.left) and _written_out(node.right)
+        exponent = node.right.operand if isinstance(node.right, _ast.UnaryOp) else node.right
+        return (isinstance(node.op, _ast.Pow) and _written_out(node.left) and isinstance(exponent, _ast.Constant)
+                and _written_out(node.right))
     if isinstance(node, _ast.UnaryOp):
         return (isinstance(node.op, (_ast.USub, _ast.UAdd)) and isinstance(node.operand, (_ast.Name, _ast.Constant))
                 and _written_out(node.operand))
@@ -1209,6 +1354,18 @@ def _product(polys, ring):
     return _functools.reduce(_operator.mul, (ring.from_dict(poly.as_dict(native=True)) for poly in polys))
 
 
+def _same_products(left, right, symbols) -> bool:
+    """Whether two sets of polynomials, each with its units taken out, have the same zeros between them. What matches
+    leaves, and what is left on both sides is multiplied out: a product has exactly the zeros of its factors."""
+    left, right = left - right, right - left
+    if not left or not right:
+        return not left and not right
+    if max(_math.prod(len(poly.terms()) for poly in side) for side in (left, right)) > _MAX_POLE_TERMS:
+        return False
+    ring = _sp.ring(symbols, _sp.QQ)[0]
+    return _product(left, ring).monic() == _product(right, ring).monic()
+
+
 def _same_zeros(a_str, b_str, var_names) -> bool:
     """Whether the two sides' denominators are proved to vanish together. Asked before a confirm, once _domain_mismatch has
     named a difference, so a claim with a non-zero difference reaches it on the stated-precision path alone. It can only
@@ -1238,13 +1395,170 @@ def _same_zeros(a_str, b_str, var_names) -> bool:
         if any(poly.is_zero for poly in polys.values()):
             return False        # a denominator that is zero everywhere has no zeros to compare
         left, right = ({_unit_free(poly) for factor, poly in polys.items() if factor in side} for side in (left, right))
-        left, right = left - right, right - left
-        if not left or not right:
-            return not left and not right
-        if max(_math.prod(len(poly.terms()) for poly in side) for side in (left, right)) > _MAX_POLE_TERMS:
+        return _same_products(left, right, symbols)
+    except Exception:
+        return False
+
+
+# What the proof of equal zeros reads past the written-out list: see _same_singular_set. A function on the first list is
+# defined at every value of its argument and has every derivative there. One on the second is defined at every value and
+# has no derivative at some. A call on the third runs in the unevaluated read, so what it was handed is read again.
+_ENTIRE = frozenset({"sin", "cos", "exp", "sinh", "cosh"})
+_TOTAL = frozenset({"sqrt", "Abs"})
+_CALCULUS = frozenset({"diff", "integrate"})
+_NAMED_NUMBERS = frozenset({"pi", "E"})
+_MAX_POLE_CALLS = 8         # the diff and integrate calls of one side, each of which is read once more here
+
+
+def _calculus_parts(node):
+    """What a diff or an integrate on the list was handed, as (the expressions it reads, the name a definite integral
+    binds), or None for a form off the list. On it: diff(f, x), diff(f, x, 2), diff(f, x, y), integrate(f, x) and
+    integrate(f, (x, low, high))."""
+    args = node.args
+    if len(args) < 2 or not isinstance(args[1], (_ast.Name, _ast.Tuple)):
+        return None
+    if node.func.id == "diff":
+        orders = all(isinstance(arg, _ast.Name) or (isinstance(arg, _ast.Constant) and type(arg.value) is int
+                                                     and arg.value > 0) for arg in args[2:])
+        return ([args[0]], None) if isinstance(args[1], _ast.Name) and orders else None
+    if len(args) != 2:
+        return None
+    if isinstance(args[1], _ast.Name):
+        return [args[0]], None
+    limits = args[1].elts
+    if len(limits) != 3 or not isinstance(limits[0], _ast.Name):
+        return None
+    return [args[0], limits[1], limits[2]], limits[0].id
+
+
+def _listed_with_calls(node, names) -> bool:
+    """THE LIST of _written_out with three kinds of call added, on the text's syntax tree. A sign may stand on a call as
+    well: a call is one value there, and sympy has no sum to add back up. What may stand inside a diff or an integrate
+    is narrower, and is read on the value: see _denominators."""
+    while isinstance(node, _ast.BinOp) and type(node.op) in _ARITHMETIC:     # along a flat chain, never down it
+        if not _listed_with_calls(node.right, names):
             return False
-        ring = _sp.ring(symbols, _sp.QQ)[0]
-        return _product(left, ring).monic() == _product(right, ring).monic()
+        node = node.left
+    if isinstance(node, _ast.Call):
+        if not isinstance(node.func, _ast.Name) or node.keywords:
+            return False
+        if node.func.id in _ENTIRE | _TOTAL:
+            return len(node.args) == 1 and _listed_with_calls(node.args[0], names)
+        parts = _calculus_parts(node) if node.func.id in _CALCULUS else None
+        return parts is not None and all(_listed_with_calls(part, names) for part in parts[0])
+    if isinstance(node, _ast.BinOp):
+        exponent = node.right.operand if isinstance(node.right, _ast.UnaryOp) else node.right
+        return (isinstance(node.op, _ast.Pow) and _listed_with_calls(node.left, names)
+                and isinstance(exponent, _ast.Constant) and _written_out(node.right))
+    if isinstance(node, _ast.UnaryOp):
+        return (isinstance(node.op, (_ast.USub, _ast.UAdd))
+                and isinstance(node.operand, (_ast.Name, _ast.Constant, _ast.Call))
+                and _listed_with_calls(node.operand, names))
+    if isinstance(node, _ast.Name):
+        return node.id in names or node.id in _NAMED_NUMBERS or node.id not in (*_CONSTANT_NAMES, "inf")
+    return isinstance(node, _ast.Constant) and type(node.value) is int
+
+
+def _value_listed(value, smooth: bool) -> bool:
+    """The same list on a value, which alone can say what a diff or an integrate handed back: a logarithm, a Piecewise
+    or an integral left standing is off it. `smooth` is the list for what such a call reads and hands back, where only
+    what has every derivative may stand: a root and an absolute value have none at zero, so a derivative of one is
+    undefined where no denominator says so."""
+    if isinstance(value, _sp.Pow):
+        return bool(value.exp.is_Integer or (not smooth and value.exp == _sp.S.Half)) and _value_listed(value.base, smooth)
+    if isinstance(value, (_sp.Add, _sp.Mul)):
+        return all(_value_listed(arg, smooth) for arg in value.args)
+    if isinstance(value, (_sp.sin, _sp.cos, _sp.exp, _sp.sinh, _sp.cosh)) or (not smooth and isinstance(value, _sp.Abs)):
+        return _value_listed(value.args[0], smooth)
+    return bool(value.is_Symbol or value.is_Rational or value is _sp.pi or value is _sp.E)
+
+
+def _denominator_factors(value) -> set:
+    """The written factors of every base under a negative power, a number's too. _pole_bases passes by a base that holds
+    no symbol, and sin(1)**2 + cos(1)**2 - 1 is such a base and is zero."""
+    return {factor for power in value.atoms(_sp.Pow) for base, exponent in (power.as_base_exp(),)
+            if exponent.is_number and exponent.is_negative for factor in _written_factors(base)}
+
+
+def _denominators(text, var_names):
+    """One side's denominators, every one written anywhere in it, or None where the side is off the list. They are read
+    in the unevaluated read of the whole side, where an _ENTIRE or a _TOTAL call keeps its argument as written, and once
+    more in each thing a diff or an integrate was handed, read on its own: such a call runs, and what cancels inside it
+    takes its pole out of the whole read. Returned as (the written factors, the names definite integrals bind, the
+    symbols, and for each diff or integrate the factors it handed back beside the factors it was handed)."""
+    source = _normalise_expression(text, True)
+    tree = _ast.parse(source, mode="eval").body
+    names = {name: Symbol(name) for name in (var_names or [])}
+    if not _listed_with_calls(tree, names):
+        return None
+    value = _parse(text, var_names, evaluate=False)
+    if not _value_listed(value, False):
+        return None
+    calls = [node for node in _ast.walk(tree) if isinstance(node, _ast.Call) and node.func.id in _CALCULUS]
+    if len(calls) > _MAX_POLE_CALLS:
+        return None
+    factors, symbols, bound, handed = _denominator_factors(value), set(value.free_symbols), set(), []
+    for call in calls:
+        parts, binds = _calculus_parts(call)
+        back, given = _Reader(source, names, False, False, 0).read(call), set()
+        for part in parts:
+            read = _Reader(source, names, False, False, 0).read(part)
+            if not _value_listed(read, True):
+                return None
+            given |= _denominator_factors(read)
+            symbols |= read.free_symbols
+        if not _value_listed(back, True):
+            return None
+        handed.append((_denominator_factors(back), given))
+        factors |= given
+        bound |= {binds} if binds else set()
+    return factors, bound, symbols, handed
+
+
+def _same_singular_set(a_str, b_str, var_names) -> bool:
+    """_same_zeros for two sides that hold a call. Asked only once _same_zeros has declined, and like it can only lift:
+    True reads as if no difference were named, and anything else, every failure included, keeps the guard's reading.
+    A side on this list is undefined exactly where one of its written denominators is zero. An _ENTIRE or a _TOTAL call
+    is defined wherever its argument is. A diff or an integrate of what has every derivative is defined wherever what
+    it reads is, and a definite integral whose denominators are free of the name it binds has nothing to cross. So
+    every denominator must be seen (_denominators); each must be a polynomial over QQ, and a number among them a
+    rational; none may hold a name its own side binds; and a diff or an integrate may hand back no denominator it was
+    not handed, since sympy writing integrate(sin(a*x), (x, 0, 1)) over a would be a pole of the answer and none of
+    the integral. Then the written factors compare as _same_zeros compares them, under the same limits."""
+    try:
+        sides = [_denominators(text, var_names) for text in (a_str, b_str)]
+        if None in sides:
+            return False
+        every = set().union(*(factors.union(*(back for back, _ in handed)) for factors, _, _, handed in sides))
+        if not all(map(_rational_value, every)):
+            return False
+        numbers = {factor for factor in every if factor.is_number}
+        if not all(number.is_Rational and number != 0 for number in numbers):
+            return False
+        symbols = sorted(set().union(*(side[2] for side in sides)), key=str)
+        if (len(symbols) > _MAX_POLE_SYMBOLS or sum(map(_term_estimate, every)) > _MAX_POLE_TERMS
+                or max(map(_weight, every)) > _MAX_POLE_WEIGHT):
+            return False
+        polys = {factor: _sp.Poly(factor, *symbols, domain="QQ") for factor in every - numbers}
+        if any(poly.is_zero for poly in polys.values()):
+            return False        # a denominator that is zero everywhere has no zeros to compare
+        polys = {factor: _unit_free(poly) for factor, poly in polys.items()}
+        for factors, bound, _, handed in sides:
+            if any(symbol.name in bound for factor in factors for symbol in factor.free_symbols):
+                return False
+            for back, given in handed:
+                if not {polys[factor] for factor in back - numbers} <= {polys[factor] for factor in given - numbers}:
+                    return False
+        left, right = ({polys[factor] for factor in side[0] - numbers} for side in sides)
+        return _same_products(left, right, symbols)
+    except Exception:
+        return False
+
+
+def _holds_a_call(*texts) -> bool:
+    try:
+        return any(isinstance(node, _ast.Call) for text in texts
+                   for node in _ast.walk(_ast.parse(_normalise_expression(text, True), mode="eval")))
     except Exception:
         return False
 
@@ -1258,13 +1572,22 @@ def _refused(name: str, reason, what: str = "expression") -> VerifierResult:
 
 
 _REMOVABLE = "a removable singularity makes this NOT an unconditional identity (e.g. x/x is undefined at x=0)"
+_NOT_PROVED = ("the denominators differ as written between the two sides and are not proved to vanish at the same "
+               "places, so this is NOT confirmed as an unconditional identity")
 
 
 def _pole_answer(a, b, dm, var_names, consequence: str = _REMOVABLE):
     """What the poles answer before a confirm, or None when they raise nothing. Every confirm in verify_equality reads this
     first, however the two sides came to agree: a side that cancelled to a number still has the pole it was written with,
-    so arithmetic and a stated window can no more lift a removable singularity than simplify can. Only the proof lifts."""
+    so arithmetic and a stated window can no more lift a removable singularity than simplify can. Only the proof lifts:
+    _same_zeros for two sides written out, and where it declines and a side holds a call, _same_singular_set. Where a
+    side holds a call and neither lifts, nothing has shown a singularity to be removable, and the sentence says that."""
     if dm and not _same_zeros(a, b, var_names):
+        called = _holds_a_call(a, b)
+        if called and _same_singular_set(a, b, var_names):
+            return None
+        if called and consequence is _REMOVABLE:
+            consequence = _NOT_PROVED
         return mismatch("mathematics.equality",
                         f"{a} == {b} holds only off the singular set (denominator vanishes at: {dm}); {consequence}")
     return None
@@ -1293,6 +1616,18 @@ def _worked_equality(a, b, ea, eb, lifted=None):
         return f"{a} = {b}; the difference simplifies to 0"
 
 
+# THE EXPRESSION RIDES THE BIND (2026-12-04). A step of a derivation binds an input to another step's confirmed
+# output, and an equality, a derivative and an antiderivative handed none: a chain had to type the confirmed expression
+# again in the next step, and nothing held the two texts to be one. Now each hands on what it read, under the field it
+# read it by, and only once it is confirmed. It is the text as given, never an expression printed back from a value: a
+# printed float is cut to 15 digits, and the next step would refute a claim on our own rounding. The step that takes
+# the text reads each name in it by its own variables. An equality held only to a stated precision hands on the
+# numbers it compared, as it always did, and no expression: its two sides were never shown to be one.
+def _sides(a, b) -> Dict[str, Any]:
+    return {"expr_a": a, "expr_b": b}
+
+
+@_one_claim
 def verify_equality(spec: Dict[str, Any]) -> VerifierResult:
     _ensure_sympy()
     a = spec.get("expr_a")
@@ -1305,12 +1640,23 @@ def verify_equality(spec: Dict[str, Any]) -> VerifierResult:
         eb = _parse(b, var_names)
         diff_ = simplify(ea - eb)
         _dm = _domain_mismatch(a, b, var_names)
+        # TWO NUMBERS THE DOUBLES CALL EQUAL (2026-12-04). With a decimal on either side the difference above is
+        # taken in doubles, and "10000000000000000 + 1.5 - 10000000000000000 = 2" came to zero, as did
+        # "0.1 + 0.2 = 0.30000000000000004". So where both sides are plain numbers and a double took part, the
+        # exact forms are asked before the claim is confirmed (_differ_exactly). It refutes only what they show to
+        # be false; every other answer is the one given before.
+        doubles = (not getattr(ea, "free_symbols", set()) and not getattr(eb, "free_symbols", set())
+                   and _has_float(ea, eb))
+        if doubles and (diff_ == 0 or expand(ea - eb) == 0):
+            refuted = _differ_exactly(a, b, var_names, spec.get("claimed_literal"), spec.get("hedged"))
+            if refuted is not None:
+                return refuted
         if diff_ == 0:
             return (_pole_answer(a, b, _dm, var_names)
-                    or confirm("mathematics.equality", _worked_equality(a, b, ea, eb, _dm)))
+                    or confirm("mathematics.equality", _worked_equality(a, b, ea, eb, _dm), _sides(a, b)))
         if expand(ea - eb) == 0:
             return (_pole_answer(a, b, _dm, var_names, "not an unconditional identity")
-                    or confirm("mathematics.equality", _worked_equality(a, b, ea, eb, _dm)))
+                    or confirm("mathematics.equality", _worked_equality(a, b, ea, eb, _dm), _sides(a, b)))
         # EXACT DECIMALS (2026-10-08, the failure report C3): "0.1 + 0.2 = 0.3" is TRUE, and IEEE-754 left
         # 5.55e-17 behind, which read as a mismatch. When both sides are plain numbers, re-read every decimal
         # as the exact rational it writes (0.1 = 1/10) and compare exactly — the same arithmetic that already
@@ -1325,13 +1671,14 @@ def verify_equality(spec: Dict[str, Any]) -> VerifierResult:
                     return (_pole_answer(a, b, _dm, var_names)
                             or confirm("mathematics.equality",
                                        f"{a} = {b}; by exact rational arithmetic both sides reduce to {ra}",
-                                       {"exact_rational": str(ra)}))
+                                       {"exact_rational": str(ra), **_sides(a, b)}))
             except NoMeaningRefused:
                 raise       # undefined by exact arithmetic: the float read's window must not certify it
             except _PARSE_ERRORS:
                 pass
             lit = spec.get("claimed_literal")
-            tol = stated_window(lit, _exact_bool(spec.get("hedged"), "hedged", default=False)) if lit not in (None, "") else None
+            hedged = _exact_bool(spec.get("hedged"), "hedged", default=False)
+            tol = stated_window(lit, hedged) if lit not in (None, "") else None
             foreign: Dict[str, Any] = {}
             if tol is not None:
                 try:
@@ -1343,16 +1690,37 @@ def verify_equality(spec: Dict[str, Any]) -> VerifierResult:
                 elif fa is not None and _math.isfinite(fa) and _math.isfinite(fb):
                     sig = (stated_precision(lit) or (0, 0.0))[0]
                     # the stated-precision band: b must lie within ±tol of a's value
-                    bd = band("mathematics.equality", fa, fb, tol, "value",
-                              {"actual": fa, "claimed": fb, "stated_sigfigs": sig, "stated_tolerance_abs": tol},
+                    # Where the doubles would refute it, the exact forms are asked first (_within_exactly): right
+                    # to its figures, the band is widened to admit it; wrong, it is refuted as before. Only where
+                    # they cannot be asked is it held by the doubles' own rounding (base.held_to_rounding).
+                    wide, held = tol, {}
+                    if not fa - tol <= fb <= fa + tol:
+                        settled = _within_exactly(str(a), var_names, lit, hedged)
+                        if settled:
+                            wide, held = max(tol, abs(fa - fb)), {"settled_exactly": True}
+                        elif settled is None:
+                            wide, held = held_to_rounding(tol, {}, fa, fb)
+                    bd = band("mathematics.equality", fa, fb, wide, "value",
+                              {"actual": fa, "claimed": fb, "stated_sigfigs": sig, "stated_tolerance_abs": tol, **held},
                               fmt="{:.10g}")
                     if bd.status == "ERROR":
                         return bd
                     if bd.passed:
+                        # Inside the doubles' own band (nothing held it there): the exact forms are asked before
+                        # it is confirmed, as above. A product a hair past the edge of its window was confirmed
+                        # in 235 of 300 cases.
+                        refuted = None if held else _differ_exactly(a, b, var_names, lit, hedged)
+                        if refuted is not None:
+                            return refuted
+                        value = (_exact_text(str(a), var_names) if held.get("settled_exactly") else None) or f"{fa:.10g}"
                         return (_pole_answer(a, b, _dm, var_names)
                                 or confirm("mathematics.equality",
-                                           f"{a} = {fa:.10g} agrees with {b} at the stated precision of {sig} significant "
-                                           f"figure(s) (half a unit in the last place = ±{tol:g})", bd.data))
+                                           f"{a} = {value} agrees with {b} at the stated precision of {sig} significant "
+                                           f"figure(s) (half a unit in the last place = ±{tol:g})"
+                                           + ("; the doubles could not tell at the window's edge, so it was settled on "
+                                              "the exact forms, at 60 digits" if held.get("settled_exactly") else
+                                              f"; held by ±{held['rounding_allowance']:.3g} allowed for the engine's "
+                                              f"own rounding, and not checked more closely" if held else ""), bd.data))
             if foreign:
                 return mismatch("mathematics.equality", f"{a} - ({b}) simplifies to {diff_}", foreign)
         return mismatch("mathematics.equality", f"{a} - ({b}) simplifies to {diff_}")
@@ -1375,7 +1743,8 @@ def verify_derivative(spec: Dict[str, Any]) -> VerifierResult:
         ec = _parse(claimed, [var])
         actual = diff(ef, x)
         if simplify(actual - ec) == 0:
-            return confirm("mathematics.derivative", f"d/d{var} of {f} = {actual}, matches {claimed}")
+            return confirm("mathematics.derivative", f"d/d{var} of {f} = {actual}, matches {claimed}",
+                           {"function": f, "claimed_derivative": claimed})
         return mismatch("mathematics.derivative",
                         f"d/d{var} of {f} = {actual}, but claimed {claimed}",
                         {"computed": str(actual), "claimed": str(ec)})
@@ -1398,7 +1767,8 @@ def verify_integral(spec: Dict[str, Any]) -> VerifierResult:
         ec = _parse(claimed, [var])
         derivative = diff(ec, x)
         if simplify(derivative - ef) == 0:
-            return confirm("mathematics.integral", f"d/d{var} of claimed antiderivative {claimed} = {ef}")
+            return confirm("mathematics.integral", f"d/d{var} of claimed antiderivative {claimed} = {ef}",
+                           {"integrand": f, "claimed_antiderivative": claimed})
         return mismatch("mathematics.integral",
                         f"d/d{var} of {claimed} = {derivative}, expected {ef}",
                         {"derivative_of_claim": str(derivative), "integrand": str(ef)})
@@ -1518,7 +1888,7 @@ def verify_inequality(spec):
     try:
         # SAME guards as equality (rejects '#'-truncation, giant exponents, oversized ASTs)
         L, R = _parse(lhs, [var]), _parse(rhs, [var])
-    except UnboundRefused as e:
+    except (UnboundRefused, BoundRefused) as e:
         return _refused("mathematics.inequality", e)
     except _PARSE_ERRORS as e:
         return error("mathematics.inequality", f"parse error: {e}")
@@ -1530,6 +1900,17 @@ def verify_inequality(spec):
     # 1) direct symbolic decision — settles every constant comparison and many universals
     try:
         truth = sp.simplify(rel)
+        if (truth is sp.true or truth is sp.false) and not diff_.free_symbols and _has_float(L, R):
+            # TWO NUMBERS COMPARED IN DOUBLES (2026-12-04). 0.1 + 0.2 is 0.3, and in doubles it is
+            # 0.30000000000000004, so "0.1 + 0.2 > 0.3" held and "0.1 + 0.2 <= 0.3" was refuted (measured: 651 of
+            # 3,000 false comparisons of a decimal sum confirmed, and 651 of 3,000 true ones refuted). Where a
+            # double took part the exact forms are asked, and where they can tell, they decide.
+            exact = _decided_exactly(lhs, op, rhs, var)
+            if exact is not None and exact != (truth is sp.true):
+                said = "holds" if exact else "is false"
+                return (confirm if exact else mismatch)(
+                    "mathematics.inequality", f"{lhs} {op} {rhs} {said}, settled on the exact forms at 60 digits; "
+                                              f"the doubles round the two sides and say otherwise")
         if truth is sp.true:
             return confirm("mathematics.inequality", f"{lhs} {op} {rhs} holds (symbolic)")
         if truth is sp.false:
@@ -1615,19 +1996,68 @@ _FINAL_ANSWER = _re.compile(r"####\s*([\-\d.,/]+)")
 # "99 + 5 = $104", "12/20 x 100% = 60%". The LHS must carry >=1 operator so a plain "x = 5"
 # variable definition is not mistaken for a computation. Currency, percent, thousands commas and
 # an 'x'/'×' multiplication sign are normalized away before parsing.
-_INLINE_EQ = _re.compile(
-    r"(?<![\w.)])(\$?\d[\d.,]*(?:\s*[-+*/x×]\s*\$?\d[\d.,]*)+)\s*=\s*\$?(\d[\d.,]*)")
-_INLINE_X = _re.compile(r"(?<=[\d)])\s*[x×]\s*(?=[\d(])")
+# The left side is read whole (2026-12-05): numbers and bracketed groups joined by + - * / ^ and the 'x'/'×'
+# sign, with a minus sign written onto a term. Until then it was numbers joined by + - * / x and nothing else,
+# found wherever such a run ended at an "=", so a line that opened with a power or a group was graded by its
+# tail: "2^3 + 5 = 13" was read as "3 + 5 = 13" and called false, and "2^3 + 5 = 8" as "3 + 5 = 8" and confirmed.
+_INLINE_NUMBER = _re.compile(r"\$?\d[\d.,]*")
+# blanks, never a line break: a left side is read on one line (2026-12-05). Read across a line break,
+# "Total 12" and then "- 12 - 4 = 8" were one expression that nothing could parse, and the second line was lost.
+_INLINE_SPACE = _re.compile(r"[^\S\n]*")
+_INLINE_GAP = _re.compile(r"\s*")
+# the signs that open an item of a list where a blank follows them, and a term after such a sign
+_INLINE_BULLETS = "-*+–·"
+_INLINE_TERM = _re.compile(r"[^\S\n]*-?\$?[\d(]")
+_INLINE_STARS = _re.compile(r"\*+")
+_INLINE_LINE = _re.compile(r"[^\n]+")
+# where a left side may start: at a number or an opening bracket written onto nothing before it, or at a minus
+# sign written onto a term, with nothing before it that it could be taken from
+_INLINE_START = _re.compile(r"(?<![\w.)])(?:\$?\d|\()|(?<![\w.)\]}%!|$+\-*/^×÷−–·⋅])-(?=\$?[\d(])")
+_INLINE_RESULT = _re.compile(r"\s*=\s*(\$?(\d[\d.,]*))")
+# "A = B op C = D" on one line: B is the result of one equation and opens the left side of the next. Not where
+# the line ends after the operator, and not where B ends in a point: there a sentence ended.
+_INLINE_CHAINED = _re.compile(r"(?<=\d)[ \t]*(?:\*\*|[-+*/^x×])[ \t]*-?\$?[\d(]")
+# what, standing before a left side on its line, may join it to something further left: the operators, the
+# multiplication, division and minus signs, a multiplication dot, an en dash
+_INLINE_JOINS = "+-*/^×÷−–·⋅"
+# what an operator can take as the end of its left operand, besides a letter, a digit and another operator
+_INLINE_OPERAND_END = ")]}|%!"
+# A word that, standing just before a left side on its line, joins it to something further left (2026-12-05).
+# This reader reads none of them, and graded by its tail "3 times 4 + 5 = 17" was "4 + 5 = 17" and called false,
+# and "3 times 4 + 5 = 9" was confirmed. "of", "over" and "by" join where a number, a closing bracket or a percent
+# sign stands before them, and "of" after a fraction, a multiple, a root or a power too: "a total of 4 + 5 = 9"
+# is prose. "and" joins after a number that a word stands before ("the product of 3 and 4 + 5 = 17"), never
+# after a result: "6 / 3 = 2 and 8 - 3 = 5" is two equations, and so is "<<2^3=8>>8 and 2^3 + 5 = 13". The
+# list is closed. A word that is not on it is read as prose, as every word was.
+_INLINE_WORD_JOINS = _re.compile(
+    r"(?:\b(?:times|plus|minus|twice|thrice|double|triple|than|mod|modulo)"
+    r"|\b(?:divided|multiplied)[^\S\n]+by"
+    r"|[\d)%][^\S\n]*(?:of|over|by)"
+    r"|[A-Za-z][^\S\n]*\$?\d[\d.,]*[^\S\n]+and"
+    r"|\b(?:half|thirds?|quarters?|fourths?|fifths?|sixths?|sevenths?|eighths?|ninths?|tenths?|percent|twice|double"
+    r"|triple|root|square|cube|power)[^\S\n]+of)$", _re.I)
+# The same after a result, where a term follows the word, or a power said in a word: "4 + 5 = 9 times 2". With
+# no term after it "9 times" counts something and is the result.
+_CARRIED_WORD = _re.compile(
+    r"[^\S\n]+(?:(?:times|plus|minus|over|mod|modulo|(?:divided|multiplied)[^\S\n]+by)[^\S\n]+-?\$?[\d(]"
+    r"|(?:squared|cubed)\b)", _re.I)
+# the number written just after an annotation, and what reads as one number
+_ECHO_RESULT = _re.compile(r"[-−]?\$?\d[\d.,]*(?:/\d+)?")
+_PLAIN_NUMBER = _re.compile(r"-?(?:\d+\.?\d*|\.\d+)(?:/\d+)?")
+_INLINE_X = _re.compile(r"(?<=[\d)])\s*[x×]\s*(?=[\d(-])")
 _THOUSANDS = _re.compile(r"(?<=\d),(?=\d\d\d(?:\D|$))")
 # A matched result followed by '/n' (a fraction) or ' n/n' (a mixed number) means the true value is
 # longer than the integer captured — prose arithmetic is ambiguous there, so the step is SKIPPED
 # rather than graded on a truncated number. Declining beats guessing.
-_FRACTION_TAIL = _re.compile(r"\s*/\s*\d|\s+\d+\s*/\s*\d")
+# On the result's own line (2026-12-05): a line that opened with a fraction made the result above it a mixed number.
+_FRACTION_TAIL = _re.compile(r"[^\S\n]*/\s*\d|[^\S\n]+\d+\s*/\s*\d")
 # A matched result immediately followed by an operator is not a result but the next expression in a
 # chained equality "A = B = C" (GSM8K: "4 * 60 / 5 = 4 * 12 = <<4*60/5=48>>48", where our regex
 # grabs "4 * 60 / 5 = 4"). Skip it — the bracketed step still carries the real check. A result
 # followed by prose ("= $300 left") is a genuine final step and stays graded.
-_CHAINED_TAIL = _re.compile(r"\s*[-+*/x×]")
+# A power, a division sign, a minus sign, or an en dash or a multiplication dot before a term, is the same
+# (2026-12-05): "3 + 5 = 8^2" was graded as "3 + 5 = 8".
+_CHAINED_TAIL = _re.compile(r"\s*(?:[-+*/^x×÷−⋅]|[–·]\s*[$\d(])")
 # Prose algebra — a coefficient-variable ("2x"), a variable in an operation ("X + 3", "X*4") or a
 # parenthesized variable ("(X+80)"). A segment carrying any of these is NOT graded inline: the
 # equations are symbolic and the numeric fragments ("4x - 4" -> "4 - 4") would be mis-read. Single
@@ -1644,14 +2074,310 @@ def _norm_inline(tok: str) -> str:
     return t.strip()
 
 
+def _inline_result(tok: str) -> str:
+    """The result of a line as a number. A comma after it, and a full stop after its decimals, belong to the
+    sentence: "5 + 1 = 6, so ...", "= 12.5.". Read with them it was no number, so the line was skipped as
+    prose, and "5 + 1 = 7, so 7 + 1 = 8" was confirmed by its second half (2026-12-05). One full stop after
+    a whole number is kept as it was written: "= 8." reads as 8."""
+    t = _norm_inline(tok)
+    core = t.rstrip(".,")
+    return t if t == core + "." and "." not in core else core
+
+
+def _inline_key(seg: str, p: int) -> int:
+    """Where the term at p has its first digit or its bracket: past a minus sign and a currency sign."""
+    if seg.startswith("-", p):
+        p += 1
+    return p + 1 if seg.startswith("$", p) else p
+
+
+def _star_runs(seg: str) -> Dict[int, Tuple[bool, bool]]:
+    """For each run of stars in a text, by where it starts: whether a run of the same length stands earlier on
+    its line, and whether one stands later on it."""
+    runs: Dict[int, Tuple[bool, bool]] = {}
+    for line in _INLINE_LINE.finditer(seg):
+        found = [(m.start(), m.end() - m.start()) for m in _INLINE_STARS.finditer(seg, line.start(), line.end())]
+        total: Dict[int, int] = {}
+        for _pos, n in found:
+            total[n] = total.get(n, 0) + 1
+        seen: Dict[int, int] = {}
+        for pos, n in found:
+            runs[pos] = (seen.get(n, 0) > 0, total[n] - seen.get(n, 0) > 1)
+            seen[n] = seen.get(n, 0) + 1
+    return runs
+
+
+class _Inline:
+    """A stretch of a worked solution's text, read for the equations written in it."""
+
+    def __init__(self, seg: str):
+        self.seg = seg
+        self._runs: Optional[Dict[int, Tuple[bool, bool]]] = None
+
+    def _skip(self, i: int) -> int:
+        return _INLINE_SPACE.match(self.seg, i).end()
+
+    def _emphasis(self, j: int, n: int) -> bool:
+        """Whether the n stars at j mark emphasis and are no arithmetic: they are written onto what is before
+        them and not onto what is after, and a like run stands earlier on the line; or the other way round, and
+        a like run stands later on it. "**Step 2** 3 + 5 = 8" is no power of 2."""
+        seg = self.seg
+        left, right = seg[j - 1:j].strip() if j else "", seg[j + n:j + n + 1].strip()
+        if bool(left) == bool(right):
+            return False
+        if self._runs is None:
+            self._runs = _star_runs(seg)
+        earlier, later = self._runs.get(j, (False, False))
+        return earlier if left else later
+
+    def _op(self, j: int) -> int:
+        """Where the operator at j ends, or -1 where none stands."""
+        seg = self.seg
+        ch = seg[j:j + 1]
+        if ch == "*":
+            n = _INLINE_STARS.match(seg, j).end() - j
+            if n > 2 or self._emphasis(j, n):
+                return -1
+            if n == 2 and bool(seg[j - 1:j].strip()) != bool(seg[j + 2:j + 3].strip()):
+                return -1       # a power is written onto both its sides or onto neither: "2** 3" holds a stray mark
+            return j + n
+        return j + 1 if ch and ch in "-+/^x×" else -1
+
+    def _term(self, i: int, depth: int) -> Tuple[int, int]:
+        """(end, operators inside) of the term at i, or (-1, 0): a number or a bracketed group, with a minus
+        sign written onto it or none. A group nested deeper than the parser reads is no term."""
+        seg = self.seg
+        if seg.startswith("-", i):
+            i += 1
+        m = _INLINE_NUMBER.match(seg, i)
+        if m:
+            return m.end(), 0
+        if seg.startswith("(", i) and depth < _MAX_AST_DEPTH:
+            end, ops = self._expr(self._skip(i + 1), depth + 1, None)
+            if end >= 0:
+                end = self._skip(end)
+                if seg.startswith(")", end):
+                    return end + 1, ops
+        return -1, 0
+
+    def _expr(self, i: int, depth: int, keys: Optional[List[int]]) -> Tuple[int, int]:
+        """(end, operators) of the longest expression at i, or (-1, 0): terms joined by operators. An operator
+        with no term after it is left out. keys, where given, takes the key of each term."""
+        end, ops = self._term(i, depth)
+        if end < 0:
+            return -1, 0
+        if keys is not None:
+            keys.append(_inline_key(self.seg, i))
+        while True:
+            j = self._op(self._skip(end))
+            if j < 0:
+                break
+            k = self._skip(j)
+            t, inner = self._term(k, depth)
+            if t < 0:
+                break
+            if keys is not None:
+                keys.append(_inline_key(self.seg, k))
+            end, ops = t, ops + inner + 1
+        return end, ops
+
+    def equations(self):
+        """(start, end, left side, result) of each equation written in the text, left to right: the longest
+        left side that starts at the leftmost place one can, holds an operator and ends at "= number". The read
+        goes on after the result, or at it where the line goes on with an operator ("A = B = C")."""
+        seg = self.seg
+        dead: set = set()     # terms of a run that ended at no "=": a left side from any of them ends there too
+        i = 0
+        while True:
+            m = _INLINE_START.search(seg, i)
+            if m is None:
+                return
+            p = m.start()
+            i = p + 1
+            if _inline_key(seg, p) in dead:
+                continue
+            keys: List[int] = []
+            end, ops = self._expr(p, 0, keys)
+            r = _INLINE_RESULT.match(seg, end) if end >= 0 and ops else None
+            if r is None:
+                dead.update(keys)
+                continue
+            yield p, r.end(), seg[p:end], r.group(2)
+            i = r.start(1) if _INLINE_CHAINED.match(seg, r.end()) else r.end()
+
+    def _carried(self, mark: int) -> bool:
+        """Whether the sign at mark, the first thing on its line, carries on the arithmetic of the line before
+        and opens no line of its own: a term follows it, the line just before ends in an operand, and the two
+        are not items of one list. Items of a list open with the same sign and a blank after it: this line, and
+        the line before it or the line after it. A blank line, a word or a full stop before it ends any
+        arithmetic. The one answer serves the line before (is its result a result?) and this line (is its left
+        side a tail?), so the two never disagree."""
+        seg = self.seg
+        if not _INLINE_TERM.match(seg, mark + 1):
+            return False
+        base = seg.rfind("\n", 0, mark) + 1
+        if not base:
+            return False
+        prev = seg[seg.rfind("\n", 0, base - 1) + 1:base - 1].rstrip()
+        if not prev or not (prev[-1].isdigit() or prev[-1] in ")]}%"):
+            return False        # an exclamation mark that ends a line is punctuation, and a bar a table's border
+        c = seg[mark]
+        if seg[mark + 1:mark + 2] in (" ", "\t"):       # every caller asks about a sign that may open an item
+            def item(line: str) -> bool:
+                return line[:1] == c and line[1:2] in (" ", "\t")
+            after = seg.find("\n", mark)
+            nxt = _INLINE_LINE.match(seg, after + 1) if after >= 0 else None
+            if item(prev.lstrip()) or (nxt is not None and item(nxt.group().lstrip())):
+                return False
+        return True
+
+    def carries_on(self, end: int) -> bool:
+        """Whether the result that ends here is no result, because more arithmetic follows it: an operator on
+        its own line ("A = B = C", "3 + 5 = 8^2"), or one that opens the line just after it and carries it on
+        (_carried). A bullet of a list and a mark with words after it carry nothing on, and past a blank line
+        nothing does. Until 2026-12-05 any operator after any run of line breaks did, so of the items of a
+        bulleted list only the last was graded. An operator said in a word, with a term after it, carries on
+        as a sign does: "4 + 5 = 9 times 2"."""
+        seg = self.seg
+        if _CARRIED_WORD.match(seg, end):
+            return True
+        if not _CHAINED_TAIL.match(seg, end):
+            return False
+        p = _INLINE_GAP.match(seg, end).end()
+        breaks = seg.count("\n", end, p)
+        if not breaks:
+            return True
+        if breaks > 1:
+            return False
+        return seg[p] not in _INLINE_BULLETS or self._carried(p)
+
+    def joined(self, start: int) -> bool:
+        """Whether a left side that starts here is the tail of something longer that was not read: an operator
+        stands before it on its line, and what that operator joins it to is no arithmetic this reader reads (a
+        word, a call, another kind of bracket, a sign it does not know). Such a line is not graded. Graded by
+        its tail, "sqrt(4)*3 + 1 = 4" was confirmed. A bullet, an emphasis mark and a dash after a word are no
+        operators. Where the left side opens its line, what ends the line just before it is asked the same
+        way: "10 -" and then "3 + 5 = 8" is one expression on two lines. A word that says an operator joins as
+        a sign does (_INLINE_WORD_JOINS): "3 times 4 + 5 = 17" is not "4 + 5 = 17"."""
+        seg = self.seg
+        base = seg.rfind("\n", 0, start) + 1
+        before = seg[base:start]
+        held = before.rstrip()
+        gap = len(held) < len(before)
+        if not held:
+            if not base:
+                return False
+            if seg.startswith("-", start) and self._carried(start):
+                return True     # a sign to one reader, a minus that carries on the line before to another
+            end = base - 1
+            base = seg.rfind("\n", 0, end) + 1
+            before = seg[base:end]
+            held = before.rstrip()
+            if not held:
+                return False
+            gap = True
+        c = held[-1]
+        if c.isalpha() and _INLINE_WORD_JOINS.search(held):
+            return True     # a word this reader knows to be arithmetic, and does not read
+        if c == "x" and held[-2:-1].isalpha():      # the last letter of a word, no multiplication sign
+            return False
+        if c != "x" and c not in _INLINE_JOINS:
+            return False
+        lead = held.rstrip(c)
+        if c == "*" and self._emphasis(base + len(lead), len(held) - len(lead)):
+            return False
+        b = lead.rstrip()[-1:]      # what the operator would join the left side to
+        if not b:       # first on its line: a bullet where a blank follows it, a mark or a plus sign where none does
+            if c not in (_INLINE_BULLETS if gap else "*+"):
+                return True
+            return self._carried(base + len(lead))      # unless it carries on the line before
+        if not gap and c in "-−–":      # a sign written onto the first number, and not one that was read with it
+            return True
+        if c in "-–·" and gap and lead[-1].isspace():       # "Total - 3 + 5 = 8": a dash after a word
+            word = lead.split()[-1]
+            if len(word) > 1 and word[-1].isalpha():
+                return False
+        if b in "(=":       # nothing to join to: a sign, with a blank after it
+            return c in "-−–"
+        return b.isalnum() or b in _INLINE_OPERAND_END or b in _INLINE_JOINS
+
+    def tail(self, start: int) -> bool:
+        """Whether a left side that starts here is a piece of something longer: a number or a closing bracket
+        stands just before it on its line (a mixed number, a coefficient), or it is joined to what is before."""
+        seg = self.seg
+        pre = seg[seg.rfind("\n", 0, start) + 1:start].rstrip()
+        return bool(pre) and (pre[-1].isdigit() or pre[-1] == ")") or self.joined(start)
+
+    def left_before(self, eq: int) -> Optional[Tuple[int, str]]:
+        """(start, text) of the left side that ends at the equals sign at eq: on that sign's line, the leftmost
+        place one can start from which the arithmetic runs up to the sign. None where nothing readable does.
+        A single number is a left side here: this reads what is written, and grades nothing."""
+        seg = self.seg
+        dead: set = set()     # terms of a run that ended short of the sign: one from any of them ends there too
+        for m in _INLINE_START.finditer(seg, seg.rfind("\n", 0, eq) + 1, eq):
+            p = m.start()
+            if _inline_key(seg, p) in dead:
+                continue
+            keys: List[int] = []
+            end, _ops = self._expr(p, 0, keys)
+            if end >= 0 and self._skip(end) == eq:
+                return p, seg[p:end]
+            dead.update(keys)
+        return None
+
+
+def _echo_sign(seg: str) -> int:
+    """Where the equals sign stands that an annotation written just after this text would own: the last thing
+    in it, a currency sign after it or none. -1 where the text ends otherwise."""
+    held = seg.rstrip()
+    if held.endswith("$"):
+        held = held[:-1].rstrip()
+    eq = len(held) - 1
+    return eq if eq >= 0 and _COVERAGE_EQUALS.match(seg, eq) else -1
+
+
+def _same_left_side(written: str, said: str, var_names) -> bool:
+    """Whether what is written before an annotation is the annotation's left side: the same text once blanks,
+    currency signs and thousands commas are dropped, or plain arithmetic of the same value. Of one value, the
+    line as written holds where the annotation does and fails where it fails, so nothing on it is unread."""
+    a, b = _norm_inline(written), _norm_inline(said)
+    if _re.sub(r"\s+", "", a) == _re.sub(r"\s+", "", b):
+        return True
+    try:
+        L, R = _parse(a, var_names, rational=True), _parse(b, var_names, rational=True)
+        return bool(getattr(L, "is_number", False) and getattr(R, "is_number", False)) and simplify(L - R) == 0
+    except (*_PARSE_ERRORS, ArithmeticError):
+        return False
+
+
+def _shown_number(tok: str) -> str:
+    return _re.sub(r"\s+", "", _norm_inline(tok.replace("−", "-"))).rstrip(".,")
+
+
+def _same_number(shown: str, said: str) -> bool:
+    """Whether the number written just after an annotation is the annotation's result: the same text once the
+    currency sign, thousands commas and the sentence's own point or comma are dropped, or one value."""
+    a, b = _shown_number(shown), _shown_number(said)
+    if a == b:
+        return True
+    if not (_PLAIN_NUMBER.fullmatch(a) and _PLAIN_NUMBER.fullmatch(b)):
+        return False
+    try:
+        return _fractions.Fraction(a) == _fractions.Fraction(b)
+    except (ValueError, ZeroDivisionError):
+        return False
+
+
 def _inline_is_prose(lhs: str, rhs: str, var_names) -> bool:
     """Whether an inline equation is prose to skip, not arithmetic to grade. A refusal by the rule is not
     prose: it is arithmetic with no meaning, and dropping it would let a chain certify over a false step.
-    So it is kept, and _ok reads it as unparseable."""
+    So it is kept, and _ok reads it as unparseable. Nor is a text past a bound prose (2026-12-05): it is
+    arithmetic nobody read. Skipped, a sum of 668 terms with a wrong total stood in a chain that was confirmed.
+    It is kept too, and the chain reads not checkable."""
     try:
         L = _parse(lhs, var_names, rational=True)
         R = _parse(rhs, var_names, rational=True)
-    except NoMeaningRefused:
+    except (NoMeaningRefused, BoundRefused):
         return False
     except _PARSE_ERRORS:
         return True  # not a parseable computation -> prose, skip (never a silent confirm)
@@ -1694,6 +2420,141 @@ def _calc_chain_framing(spec: Dict[str, Any]) -> VerifierResult:
                     "route": "mathematics mode=calc_chain"})
 
 
+def _not_a_list() -> VerifierResult:
+    """calc_steps given as something other than a list (2026-12-05). A dict was read by its keys and what it
+    held was dropped without a count, a text was read letter by letter and a true step called false, and a
+    number raised. None of them is a list of steps, and what else was meant is not guessed."""
+    return na("mathematics.calc_chain", "calc_steps is not a list of steps: I grade each item of a list, and I "
+              "do not guess what else was meant",
+              data={"need": "calc_steps as a list with one step an item, or the worked text as solution_text",
+                    "framing_question": "Which steps reach the answer? Send them as a list (e.g. ['16-3-4=9', "
+                    "'9*2=18']), or send the worked text as solution_text, and I will check every one.",
+                    "example": {"calc_steps": ["16-3-4=9", "9*2=18"], "claimed_answer": 18},
+                    "route": "mathematics mode=calc_chain"})
+
+
+# What a worked chain read and what it left alone (2026-12-05). A chain is confirmed when every step it GRADED
+# holds, and a line it could not read was skipped without a word: a confirmed solution could hold a line nobody
+# checked, and the reply did not say so. Now every reply counts. Of a solution text, the lines that hold an equals
+# sign: such a line is graded when a step was read from it and no equation found on it was left alone. Of
+# calc_steps, the steps given: one is graded when it is "lhs = rhs". The rest are counted, each with where it
+# stands and why. A line with no equals sign is prose and is not counted. The count changes no status: a chain
+# is CONFIRMED when every step it graded holds. What the count changes is the verdict over it: a derivation that
+# would hold over a chain whose count is not complete reads PARTIAL, never HOLDS (derivation.py, `_left`).
+# Every equals sign on a counted line is part of something read, or the line was read in part (2026-12-05).
+# Until then a line was graded where a step was read from it, whatever else it said: "12 = 3 + 5 = 8" and
+# "3 + 5 = 8 = 9" were graded in full, and so was a line whose annotation says one thing and whose words say
+# another ("4 + 5 = <<3+5=8>>8", "3 + 5 = <<3+5=8>>9"). The sign just before an annotation is the annotation's
+# own where what is written before it is the annotation's left side, and the number just after an annotation
+# is its result or the line was read in part.
+_COVERAGE_EQUALS = _re.compile(r"(?<![<>!=])=(?![=>])")        # an equals sign, and no part of <= >= != == =>
+_COVERAGE_SHOWN = 20        # how many of the lines left alone a reply lists; it counts them all
+_WHY_PERCENT = "a percent sign"
+_WHY_FRACTION = "the result is a fraction or a mixed number"
+_WHY_CARRIED = "more arithmetic follows the result"
+_WHY_MIXED = "a number or a closing bracket stands just before the left side"
+_WHY_JOINED = "the left side is the tail of something that was not read"
+_WHY_PROSE = "a side is no plain number"
+_WHY_ALGEBRA = "reads as algebra, which a chain does not grade"
+_WHY_NOTHING = "no step could be read from it"
+_WHY_NO_EQUALS = "no equals sign"
+_WHY_NO_SIDE = "no left side"
+_WHY_NOT_A_STEP = "neither a text nor a pair of sides"
+_WHY_NAME = "a name before an equals sign was not checked"
+_WHY_OUTSIDE = "an equals sign stands outside what was read"
+_WHY_BESIDE = "what is written beside an annotation is not what the annotation says"
+
+
+def _coverage(unit: str, found: int, unread: List) -> Dict[str, Any]:
+    """The count a reply carries: of `found` lines or steps, how many were graded, and which were not and why.
+    Complete says that something was graded and nothing was left: where nothing was found it is not complete."""
+    graded = found - len(unread)
+    return {"complete": graded > 0 and not unread, "unit": unit, "found": found, "graded": graded,
+            "unread": len(unread), "unread_at": unread[:_COVERAGE_SHOWN]}
+
+
+def _text_coverage(text: str, spans: List, alone: List, algebra: List, own=(), notes=()) -> Dict[str, Any]:
+    """Which lines of a solution text were graded. `spans` holds (start, end) of every equation graded, `alone`
+    (start, end, why) of everything found and left alone, `algebra` (start, end) of every segment left alone
+    whole, `own` where the equals signs stand that are an annotation's own, `notes` (start, end) of every
+    annotation. A line counts when it holds an equals sign. It is graded when a step was read from it, nothing
+    found on it was left alone and every equals sign on it is part of something read, so a line read in part
+    is not graded. The equals sign just before an annotation is the annotation's own where what is written
+    before it is the annotation's left side ("5 + 3 = <<5+3=8>>8")."""
+    starts = [0] + [m.end() for m in _re.finditer(r"\n", text)]
+
+    def lines(a: int, b: int):
+        return range(_bisect.bisect_right(starts, a) - 1, _bisect.bisect_right(starts, max(a, b - 1)))
+
+    graded = {n for a, b in spans for n in lines(a, b)}
+    why: Dict[int, str] = {}
+    for a, b, reason in alone:      # in the order found: the first reason on a line is the one it is given
+        for n in lines(a, b):
+            why.setdefault(n, reason)
+    opens = [a for a, _b in algebra]
+    read: List = []     # what was read, as stretches that do not touch: an equals sign inside one was read
+    for a, b in sorted(spans):
+        if read and a <= read[-1][1]:
+            read[-1][1] = max(read[-1][1], b)
+        else:
+            read.append([a, b])
+    begins = [a for a, _b in read]
+    marks = text
+    if notes:       # the marks of an annotation are no comparison: the sign in "<<3+5=8>>= 9" is an equals sign
+        chars = list(text)
+        for a, b in notes:
+            chars[a:a + 2] = chars[b - 2:b] = "  "
+        marks = "".join(chars)
+    held: Dict[int, List[int]] = {}
+    for m in _COVERAGE_EQUALS.finditer(marks):
+        held.setdefault(_bisect.bisect_right(starts, m.start()) - 1, []).append(m.start())
+    unread: List = []
+    for n in sorted(held):
+        reason = why.get(n)
+        if reason is None:
+            for p in held[n]:
+                i = _bisect.bisect_right(opens, p) - 1
+                if i >= 0 and p < algebra[i][1] and p not in own:
+                    reason = _WHY_ALGEBRA
+                    break
+        if reason is None and n not in graded:
+            reason = _WHY_NOTHING
+        if reason is None:       # a step was read from it: is every equals sign on it part of something read?
+            for k, p in enumerate(held[n]):
+                i = _bisect.bisect_right(begins, p) - 1
+                if p in own or (i >= 0 and p < read[i][1]):
+                    continue
+                before = text[starts[n]:p]      # a name: the line's first sign, letters before it and no digit
+                named = not k and any(c.isalpha() for c in before) and not any(c.isdigit() for c in before)
+                reason = _WHY_NAME if named else _WHY_OUTSIDE
+                break
+        if reason is not None:       # a line a step was read from, and something else on it left alone: in part
+            unread.append({"line": n + 1, "why": reason, **({"in_part": True} if n in graded else {})})
+    return _coverage("line", len(held), unread)
+
+
+def _coverage_note(coverage: Dict[str, Any]) -> str:
+    """The count in words, for the reply's detail. Nothing where every line or step was graded and nothing
+    else that was given was left."""
+    n = coverage["unread"]
+    beside = "; the solution text given beside the steps was not read" if coverage.get("not_read") else ""
+    if not n:
+        return beside
+    unit = coverage["unit"]
+    at = [str(e[unit]) for e in coverage["unread_at"][:5]]
+    what, how = ("lines with an equals sign", " in full") if unit == "line" else ("steps given", "")
+    return (f"; {n} of {coverage['found']} {what} {'was' if n == 1 else 'were'} not graded{how} "
+            f"({unit}{'' if n == 1 else 's'} {', '.join(at)}{', ...' if n > len(at) else ''})") + beside
+
+
+def _framing_with(spec: Dict[str, Any], coverage: Optional[Dict[str, Any]]) -> VerifierResult:
+    """The question a chain with nothing gradeable asks, with the count of what was given and not graded."""
+    r = _calc_chain_framing(spec)
+    if coverage is None:
+        return r
+    return na(r.name, r.detail, data=dict(r.data or {}, coverage=coverage))
+
+
 def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
     """Grade a worked arithmetic/algebra SOLUTION: a chain of 'lhs = rhs' steps reaching a final
     answer. Each step is checked with the SAME equality engine (simplify(lhs - rhs) == 0), so a
@@ -1703,7 +2564,27 @@ def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
     solution_text, inline prose equations ("99 + 5 = $104", "12/20 x 100% = 60%") are graded too —
     not just the bracketed ones — so a solution whose final step is written in prose is still
     certified; a prose fragment that is not a pure numeric computation is skipped, never silently
-    confirmed. Decimals are parsed as exact rationals, so 520/1.04 = 500 and 6*0.1 = 0.60 hold by
+    confirmed. A prose equation is read by its whole left side: numbers and bracketed groups joined by
+    + - * / ^ and a multiplication sign, with a minus sign written onto a term. Where what can be read
+    is the tail of something this reader does not read (a call, a word, another kind of bracket, a
+    typeset sign), the line is skipped and never graded by that tail. Every line is read so: a left
+    side stands on one line, a result is the number and a comma after it the sentence's, and a line
+    break with an operator beside it lies between two items of one list or inside one expression.
+    Where that cannot be told, neither line is graded.
+    The reply says what was graded. data['coverage'] counts the lines of a solution_text that hold an
+    equals sign, or the calc_steps given: how many were found and graded, and for each one left, where
+    it stands and why. A line is graded when a step was read from it and nothing found on it was left
+    alone, so a line read in part is not. Where anything was left the detail ends with the count in
+    words, inside the 300 characters a seal keeps. The count changes no status: the chain is CONFIRMED
+    when every step graded holds. A derivation over a chain that left something reads PARTIAL, not HOLDS.
+    Every equals sign on a counted line is part of something read, or the line was read in part: a name
+    before the arithmetic ("Total = 3 + 5 = 8"), an equality nobody read ("3 + 5 = 8 = 9"), and what is
+    written beside an annotation where it is not what the annotation says ("4 + 5 = <<3+5=8>>8",
+    "3 + 5 = <<3+5=8>>9"). An operator said in a word joins as a sign does, and this reader reads none:
+    "3 times 4 + 5 = 17" and "4 + 5 = 9 times 2" are left alone, never graded as "4 + 5 = ...".
+    calc_steps is a list (or a tuple) of steps: anything else is refused, and a solution_text given
+    beside the steps is not read, which the count says (`not_read`).
+    Decimals are parsed as exact rationals, so 520/1.04 = 500 and 6*0.1 = 0.60 hold by
     exact arithmetic instead of tripping on a float's last bit. Deterministic, no NL understanding —
     it grades a worked chain, it does not solve the word problem. An opt-in step_rel_tol (clamped to
     <= 1e-2) additionally accepts steps rounded to display precision (e.g. 2/3 -> 0.67); the default
@@ -1719,13 +2600,23 @@ def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
     pairs: List = []
     raw = spec.get("calc_steps")
     text = spec.get("solution_text")
+    coverage: Optional[Dict[str, Any]] = None       # what was graded and what was left alone
     if raw:
-        for s in raw:
+        if not isinstance(raw, (list, tuple)):
+            return _not_a_list()
+        dropped: List = []
+        for n, s in enumerate(raw, 1):
             if isinstance(s, dict) and (s.get("lhs") is not None or s.get("expr") is not None):
                 pairs.append((str(s.get("lhs", s.get("expr"))), str(s.get("rhs", s.get("result")))))
             elif isinstance(s, str) and "=" in s:
                 lhs, rhs = s.split("=", 1)
                 pairs.append((lhs, rhs))
+            else:       # dropped without a word until 2026-12-05
+                dropped.append({"step": n, "why": _WHY_NO_SIDE if isinstance(s, dict) else
+                                _WHY_NO_EQUALS if isinstance(s, str) else _WHY_NOT_A_STEP})
+        coverage = _coverage("step", len(raw), dropped)
+        if isinstance(text, str) and text.strip():      # the steps are what is graded: the text is not read
+            coverage.update(complete=False, not_read=["solution_text"])
     elif isinstance(text, str):
         # Collect <<lhs=rhs>> annotations (authoritative) in text order, then add any inline
         # prose equations that are NOT just an echo of a bracketed step (deduped by value), so the
@@ -1743,33 +2634,69 @@ def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
         # ("a op b = <<a op b=c>>c") splits at the boundary and matches neither side — no cross-
         # binding of an LHS before a bracket to the result after it.
         segments: List = []
+        spans: List = []        # where each equation graded stands in the text: (start, end)
+        alone: List = []        # each equation found and left alone: (start, end, why)
+        algebra: List = []      # each segment left alone whole: (start, end)
+        notes: List = []        # each annotation: (start, end, its left side, its result)
+        own: set = set()        # where the equals signs stand that are an annotation's own
+        beside: List = []       # what is written beside an annotation and is not what it says: (start, end, why)
         last = 0
         for m in _CALC_ANNOTATION.finditer(text):
             positioned.append((m.start(), m.group(1), m.group(2)))
             seen.add(_key(m.group(1), m.group(2)))
+            spans.append((m.start(), m.end()))
+            notes.append((m.start(), m.end(), m.group(1), m.group(2)))
             segments.append((last, text[last:m.start()]))
             last = m.end()
         segments.append((last, text[last:]))
-        for off, seg in segments:
+        for (off, seg), note in zip(segments, notes + [None]):
+            inline = _Inline(seg)
+            if note is not None:
+                # What is written around the annotation that follows this segment: before its equals sign
+                # the annotation's left side, after it the annotation's result. Written otherwise it is
+                # something nobody read, and the line is read in part. Nothing is graded here.
+                eq = _echo_sign(seg)
+                written = inline.left_before(eq) if eq >= 0 else None
+                if written is not None:
+                    if _same_left_side(written[1], note[2], var_names) and not inline.tail(written[0]):
+                        own.add(off + eq)
+                    else:
+                        beside.append((off + written[0], off + eq + 1, _WHY_BESIDE))
+                shown = _ECHO_RESULT.match(text, note[1])
+                if shown and not _same_number(shown.group(), note[3]):
+                    beside.append((shown.start(), shown.end(), _WHY_BESIDE))
             if _ALGEBRA.search(seg):
+                algebra.append((off, off + len(seg)))
                 continue  # prose algebra: variables/coefficients get mis-read -> decline the segment
-            for m in _INLINE_EQ.finditer(seg):
-                if "%" in seg[m.start():m.end() + 1]:
+            for start, end, left, result in inline.equations():
+                at = (off + start, off + end)
+                if "%" in seg[start:end + 1]:
+                    alone.append((*at, _WHY_PERCENT))
                     continue  # percent is an ambiguous operand/label ("100 * 20%", "= 50%") -> decline
-                if _FRACTION_TAIL.match(seg, m.end()):
+                if _FRACTION_TAIL.match(seg, end):
+                    alone.append((*at, _WHY_FRACTION))
                     continue  # result is a fraction/mixed number ("= 2/5", "= 3 1/2") -> decline
-                if _CHAINED_TAIL.match(seg, m.end()):
+                if inline.carries_on(end):
+                    alone.append((*at, _WHY_CARRIED))
                     continue  # "A = B = C": the RHS is the next expression, not a result -> decline
-                pre = seg[:m.start()].rstrip()
+                pre = seg[seg.rfind("\n", 0, start) + 1:start].rstrip()      # on its own line (2026-12-05)
                 if pre and (pre[-1].isdigit() or pre[-1] == ")"):
+                    alone.append((*at, _WHY_MIXED))
                     continue  # LHS is a fragment of a mixed number ("1 1/2") or a coefficient ("(1/2) 278")
-                lhs, rhs = _norm_inline(m.group(1)), _norm_inline(m.group(2))
+                if inline.joined(start):
+                    alone.append((*at, _WHY_JOINED))
+                    continue  # the left side is the tail of something that was not read -> decline
+                lhs, rhs = _norm_inline(left), _inline_result(result)
                 if _key(lhs, rhs) in seen:
+                    spans.append(at)
                     continue  # already counted as a bracketed step
                 if _inline_is_prose(lhs, rhs, var_names):
+                    alone.append((*at, _WHY_PROSE))
                     continue
                 seen.add(_key(lhs, rhs))
-                positioned.append((off + m.start(), lhs, rhs))
+                spans.append(at)
+                positioned.append((off + start, lhs, rhs))
+        coverage = _text_coverage(text, spans, alone + beside, algebra, own, [n[:2] for n in notes])
         positioned.sort(key=lambda t: t[0])
         pairs = [(a, b) for _p, a, b in positioned]
         if claimed_answer is None:
@@ -1779,7 +2706,7 @@ def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
     else:
         return _calc_chain_framing(spec)
     if not pairs:
-        return _calc_chain_framing(spec)
+        return _framing_with(spec, coverage)
 
     def _ok(lhs: str, rhs: str) -> bool:
         L, R = _parse(lhs, var_names, rational=True), _parse(rhs, var_names, rational=True)
@@ -1797,13 +2724,15 @@ def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
         return False
 
     step_failures: List[str] = []
-    unbound = None      # read last: a chain is false on any false step, and a refusal must not hide one
+    unread = None       # read last: a chain is false on any false step, and a refusal must not hide one
     for i, (lhs, rhs) in enumerate(pairs):
         try:
             if not _ok(lhs, rhs):
                 step_failures.append(f"step {i + 1}: {lhs.strip()} != {rhs.strip()}")
         except UnboundRefused as e:
-            unbound = e
+            unread = e
+        except BoundRefused as e:       # a step nobody read is not a false step: until 2026-12-05 it was counted one
+            unread = f"step {i + 1}: {e}"
         except _PARSE_ERRORS:
             step_failures.append(f"step {i + 1}: unparseable ({lhs.strip()}={rhs.strip()})")
     final_failure = None
@@ -1812,12 +2741,18 @@ def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
             if not _ok(str(claimed_answer), pairs[-1][1]):
                 final_failure = f"final answer {claimed_answer} != last step {pairs[-1][1].strip()}"
         except UnboundRefused as e:
-            unbound = e
+            unread = e
+        except BoundRefused as e:
+            unread = f"final answer: {e}"
         except _PARSE_ERRORS:
             final_failure = f"final answer {claimed_answer} not comparable"
     failures = step_failures + ([final_failure] if final_failure else [])
     data = {"steps": len(pairs), "final_answer": claimed_answer, "step_rel_tol": tol,
             "chain": [f"{l.strip()}={r.strip()}" for l, r in pairs][:50]}
+    note = ""       # the count in words: the detail is what a seal keeps, so the sealed record says it too
+    if coverage is not None:
+        data["coverage"] = coverage
+        note = _coverage_note(coverage)
     # Kind B: every written step checked out, but the stated answer isn't linked to the last verified
     # value — the final step was left in prose. Don't imply the math is wrong; explain and ask for the
     # missing step so we can finish the check. (Status stays MISMATCH: nothing was certified.)
@@ -1828,11 +2763,12 @@ def verify_calc_chain(spec: Dict[str, Any]) -> VerifierResult:
             f"isn't written out. Show it as 'a op b = {claimed_answer}' and I'll verify it.")
         data["need"] = "the final computation, written as a step"
     if failures:
-        return mismatch(name, "; ".join(failures)[:300], data)
-    if unbound is not None:
-        return _refused(name, unbound)
+        return mismatch(name, "; ".join(failures)[:300 - len(note)] + note, data)
+    if unread is not None:
+        return _refused(name, unread)
     tail = f"; final answer {claimed_answer}" if claimed_answer is not None else ""
-    return confirm(name, f"all {len(pairs)} steps verified{tail}", data)
+    said = f"all {len(pairs)} steps verified{tail}"
+    return confirm(name, said[:300 - len(note)] + note if note else said, data)       # the count is not cut off
 
 
 def _exactly_zero(expr: str, var_names: List[str]) -> bool:
@@ -1890,6 +2826,224 @@ def _exact_decision(expr: str, var_names: List[str], literal: Any, rel_tol: floa
         return None
 
 
+def _within_exactly(expr: str, var_names: List[str], literal: Any, hedged: bool):
+    """THE DOUBLES COULD NOT TELL, SO THE EXACT FORMS DO (2026-12-03). Whether the claim, read from its own literal,
+    lies within the window its stated figures earn (half a unit in the last stated place; a hedge doubles it for two or
+    more figures and grants it to one, as base.stated_window has it) of
+    the expression's value: every decimal re-read as the exact rational it writes, and the difference taken at sixty
+    digits. Returns True, False, or None when it cannot be settled this way (a literal that is not a plain number,
+    a one-figure claim with no hedge, a power the parser refuses), and the caller then keeps what the doubles gave.
+
+    It is asked only where the doubles' own band would refute a stated claim. That band is half a unit wide in the
+    last stated place, and past about 15 figures, or with the claim exactly at its edge, the doubles' own rounding
+    decides which side the claim falls: "0.15*8.3 is 1.25" (the product is 1.245, exactly half a unit away) and a
+    root written out in full were refuted by it. Settled here, a true one holds and a false one is still refuted,
+    at any number of figures."""
+    sp, place = stated_precision(literal), stated_place(literal)
+    if sp is None or place is None or not _math.isfinite(sp[1]) or sp[1] <= 0 or (sp[0] < 2 and not hedged):
+        return None             # no window, or one a double cannot hold: its place is then past any power worth raising
+    if not _ensure_sympy():     # asked first by a check that has parsed nothing yet (verifiers/product_law.py): the
+        return None             # exact forms load here, and without the math extra the doubles' verdict stands
+    try:
+        half = _sp.Rational(10) ** place[1] / 2     # the place as the text states it: an exact integer, never a rounded float
+        window = 2 * half if hedged and sp[0] >= 2 else half    # one hedged figure is granted the half unit, no more
+        ex = _parse(expr, var_names, rational=True)
+        cl = _parse(str(literal), [], rational=True)
+        sign = _sign_exactly(abs(ex - cl) - window)
+        return None if sign is None else sign <= 0
+    except Exception:           # noqa: BLE001 - an undecidable comparison is left to the caller, never confirmed here
+        return None
+
+
+def _sign_exactly(gap):
+    """The sign of an exact difference: -1, 0 or 1, or None when sixty digits do not show it. A rational answers
+    for itself. Anything else is evaluated twice, at forty digits and at sixty, and is given a sign only when the two
+    agree: a difference sympy cannot prove zero, and cannot tell from zero either, comes back as noise that changes
+    with the precision, and noise is never a sign."""
+    if gap.is_zero:
+        return 0
+    if gap.is_Rational:
+        return 1 if gap.is_positive else -1
+    low, high = gap.evalf(40), gap.evalf(60)
+    for value in (low, high):
+        if not (value.is_Number and value.is_real and value.is_finite) or value == 0:
+            return None
+    if (low > 0) != (high > 0) or abs(low - high) > abs(high) * _sp.Rational(1, 10 ** 20):
+        return None
+    return 1 if high > 0 else -1
+
+
+def _has_float(*values) -> bool:
+    """Did a double take part? A decimal the float parse read (0.1, 1e16) is a sympy Float, and so is anything
+    computed from one; integers, fractions, roots and constants are held exactly."""
+    return any(bool(value.atoms(_sp.Float)) for value in values if hasattr(value, "atoms"))
+
+
+def _close_exactly(expr: str, var_names: List[str], text: Any, rel: float, of_actual: bool = False):
+    """Whether the claim, read from its own text, lies within `rel` of the expression's value: relative to the larger
+    of the two (PEP 485's weak form, verify_numeric's flat window) or, with of_actual, to the value itself (the
+    float-noise window of a one-figure claim). Every decimal is re-read as the exact rational it writes and the
+    difference is taken at sixty digits. Returns True, False, or None when it cannot be settled this way (a text that
+    is not a plain number, a claim of zero, which no relative window can judge, a power the parser refuses)."""
+    try:
+        ex = _parse(expr, var_names, rational=True)
+        cl = _parse(str(text), [], rational=True)
+        if (ex - cl).is_zero:
+            return True
+        if cl.is_zero is not False:
+            return None
+        scale = abs(ex) if of_actual else _sp.Max(abs(ex), abs(cl))
+        sign = _sign_exactly(abs(ex - cl) - _sp.Rational(repr(float(rel))) * scale)
+        return None if sign is None else sign <= 0
+    except Exception:           # noqa: BLE001 - an undecidable comparison is left to the caller
+        return None
+
+
+def _opened_again(expr: str, var_names: List[str], mode: Any, text: Any, hedged: bool, rel_tol: float):
+    """A VERDICT THE DOUBLES GAVE IS OPENED AGAIN ON THE EXACT FORMS (2026-12-04). verify_numeric evaluates in
+    doubles, and a double's verdict is only as good as its rounding. Past about 15 figures it cannot tell a claim
+    from its neighbour ("0.1 + 0.2 is 0.30000000000000004" was called exact to 17 figures), and where a sum cancels
+    it loses the value at any number of figures ("10000000000000000 + 5.455 - 10000000000000000 is 6.00000" was
+    confirmed, and the true 5.455 refuted). So the claim is asked again at the window the doubles used, on the
+    exact forms: `mode` is "stated" (half a unit in the last stated place, _within_exactly), "one figure" (the
+    float-noise window a one-figure claim gets) or "relative" (the flat window of a claim sent with no literal).
+    Returns True (it holds), False (it does not), or None (it cannot be settled this way, and the doubles'
+    verdict stands as it was)."""
+    if mode == "stated":
+        return _within_exactly(expr, var_names, text, hedged)
+    if mode == "one figure":
+        return _close_exactly(expr, var_names, text, 1e-9, of_actual=True)
+    if mode == "relative":
+        return _close_exactly(expr, var_names, text, rel_tol)
+    return None
+
+
+def _exact_text(expr: str, var_names: List[str], figures: int = 20):
+    """The expression's value on the exact forms, rounded once to twenty figures (to `figures`, at most fifty, where a
+    claim states more than twenty can show), as text with no trailing zeros; None when it has no finite real value
+    to show. evalf(n) is accurate to about n figures and is not rounded at the n-th, so its own last figure can be one
+    off: sixty are read and the decimal text is rounded, half to even."""
+    try:
+        figures = max(20, min(figures, 50))
+        value = _parse(expr, var_names, rational=True).evalf(60)
+        if not (value.is_Number and value.is_real and value.is_finite):
+            return None
+        value = _sp.Float(str(_decimal.Context(prec=figures).create_decimal(str(value))), figures)
+        digits, e, power = str(value).partition("e")
+        if "." in digits:
+            digits = digits.rstrip("0").rstrip(".")
+        return digits + e + power
+    except Exception:           # noqa: BLE001 - a value that cannot be shown is left out of the sentence
+        return None
+
+
+def _figures_right(expr: str, var_names: List[str], literal: Any):
+    """How many of the figures a refuted literal states are right: the most n, fewer than it states, for which the
+    literal lies within half a unit of its own n-th figure of the exact value. None when that cannot be told, or
+    when none of the last twenty-four figures is."""
+    try:
+        place = stated_place(literal)
+        if place is None:
+            return None
+        gap = abs(_parse(expr, var_names, rational=True) - _parse(str(literal), [], rational=True))
+        for n in range(place[0] - 1, max(0, place[0] - 25), -1):
+            sign = _sign_exactly(gap - _sp.Rational(10) ** (place[1] + place[0] - n) / 2)
+            if sign is None:
+                return None
+            if sign <= 0:
+                return n
+    except Exception:           # noqa: BLE001 - a count that cannot be made is left out
+        return None
+    return None
+
+
+def _earned(sig: Any, hedged: Any) -> str:
+    """The window a stated claim earns, in words: half a unit in its last stated place, the whole unit a hedge
+    gives two or more figures, or the half unit a hedge grants one."""
+    if not hedged:
+        return f"the half unit its {sig} stated figure(s) earn"
+    if sig == 1:
+        return "the half unit a hedge grants its 1 stated figure"
+    return f"the whole unit its {sig} stated figure(s) earn with a hedge"
+
+
+def _refuted_exactly(name: str, expr: Any, var_names: List[str], mode: Any, said: Any, sig: Any, fv: float,
+                     rel_tol: float, data: Dict[str, Any]) -> VerifierResult:
+    """The refutation of a claim the doubles confirm and the exact forms do not: the value on the exact forms, why
+    the claim is outside what it earns, and what the doubles gave."""
+    shown = _exact_text(str(expr), var_names)
+    more: Dict[str, Any] = {"settled_exactly": True, "doubles_agree": True}
+    if shown is not None:
+        more["exact_value"] = shown
+    lead = (f"{expr} = {shown} on the exact forms, at 60 digits" if shown is not None
+            else f"{expr} was settled on the exact forms, at 60 digits")
+    if mode == "stated":
+        right = _figures_right(str(expr), var_names, said)
+        if right is not None:
+            more["figures_right"] = right
+        why = (f"the claim {said} is outside {_earned(sig, data.get('hedged'))}"
+               + (f" (it is right to {right})" if right is not None else ""))
+    elif mode == "one figure":
+        why = f"the claim {said} is not that value, and one stated figure earns no window"
+    else:
+        why = f"the claim {said} is not within {rel_tol:.0e} of that"
+    return mismatch(name, f"{lead}; {why}. The doubles give {fv!r} and agree with the claim only through their own "
+                          f"rounding.", dict(data, **more))
+
+
+def _differ_exactly(a: Any, b: Any, var_names: List[str], lit: Any, hedged: Any):
+    """THE DOUBLES CALL TWO NUMBERS EQUAL, SO THE EXACT FORMS ARE ASKED (2026-12-04). Every decimal on both sides is
+    re-read as the exact rational it writes. Returns None, and the confirmation stands, when the two sides are
+    equal, when b's own literal states its figures and b lies within the half unit they earn (_within_exactly), or
+    when sixty digits cannot tell. Otherwise the two differ and nothing stated allows the difference, and this
+    returns the refutation. `lit` and `hedged` are the claim's literal and hedge as verify_equality read them; the
+    literal counts only when it is the number on the claimed side (literal_is_claim).
+
+    Measured before it (2026-12-04, 300 sums that cancel, truth from 60-digit decimals): of the values the doubles
+    gave, written to six figures, 235 were false and all 235 were confirmed."""
+    name = "mathematics.equality"
+    try:
+        differ = _sign_exactly(_parse(str(a), var_names, rational=True) - _parse(str(b), var_names, rational=True))
+        hedged = _exact_bool(hedged, "hedged", default=False)
+        tol = stated_window(lit, hedged) if lit not in (None, "") else None
+        stated = tol is not None and literal_is_claim(lit, float(_parse(str(b), var_names).evalf()))
+    except Exception:           # noqa: BLE001 - what cannot be read exactly is left as the doubles gave it
+        return None
+    if not differ:              # equal, or not shown to differ
+        return None
+    more: Dict[str, Any] = {"settled_exactly": True, "doubles_agree": True}
+    shown = _exact_text(str(a), var_names)
+    if shown is not None:
+        more["exact_value"] = shown
+    lead = (f"{a} = {shown} on the exact forms, at 60 digits" if shown is not None
+            else f"{a} was settled on the exact forms, at 60 digits")
+    if not stated:
+        return mismatch(name, f"{lead}, and that is not {b}; the doubles call the two equal only through their own "
+                              f"rounding", more)
+    if _within_exactly(str(a), var_names, lit, hedged) is not False:
+        return None
+    sig = (stated_precision(lit) or (0, 0.0))[0]
+    right = _figures_right(str(a), var_names, lit)
+    if right is not None:
+        more["figures_right"] = right
+    return mismatch(name, f"{lead}, and {b} is outside {_earned(sig, hedged)} (±{tol:g})"
+                          + (f": it is right to {right}" if right is not None else "")
+                          + "; the doubles agree with it only through their own rounding",
+                    dict(more, stated_sigfigs=sig, stated_tolerance_abs=tol))
+
+
+def _decided_exactly(lhs: Any, op: str, rhs: Any, var: str):
+    """Is `lhs op rhs` true of two plain numbers, on the exact forms? True, False, or None when sixty digits do not
+    show which side is the larger."""
+    try:
+        sign = _sign_exactly(_parse(str(lhs), [var], rational=True) - _parse(str(rhs), [var], rational=True))
+    except Exception:           # noqa: BLE001 - what cannot be read exactly is left as the doubles gave it
+        return None
+    if sign is None:
+        return None
+    return {"<": sign < 0, "<=": sign <= 0, ">": sign > 0, ">=": sign >= 0}[op]
+
+
 def verify_numeric(spec: Dict[str, Any]) -> VerifierResult:
     """Evaluate an arithmetic/numeric expression and check a claimed value — the engine as the
     verifier behind any solver (the solver proposes a number, the engine disposes). Exact via sympy,
@@ -1909,7 +3063,7 @@ def verify_numeric(spec: Dict[str, Any]) -> VerifierResult:
         val = _parse(str(expr), spec.get("variables") or [])
         fv = float(val.evalf() if hasattr(val, "evalf") else val)
         cv = float(claimed)
-    except UnboundRefused as e:
+    except (UnboundRefused, BoundRefused) as e:
         return _refused(name, e)
     except _PARSE_ERRORS as e:
         return error(name, f"could not evaluate {expr!r}: {type(e).__name__}")
@@ -1992,31 +3146,98 @@ def verify_numeric(spec: Dict[str, Any]) -> VerifierResult:
     # caller that sends no literal keeps the strict default unchanged (clamp_tol still only tightens).
     stated_used = False
     lit = spec.get("claimed_literal")
+    # WHAT THE EXACT FORMS ARE ASKED (2026-12-04, _opened_again): `mode` is the window the doubles judge at, and
+    # `said` the claim's own text. With no literal that is the flat relative window; a claim of zero is settled
+    # above, on a proof of zero, and is not asked. A literal that is not the claim's own can only narrow, and is
+    # not asked either.
+    names = spec.get("variables") or []
+    said = (claimed.strip() if isinstance(claimed, str)
+            else str(claimed) if isinstance(claimed, int) and not isinstance(claimed, bool) else repr(cv))
+    mode = "relative" if cv != 0.0 else None
+    inside = fv - threshold <= cv <= fv + threshold     # the doubles' own verdict, before anything below widens
     if lit is not None:
         # THE ONE RULE (2026-10-08, H6): the stated window replaces the flat default; a hedge doubles it; a
         # one-figure claim is exact without a hedge (window_for).
-        threshold, info = window_for(spec, "claimed_literal", threshold, 1.0, fv, claimed=cv)
+        threshold, info = window_for(spec, "claimed_literal", threshold, 1.0, fv, claimed=cv, rounding=0.0)
+        stated_used = not info.get("literal_not_the_claim")
+        said = lit
+        mode = (None if not stated_used else "stated" if info.get("stated_window")
+                else "one figure" if cv != 0.0 else None)
+        inside = fv - threshold <= cv <= fv + threshold
+        if not inside:
+            # THE DOUBLES WOULD REFUTE IT (2026-12-03). The claim's own figures are settled on the exact forms first
+            # (_within_exactly): right to them, the window is widened to admit the claim and the ordinary path
+            # below reports it, as it does for a provable zero; wrong, it is refuted exactly as before. Only where
+            # the exact forms cannot be asked is the claim held by the doubles' own rounding (base.held_to_rounding).
+            # A one-figure claim has no figures to settle, and is asked at its own window (2026-12-04).
+            settled = (_within_exactly(str(expr), spec.get("variables") or [], lit, bool(info.get("hedged")))
+                       if stated_used and info.get("stated_window")
+                       else _opened_again(str(expr), names, mode, said, False, rel_tol) if mode == "one figure"
+                       else None)
+            if settled:
+                threshold, info = max(threshold, diff), dict(info, settled_exactly=True)
+            elif settled is None:
+                threshold, info = held_to_rounding(threshold, info, fv, cv)
         data.update(info)
         data["stated_tolerance"] = threshold
-        stated_used = not info.get("literal_not_the_claim")
+    # THE DOUBLES' VERDICT IS OPENED AGAIN (2026-12-04). A claim with a literal that they would refute was asked just
+    # above. Every other verdict is asked here: a claim they confirm, at any window, and a claim sent with no
+    # literal that they refute. True of one they refute, the window is widened to admit it, as above; False of one
+    # they confirm, it is refuted below, in place of the confirmation. None, and nothing changes.
+    again = (_opened_again(str(expr), names, mode, said, bool(data.get("hedged")), rel_tol)
+             if mode is not None and (inside or mode == "relative") else None)
+    if again and not inside:
+        threshold = max(threshold, diff)
+        data["settled_exactly"] = True
+        if "stated_tolerance" in data:
+            data["stated_tolerance"] = threshold
+    asked = dict(data)
     # the band: the claim must lie in [computed − threshold, computed + threshold]
     bd = band(name, fv, cv, threshold, "value", data, fmt="{:.10g}")
     data = bd.data
     if bd.status == "ERROR":
         return bd
+    if bd.passed and again is False:
+        return _refuted_exactly(name, expr, names, mode, said, asked.get("stated_sigfigs"), fv, rel_tol, asked)
     if bd.passed:
         # EXPLAIN WHY IT IS WHAT IT IS (2026-10-09): a certification must say whether the claim is EXACT or only
         # correct to the precision stated. A bare "holds" on "sqrt(150) is 12" reads as an equality; it is not
         # (sqrt(150) = 12.2474). So when the claim holds only through the stated-precision window, the verdict names
         # it an APPROXIMATION and gives the exact value, so no reader mistakes "to 2 s.f." for "equals".
         exact = diff <= strict_threshold
+        value = f"{fv:.10g}"
+        if data.get("settled_exactly"):
+            # Settled on the exact forms: the value shown is theirs (the doubles' may be the rounding of a sum that
+            # cancels), and whether the claim is that value or an approximation to it is asked of them too.
+            shown, same = _exact_text(str(expr), names), _close_exactly(str(expr), names, said, rel_tol)
+            if shown is not None:
+                value = data["exact_value"] = shown
+            if same is not None:
+                exact = same
         data["exact"] = bool(exact)
         if stated_used and not exact:
             sig = data.get("stated_sigfigs")
             data["approximation"] = True
-            return confirm(name, f"{expr} = {fv:.10g}, and your '{lit}' is correct to the {sig} significant "
+            return confirm(name, f"{expr} = {value}, and your '{lit}' is correct to the {sig} significant "
                                  f"figure(s) you wrote — but it is an APPROXIMATION, not exact: the exact value is "
-                                 f"{fv:.10g}, not {cv}.", data)
+                                 f"{value}, not {cv}.", data)
+        if stated_used and data.get("settled_exactly"):
+            return confirm(name, f"{expr} = {value}; the claim {lit} is right to the "
+                                 f"{data.get('stated_sigfigs')} significant figure(s) it states. The doubles could "
+                                 f"not tell at that depth, so it was settled on the exact forms, at 60 digits.", data)
+        if data.get("settled_exactly"):
+            return confirm(name, f"{expr} = {value} on the exact forms, at 60 digits, and the claim {said} is "
+                                 f"within {rel_tol:.0e} of that. The doubles give {fv!r}, which loses the value to "
+                                 f"their own rounding.", data)
+        if stated_used and data.get("rounding_allowance"):
+            # Held only by the engine's own rounding (base.held_to_rounding): it is not called exact, and it is
+            # not said to be right to every figure stated, because the doubles here cannot tell.
+            data["exact"] = False
+            data["within_rounding"] = True
+            return confirm(name, f"{expr} = {fv:.10g}; the claim {cv} is outside the window its "
+                                 f"{data.get('stated_sigfigs')} stated figure(s) earn by less than the engine's own "
+                                 f"rounding (±{data['rounding_allowance']:.3g}), so it is held, and not checked "
+                                 f"more closely than that.", data)
         if stated_used:
             return confirm(name, f"{expr} = {fv:.10g} — the claim {cv} is exact (to the "
                                  f"{data.get('stated_sigfigs')} significant figure(s) stated).", data)
@@ -2112,12 +3333,13 @@ def _polynomial_form(node, names) -> bool:
     of what may stand, because Poly takes what is no polynomial and hands back one, and the value cannot say so afterwards.
     A call is gone by then: Tuple(1, 2) would read as the coefficients of x + 2, Eq(x, 1) as x - 1, a matrix by its entries, and
     N(sqrt(2)) as a nearby rational. A division that cancels is gone too, so x/x would read as 1 and take its pole with it."""
-    if isinstance(node, _ast.BinOp):
-        if isinstance(node.op, _ast.Pow):
-            return type(getattr(node.right, "value", None)) is int and _polynomial_form(node.left, names)
-        if type(node.op) not in _ARITHMETIC:
+    while isinstance(node, _ast.BinOp) and type(node.op) in _ARITHMETIC:     # along a flat chain, never down it
+        if not _polynomial_form(node.right, () if isinstance(node.op, _ast.Div) else names):
             return False
-        return _polynomial_form(node.left, names) and _polynomial_form(node.right, () if isinstance(node.op, _ast.Div) else names)
+        node = node.left
+    if isinstance(node, _ast.BinOp):
+        return (isinstance(node.op, _ast.Pow) and type(getattr(node.right, "value", None)) is int
+                and _polynomial_form(node.left, names))
     if isinstance(node, _ast.UnaryOp):
         return isinstance(node.op, (_ast.USub, _ast.UAdd)) and _polynomial_form(node.operand, names)
     if isinstance(node, _ast.Name):
@@ -2229,12 +3451,12 @@ def verify_system(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     try:
         subs = {Symbol(k): _parse(str(v), var_names, binders=1) for k, v in claimed.items()}
-    except UnboundRefused as e:
+    except (UnboundRefused, BoundRefused) as e:
         return _refused(name, e)
     except _PARSE_ERRORS as e:
         return error(name, f"unparseable claimed value: {type(e).__name__}")
     failures = []
-    unbound = None      # read last: a system is false on any false equation, and a refusal must not hide one
+    unread = None       # read last: a system is false on any false equation, and a refusal must not hide one
     for eq in eqs:
         if "=" not in str(eq):
             return error(name, f"equation has no '=': {eq!r}")
@@ -2242,15 +3464,15 @@ def verify_system(spec: Dict[str, Any]) -> VerifierResult:
         try:
             if simplify((_parse(lhs, var_names, binders=1) - _parse(rhs, var_names, binders=1)).subs(subs)) != 0:
                 failures.append(str(eq).strip())
-        except UnboundRefused as e:
-            unbound = e
+        except (UnboundRefused, BoundRefused) as e:
+            unread = e
         except _PARSE_ERRORS:
             return error(name, f"unparseable equation: {eq!r}")
     data = {"equations": [str(e).strip() for e in eqs], "claimed_solution": claimed}
     if failures:
         return mismatch(name, "solution fails: " + "; ".join(failures)[:200], data)
-    if unbound is not None:
-        return _refused(name, unbound)
+    if unread is not None:
+        return _refused(name, unread)
     return confirm(name, f"claimed solution satisfies all {len(eqs)} equations", data)
 
 

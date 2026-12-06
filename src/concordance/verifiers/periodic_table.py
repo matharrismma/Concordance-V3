@@ -376,11 +376,25 @@ def verify_molar_mass(spec: Dict[str, Any]) -> VerifierResult:
     data = {"formula": formula, "composition": comp,
             "actual_molar_mass_g_per_mol": round(total, 4),
             "rule": "M = Σ(count × atomic_mass)"}
-    if spec.get("claimed_literal") not in (None, ""):                # the one rule (2026-10-08, H6)
-        from .base import window_for
-        threshold, info = window_for(spec, "claimed_literal", threshold, 1.0, total, claimed=cl)
-        data.update(info)
-    return band(name, total, cl, threshold, "molar_mass", data, fmt="{:.4f}", unit="g/mol")
+    if spec.get("claimed_literal") in (None, ""):
+        return band(name, total, cl, threshold, "molar_mass", data, fmt="{:.4f}", unit="g/mol")
+    from .base import judged_again, window_for                       # the one rule (2026-10-08, H6)
+    flat, plain = threshold, dict(data)
+    threshold, info = window_for(spec, "claimed_literal", flat, 1.0, total, claimed=cl)
+    data.update(info)
+    first = band(name, total, cl, threshold, "molar_mass", data, fmt="{:.4f}", unit="g/mol")
+
+    # THE SUM IS ROUNDED TO SIX DECIMALS (2026-12-03). molar_mass rounds it for the lookup's display, and a table sum
+    # can run to eight (NaCl is 58.43976928), so that sum written out in full was refuted by the check's own
+    # rounding (13 of 300 generated claims). So a stated claim is judged once more, against the sum itself
+    # (base.judged_again), and where the two verdicts differ the sum's stands: the rounded sum padded with zeros
+    # ("58.4397690" for NaCl) is that rounding and not the sum, and is refuted too (2026-12-04).
+    def unrounded() -> VerifierResult:
+        whole = sum(count * _BY_SYMBOL[sym]["atomic_mass"] for sym, count in comp.items())
+        window, held = window_for(spec, "claimed_literal", flat, 1.0, whole, claimed=cl)
+        return band(name, whole, cl, window, "molar_mass", dict(plain, **held, unrounded_sum=whole),
+                    fmt="{:.4f}", unit="g/mol")
+    return judged_again(first, unrounded)
 
 
 def list_elements() -> List[Dict[str, Any]]:

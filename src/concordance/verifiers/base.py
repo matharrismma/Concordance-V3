@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, Iterable, List, Literal, Optional, Sequence, Tuple, Union
 
@@ -61,7 +62,8 @@ def error(name: str, detail: str, data: Optional[Dict[str, Any]] = None) -> Veri
 
 
 def band(name: str, actual: float, claimed: float, tol: float, what: str = "value",
-         data: Optional[Dict[str, Any]] = None, *, fmt: str = "{:,.6g}", unit: str = "") -> VerifierResult:
+         data: Optional[Dict[str, Any]] = None, *, fmt: str = "{:,.6g}", unit: str = "",
+         rounding: Optional[float] = None) -> VerifierResult:
     """The inverted comparison. A check does not find the true value; it names the BAND every true claim must
     lie in — [actual − tol, actual + tol] — and reports whether the claim is inside. Inside is a survived
     refutation (CONFIRMED); outside is a COUNTEREXAMPLE (MISMATCH) that carries the recomputed value, the band
@@ -71,24 +73,42 @@ def band(name: str, actual: float, claimed: float, tol: float, what: str = "valu
     Nothing not finite is ever inside, however the window's edges overflowed. A claim that is not finite against a
     finite recomputed value is false, so it is a MISMATCH. A recomputed value that is not finite is could-not-compare,
     so it is an ERROR and never a counterexample, and so is a window that is not finite around a finite claim: it
-    would hold every number. A consumer of this result keeps that ERROR an ERROR."""
+    would hold every number. A consumer of this result keeps that ERROR an ERROR.
+
+    `rounding` is the part of `tol` that is there for the engine's own rounding and for nothing else
+    (held_to_rounding adds it only to a claim that would otherwise be refuted by less than that). It is read from
+    `data.rounding_allowance` when the caller recorded it there. The band then carries it (`band.rounding`) and the
+    confirmation says the claim is held by it, so no reader takes that for a check to every figure stated."""
     tol = abs(float(tol))
+    if rounding is None:
+        rounding = (data or {}).get("rounding_allowance")
+    try:
+        rounding = abs(float(rounding or 0.0))
+    except (TypeError, ValueError):
+        rounding = 0.0
     if not math.isfinite(actual) or (math.isfinite(claimed) and not math.isfinite(tol)):
         held = f"{what} = {actual}" if not math.isfinite(actual) else f"the window around {what} is {tol}"
         return error(name, f"{held}, which is not finite, so the claim cannot be compared",
                      dict(data or {}, **{f"actual_{what}": actual, f"claimed_{what}": claimed}))
     lo, hi = actual - tol, actual + tol
-    inside = math.isfinite(claimed) and lo <= claimed <= hi
+    # a plain true or false: a check that works in numpy hands in numpy's own numbers, a comparison of those is
+    # numpy's own yes or no, and the record of a verdict is written as JSON, which has no such thing
+    inside = bool(math.isfinite(claimed) and lo <= claimed <= hi)
     off = claimed - actual
     # margin: how much of the allowance the claim spent — 0 is dead centre, 1 is the edge, >1 is outside.
     # The OTDR reading of a check: a pass at 0.98 is a pass, but it is a splice you would redo.
     used = (abs(off) / tol) if tol > 0 else (0.0 if off == 0 else float("inf"))
     bd = {"what": what, "low": lo, "high": hi, "actual": actual, "claimed": claimed, "tolerance": tol,
           "inside": inside, "off_by": off, "used": used, "unit": unit}
+    if rounding:
+        bd["rounding"] = rounding
     d = dict(data or {}, **{f"actual_{what}": actual, f"claimed_{what}": claimed, "band": bd})
     u = f" {unit}" if unit else ""
     if inside:
-        return confirm(name, f"{what} = {fmt.format(actual)}{u}; claim inside [{fmt.format(lo)}, {fmt.format(hi)}]", d)
+        held = (f"; held by ±{rounding:.3g} allowed for the engine's own rounding, and not checked more closely"
+                if rounding else "")
+        return confirm(name, f"{what} = {fmt.format(actual)}{u}; claim inside [{fmt.format(lo)}, "
+                             f"{fmt.format(hi)}]{held}", d)
     d["counterexample"] = {"what": what, "claimed": claimed, "recomputed": actual, "band": [lo, hi], "off_by": off}
     return mismatch(name, f"{what} = {fmt.format(actual)}{u}; claimed {fmt.format(claimed)} is outside "
                           f"[{fmt.format(lo)}, {fmt.format(hi)}] (off by {off:+,.6g})", d)
@@ -105,7 +125,7 @@ def bound(name: str, value: float, limit: float, kind: str, what: str = "value",
     if kind not in ("min", "max"):
         return error(name, f"bound kind must be 'min' or 'max', not {kind!r}")
     lo, hi = (limit, None) if kind == "min" else (None, limit)
-    inside = (value >= limit - tol) if kind == "min" else (value <= limit + tol)
+    inside = bool((value >= limit - tol) if kind == "min" else (value <= limit + tol))     # plain, as band()'s is
     off = (value - limit)
     # headroom for a bound: how close to the limit, as a share of the limit (0 = far, 1 = at the limit, >1 = over).
     # A bound has no allowance to spend, so `used` is the ratio value/limit folded onto the constrained side.
@@ -160,6 +180,43 @@ def clamp_tol(spec: Dict[str, Any], key: str, default: float) -> float:
         return min(abs(float(v)), abs(default))
     except (TypeError, ValueError):
         return default
+
+
+def limit_in(raw: Any, field: str) -> Optional[Tuple[Optional[float], bool, Optional[float], bool]]:
+    """A PROVED LIMIT GIVEN IN PLACE OF A VALUE. A check that could not settle a claim answers with the limit it
+    proved (`data.limit`: "above" or "at_least" for the low side, "below" or "at_most" for the high side). The same
+    shape may be handed to a check as an input, `<name>_limit`: by a caller who knows a quantity only that far, or by
+    a bind whose source is such an open claim (derivation.verify_derivation carries it, into an input the module
+    names in LIMIT_INPUTS). Pass the raw field and its name; returns None when nothing was sent, else
+    (low, low_is_open, high, high_is_open), a side not given being None. A limit fixes no value, so a check may
+    refute from it and may never confirm from it. Anything that is not such a limit raises ValueError with the
+    reason: a caller's mistake is an ERROR, never a verdict."""
+    if raw is None:
+        return None
+    if not isinstance(raw, dict):
+        raise ValueError(f'{field} must be an object such as {{"above": 0, "below": 20}}')
+    sides: List[Tuple[Optional[float], bool]] = []
+    for open_key, shut_key in (("above", "at_least"), ("below", "at_most")):
+        if open_key in raw and shut_key in raw:
+            raise ValueError(f"{field} gives both {open_key} and {shut_key}: send one of them")
+        key = open_key if open_key in raw else shut_key if shut_key in raw else None
+        if key is None:
+            sides.append((None, False))
+            continue
+        v = raw[key]
+        try:
+            finite = not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(v)
+        except OverflowError:                           # an integer too large to be a float
+            finite = False
+        if not finite:
+            raise ValueError(f"{field}.{key} must be a finite number")
+        sides.append((float(v), key == open_key))
+    (low, low_open), (high, high_open) = sides
+    if low is None and high is None:
+        raise ValueError(f"{field} gives neither side: send above or at_least, below or at_most, or both sides")
+    if low is not None and high is not None and not low < high:
+        raise ValueError(f"{field} is not a range: its low side {low:g} is not under its high side {high:g}")
+    return low, low_open, high, high_open
 
 
 _LITERAL = re.compile(r"[-+]?(\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?")
@@ -222,26 +279,47 @@ def literal_is_claim(literal: Any, claimed: Any, literal_factor: float = 1.0) ->
     return math.isfinite(c) and math.isclose(v * f, c, rel_tol=_SAME_NUMBER_REL, abs_tol=0.0)
 
 
+def stated_place(literal: Any) -> Optional[Tuple[int, int]]:
+    """(significant figures, the power of ten of the last stated place) of a number AS THE PERSON WROTE IT, both read
+    from its text as exact integers.
+
+    "9.81" -> (3, -2)   "5730" -> (3, 1)   "3.0e8" -> (2, 7)   "3e8" -> (1, 8)   "0.0025" -> (2, -4)
+    A bare integer's trailing zeros are NOT counted significant ("300000000" is one figure) — the
+    conservative reading, so a round number never claims more precision than it shows. None when the
+    literal is not a number, or its exponent runs to more digits than a whole number is read at (thousands: no
+    place anything here holds). stated_precision gives the same reading with half a unit in that place as a float;
+    this one is for a caller that compares exactly and must not recover the place by rounding a float. Pure."""
+    m = _LITERAL.fullmatch(_literal_text(literal))
+    if not m or not (m.group(1) or m.group(2)):
+        return None
+    try:
+        ex = _exact_integer(m.group(3) or 0)                    # the exponent's own digits
+    except ValueError:
+        return None
+    ip, fp = m.group(1) or "", m.group(2)
+    if fp is not None:                       # a decimal point was written: every written decimal counts
+        digits = (ip + fp).lstrip("0")
+        return (len(digits) if digits else 1, ex - len(fp))
+    core = ip.lstrip("0")
+    if not core:
+        return (1, ex)
+    stripped = core.rstrip("0")
+    trailing = len(core) - len(stripped)
+    return (len(stripped), ex + trailing)
+
+
 def stated_precision(literal: Any) -> Optional[Tuple[int, float]]:
     """(significant figures, half a unit in the last stated place) of a number AS THE PERSON WROTE IT.
 
     "9.81" -> (3, 0.005)   "5730" -> (3, 5.0)   "3.0e8" -> (2, 5e6)   "3e8" -> (1, 5e7)   "0.0025" -> (2, 5e-5)
-    A bare integer's trailing zeros are NOT counted significant ("300000000" is one figure) — the
-    conservative reading, so a round number never claims more precision than it shows. None when the
-    literal is not a number. Pure."""
-    m = _LITERAL.fullmatch(_literal_text(literal))
-    if not m or not (m.group(1) or m.group(2)):
+    The figures and the place are stated_place's, read from the text. None when the literal is not a number, and
+    when its last stated place is past 1e308: half a unit there is no double (the power raised OverflowError, and
+    every check that reads a stated literal raised with it), so the literal states no window, as one that is not
+    read states none. Its figures are still stated_place's to give. Pure."""
+    sp = stated_place(literal)
+    if sp is None or sp[1] > sys.float_info.max_10_exp:
         return None
-    ip, fp, ex = m.group(1) or "", m.group(2), _exact_integer(m.group(3) or 0)   # the exponent's own digits
-    if fp is not None:                       # a decimal point was written: every written decimal counts
-        digits = (ip + fp).lstrip("0")
-        return (len(digits) if digits else 1, 0.5 * 10.0 ** (ex - len(fp)))
-    core = ip.lstrip("0")
-    if not core:
-        return (1, 0.5 * 10.0 ** ex)
-    stripped = core.rstrip("0")
-    trailing = len(core) - len(stripped)
-    return (len(stripped), 0.5 * 10.0 ** (ex + trailing))
+    return sp[0], 0.5 * 10.0 ** sp[1]
 
 
 _HEDGE_RE = None
@@ -280,8 +358,83 @@ def stated_window(literal: Any, hedged: bool = False, unit_factor: float = 1.0) 
     return half * f if hedged else None
 
 
+# THE ENGINE'S OWN ROUNDING (2026-12-03). Every check recomputes in doubles. A double carries 53 bits, about 16
+# figures, and each number read and each multiplication or division rounds once, by at most half a part in 2**52 of
+# the value. So the value a claim is compared with is itself a few such parts from the true one, and a window narrower
+# than that refutes on the engine's own error. Two kinds of true claim met it: a value written to 15 or more figures
+# (half a unit in its last place is then below a double's spacing), and a value at the very edge of its window at
+# any number of figures ("0.15 x 8.3 is 1.25": the product is 1.245, exactly half a unit away, and which side of
+# the edge the doubles put it on is chance). Measured before this rule, truth from 60-digit decimals: of 600 true
+# claims at the edge of a three-to-five-figure window 471 held, and of 3,300 true values written to 17 figures by
+# the plain formulas here (a circle, a sphere, a rate, a conversion) 1,844 held.
+# ROUNDING_EPS is how many parts in 2**52 a recomputed value may be off by. 8 covers a formula of about a dozen
+# rounded steps (a sphere's volume has nine) and the comparison's own two; the largest error measured over those
+# plain formulas was 3.44 units in the last place. A check whose formula multiplies its inputs' rounding (a power, a
+# difference of near-equal lengths), or which rounds its own result, hands in its own figure as `rounding`.
+ROUNDING_EPS = 8.0
+
+ROUNDING_RULE = ("half a unit in the last stated place; the claim lies outside that by less than the engine's own "
+                 "rounding (its arithmetic is in doubles, about 16 figures), which it cannot see below, so the claim "
+                 "is held and is not checked more closely")
+
+
+def rounding_allowance(actual: Any, parts: float = ROUNDING_EPS) -> float:
+    """What the engine's own arithmetic can put between a recomputed value and the true one: `parts` parts in 2**52
+    of the value. Zero for a value that is zero, or that is not a finite number. Pure."""
+    try:
+        a, p = abs(float(actual)), abs(float(parts))
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return p * sys.float_info.epsilon * a if math.isfinite(a) and math.isfinite(p) else 0.0
+
+
+def held_to_rounding(threshold: float, info: Dict[str, Any], actual: Any, judged: Any,
+                     rounding: Optional[float] = None) -> Tuple[float, Dict[str, Any]]:
+    """NO STATED WINDOW REFUTES BELOW THE ARITHMETIC THAT CHECKS IT. Given the threshold a stated literal earned, the
+    recomputed value, and the claimed value it will be compared with: when the claim is outside the window by no more
+    than the engine's own rounding (rounding_allowance, or the check's own `rounding`), the threshold is widened by
+    exactly that, and the record says so (`rounding_allowance`, and the `rule` where one is recorded). In every
+    other case the threshold and the record come back untouched, so a claim inside its window, and a claim that is
+    refuted, are recorded exactly as they were before this rule. The test is band()'s own, on the same doubles.
+    A claim that is not a number (a yes or a no), or a value that is not finite, is left alone. Pure."""
+    try:
+        if isinstance(judged, bool) or isinstance(actual, bool):
+            return threshold, info
+        a, c, t = float(actual), float(judged), abs(float(threshold))
+        allow = rounding_allowance(a) if rounding is None else abs(float(rounding))
+    except (TypeError, ValueError, OverflowError):
+        return threshold, info
+    wide = t + allow
+    if not (allow > 0.0 and math.isfinite(a) and math.isfinite(c) and math.isfinite(wide)):
+        return threshold, info
+    if a - t <= c <= a + t or not (a - wide <= c <= a + wide):
+        return threshold, info
+    out = dict(info, rounding_allowance=allow)
+    if "rule" in out:
+        out["rule"] = ROUNDING_RULE
+    return wide, out
+
+
+def judged_again(first: VerifierResult, again: Callable[[], Optional[VerifierResult]]) -> VerifierResult:
+    """A VERDICT ON A LOOSER VALUE IS OPENED AGAIN, AND ONLY A MORE EXACT VALUE CAN OVERTURN IT. A check whose own
+    recomputed value is looser than a double (a sum rounded for display, a power that multiplies its base's rounding)
+    judges a stated claim against that value first, as it always has. `again` then judges the claim against the more
+    exact value. Where the two verdicts differ the more exact one stands, and it carries the value it used: a
+    refutation it does not repeat becomes a confirmation (2026-12-03), and a confirmation it refutes becomes a
+    refutation (2026-12-04: the looser value had confirmed a claim that was its own rounding, such as a table sum
+    padded with zeros). Where they agree, and for a first result that is neither, the first result is returned
+    untouched, so nothing is recorded differently except a verdict the more exact value overturns. Pure."""
+    if first.status not in ("MISMATCH", "CONFIRMED"):
+        return first
+    second = again()
+    if second is None or second.status not in ("MISMATCH", "CONFIRMED") or second.status == first.status:
+        return first
+    return second
+
+
 def stated_threshold(literal: Any, default: float, exact: float, *, claimed: Any, hedged: bool = False,
-                     unit_factor: float = 1.0, literal_factor: float = 1.0) -> Tuple[float, Dict[str, Any]]:
+                     unit_factor: float = 1.0, literal_factor: float = 1.0, actual: Any = None,
+                     judged: Any = None, rounding: Optional[float] = None) -> Tuple[float, Dict[str, Any]]:
     """THE ONE RULE'S TEST, for every reader of a stated literal: the threshold, and what to record about it.
 
     A literal that states the number claimed (literal_is_claim) sets the window: stated_window's, or `exact` (float
@@ -289,7 +442,12 @@ def stated_threshold(literal: Any, default: float, exact: float, *, claimed: Any
     own, or cannot be read, can only narrow: the threshold is the smaller of `default` and what the literal earned
     with no hedge, because a hedge widens only a literal that passed. `unit_factor` scales the window into the computed
     unit; `literal_factor` takes the literal into the claim's unit for the test. They differ where a claim is converted
-    after it is read: physical_constants tests the claim as written, then judges it in the constant's unit."""
+    after it is read: physical_constants tests the claim as written, then judges it in the constant's unit.
+
+    `actual` is the recomputed value. With it, a claim the window would refute by less than the engine's own rounding
+    is held instead (held_to_rounding). `judged` is the claimed value as it will be compared with `actual`, where
+    that is not `claimed` (a claim converted after it is read); `rounding` is the check's own allowance, where its
+    formula loses more than the plain ones do."""
     own = literal_is_claim(literal, claimed, literal_factor)
     window = stated_window(literal, hedged and own, unit_factor)
     sp = stated_precision(literal)
@@ -298,20 +456,24 @@ def stated_threshold(literal: Any, default: float, exact: float, *, claimed: Any
             "stated_window": window if window is not None else 0.0,
             "rule": ("half a unit in the last stated place (two or more figures); a hedge word doubles it and "
                      "grants it to a one-figure claim; nothing else widens it")}
+    judged = claimed if judged is None else judged
     if own:
-        return earned, info
+        return held_to_rounding(earned, info, actual, judged, rounding)
     asked = stated_window(literal, hedged, unit_factor)
-    return min(default, earned), dict(info, literal_not_the_claim=True,
-                                      literal_asked=asked if asked is not None else exact)
+    return held_to_rounding(min(default, earned), dict(info, literal_not_the_claim=True,
+                                                       literal_asked=asked if asked is not None else exact),
+                            actual, judged, rounding)
 
 
 def window_for(spec: Dict[str, Any], literal_key: str, default: float, unit_factor: float = 1.0,
-               actual: Optional[float] = None, *, claimed: Any,
-               literal_factor: float = 1.0) -> Tuple[float, Dict[str, Any]]:
+               actual: Optional[float] = None, *, claimed: Any, literal_factor: float = 1.0,
+               judged: Any = None, rounding: Optional[float] = None) -> Tuple[float, Dict[str, Any]]:
     """The threshold a verifier compares against, and what to record about it. No literal in the spec (the
     structured form): the verifier's own `default`, and nothing recorded. A literal (the plain-text form): the
     threshold stated_threshold gives it, against `claimed`, the value the claim states in its own unit. `hedged` rides
-    in the spec beside the literal (audit.extract sets it when a hedge word precedes the number in the quote)."""
+    in the spec beside the literal (audit.extract sets it when a hedge word precedes the number in the quote).
+    `judged` and `rounding` are stated_threshold's: the claim as it will be compared with `actual`, and the check's
+    own allowance for its rounding."""
     lit = spec.get(literal_key)
     if lit in (None, ""):
         return default, {}
@@ -322,7 +484,8 @@ def window_for(spec: Dict[str, Any], literal_key: str, default: float, unit_fact
     # earns no stated window and fell onto a floor eleven orders wider than the charge itself.
     exact = 1e-9 * abs(float(actual)) if actual is not None else 1e-9
     return stated_threshold(lit, default, exact, claimed=claimed, hedged=_exact_bool(spec.get("hedged"), "hedged", default=False),
-                            unit_factor=unit_factor, literal_factor=literal_factor)
+                            unit_factor=unit_factor, literal_factor=literal_factor, actual=actual, judged=judged,
+                            rounding=rounding)
 
 
 def stated_tolerance_abs(literal: Any, unit_factor: float = 1.0) -> Optional[float]:

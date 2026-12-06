@@ -25,12 +25,11 @@ import base64
 import hashlib
 import json
 import os
-import time
 import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional, Tuple
 
-from . import cas, signing
+from . import cas, clock as _clock, signing
 from .validate import canonical_json_bytes, sha256_bytes
 
 REKOR = os.environ.get("CONCORDANCE_REKOR_URL", "https://rekor.sigstore.dev").rstrip("/")
@@ -126,7 +125,7 @@ def envelope(record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     kind = "document" if record.get("kind") == "document" else "seal"
     verdict = record.get("verdict") or record.get("overall")
     protected = cbor2.dumps({1: ALG_EDDSA, 3: CONTENT_TYPE, 4: issuer_kid().encode(),
-                             CWT_CLAIMS: {CWT_ISS: issuer_kid(), CWT_SUB: content_hash, CWT_IAT: int(time.time())},
+                             CWT_CLAIMS: {CWT_ISS: issuer_kid(), CWT_SUB: content_hash, CWT_IAT: int(_clock.now())},
                              LABEL_CLAIMS: {"content_hash": content_hash, "kind": kind, "verdict": verdict}})
     sig = signing._b64u_decode(signing.sign_bytes(_sig_structure(protected, payload), priv))
     encoded = cbor2.dumps(cbor2.CBORTag(18, [protected, {}, payload, sig]))

@@ -28,9 +28,19 @@
    empty CONCORDANCE_DATA_DIR would hide the tracked reference data verifiers read through it
    (number_theory, statistics, pressure_fighting, spec, thesaurus). tests/test_no_test_writes_the_stores.py
    pins all of this.
+
+4. The clock ticks. Every read of the one clock (src/concordance/clock.py) is one second after the last, from a
+   fixed start, and never the host's. A reply that gives a judgement says when it was given (`judged_at`), so
+   two replies to one call differ there. Under the host's clock a test that compared two such replies whole
+   passed when both fell inside one second and failed when a second ticked between them:
+   tests/test_parse_route.py did, in one test of a full run on 2026-12-04. Under this clock such a test fails
+   every time. A test that needs a set instant puts its own reading in clock._read (monkeypatch).
+   tests/test_the_time_is_stated.py pins that the reading replaced here is the host's own, and that this rule
+   is in force.
 """
 from __future__ import annotations
 
+import itertools
 import os
 import shutil
 import sys
@@ -154,6 +164,22 @@ def _install_store_guards() -> None:
 
 
 _install_store_guards()
+
+
+# ── 4. the clock ticks ────────────────────────────────────────────────────────────────
+TICKS_FROM = 1796411251                # 2026-12-04T19:07:31Z
+HOST_CLOCK = None                      # what clock.py reads outside the suite, kept so a test can say what it is
+
+
+def _install_ticking_clock() -> None:
+    global HOST_CLOCK
+    from concordance import clock
+    HOST_CLOCK = clock._read
+    ticks = itertools.count(TICKS_FROM)
+    clock._read = lambda: float(next(ticks))
+
+
+_install_ticking_clock()
 
 
 def pytest_unconfigure(config):

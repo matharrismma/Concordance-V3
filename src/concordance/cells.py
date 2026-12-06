@@ -264,8 +264,14 @@ class Cells:
     def _ask(self, cell: _Cell, job: bytes, window: float) -> bytes:
         try:
             cell.conn.send_bytes(job)
-            if cell.conn.poll(window):
-                return cell.conn.recv_bytes()
+            # The clock says when the window has passed, never the wait: a timed wait can end before its time (on
+            # Windows up to a timer tick), and a cell ended then was not stuck for its window (2026-12-05).
+            ends = time.monotonic() + window
+            while True:
+                if cell.conn.poll(max(0.0, ends - time.monotonic())):
+                    return cell.conn.recv_bytes()
+                if time.monotonic() >= ends:
+                    break
         except Exception as exc:  # noqa: BLE001 — whatever failed, this read has no answer, and call() ends the cell
             raise CellFailed("the cell ended before it answered") from exc
         self._end(cell, "stuck")

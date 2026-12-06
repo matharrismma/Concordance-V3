@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional
 
-from . import cas
+from . import cas, clock as _clock
 from .record import ClosestCase, WitnessRecord, with_permanent_ref
 from .validate import canonical_json_bytes, sha256_bytes
 
@@ -363,11 +363,11 @@ def seal_to_ledger(record: WitnessRecord, *, summary: str,
 
         # Stamp an auto seal monotonically past the tail: chain order is BY sealed_at, so a new
         # record that precedes the tail would make chain-order and prev-linkage disagree and read
-        # as a broken link. Concurrent auto-seals sample time.time() before the lock, so their
+        # as a broken link. Concurrent auto-seals sample the clock before the lock, so their
         # timestamps can arrive out of write order — advancing past the tail restores a valid chain.
         # An explicit caller stamp is honored as-is (the caller then owns ordering).
         if precedent_payload["sealed_at"] is None:
-            now = time.time()
+            now = _clock.now()
             precedent_payload["sealed_at"] = now if now > tail_sealed else tail_sealed + 1e-6
 
         precedent_payload["prev_hash"] = prev_hash

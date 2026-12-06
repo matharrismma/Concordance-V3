@@ -40,8 +40,10 @@ def _warm():
 
 
 def outcomes():
-    """Every value a step's effective outcome can take: the four outcomes, and the gap the cap leaves."""
-    return {"confirmed": D._CONFIRMED, "broken": D._BROKEN, "error": D._ERROR, "gap": D._GAP, "cap": D._CUT}
+    """Every value a step's effective outcome can take: the four outcomes, the hold over less than the check
+    was given, and the gap the cap leaves."""
+    return {"confirmed": D._CONFIRMED, "partial": D._PARTIAL, "broken": D._BROKEN, "error": D._ERROR,
+            "gap": D._GAP, "cap": D._CUT}
 
 
 def kind(v):
@@ -60,7 +62,7 @@ def test_the_meet_is_monotone_in_the_information_order():
             for i, v in enumerate(t):
                 if v.p or v.r:
                     continue
-                for refined in (D._CONFIRMED, D._BROKEN):
+                for refined in (D._CONFIRMED, D._PARTIAL, D._BROKEN):
                     after = D._meet(t[:i] + (refined,) + t[i + 1:])
                     assert after.p >= before.p and after.r >= before.r, (t, i, refined)
                     if before.p or before.r:
@@ -100,6 +102,8 @@ def test_the_readout_keeps_the_precedence_broken_system_error_incomplete_holds()
             return "SYSTEM_ERROR"
         if names and set(names) == {"confirmed"}:
             return "HOLDS"
+        if names and set(names) <= {"confirmed", "partial"}:      # every step holds, one over less than it was given
+            return "PARTIAL"
         return "INCOMPLETE"
 
     for n in range(5):
@@ -117,7 +121,7 @@ def test_transfer_settles_only_from_settled_evidence():
     settles; with every input settled it always settles; and once the closure has halted it always settles,
     keeping what the evidence decided and making the rest a gap."""
     vals = list(outcomes().values())
-    owns = [None, D._CONFIRMED, D._BROKEN, D._ERROR, D._GAP]
+    owns = [None, D._CONFIRMED, D._PARTIAL, D._BROKEN, D._ERROR, D._GAP]
     cases = early = 0
     for own in owns:
         for deps in itertools.chain.from_iterable(itertools.product([None] + vals, repeat=m) for m in range(3)):

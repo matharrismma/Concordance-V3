@@ -100,7 +100,8 @@ def _fill(steps: List[Dict[str, Any]], value: float, value_key: str) -> List[Dic
 def verify_matrix(writers, claim_ids, M, packets: Dict[str, List[Dict[str, Any]]],
                   value_key: str = "claimed_value") -> Dict[str, Dict[str, Dict[str, Any]]]:
     """Run the recompute packets for every (writer, claim). Verdict per cell: CONFIRMED | MISMATCH |
-    UNCHECKED (the recompute ran and proved nothing: refused, errored or incomplete in any step) | MISSING (no value)
+    UNCHECKED (the recompute ran and proved nothing: refused, errored, incomplete or read only in part in any step)
+    | MISSING (no value)
     | NO_PACKET (no recompute defined) | plus the engine detail. A cell reads the composite verdict of all its steps,
     never its first step's status, and an UNCHECKED cell carries that composite and the detail of the step that fell
     short."""
@@ -123,7 +124,8 @@ def verify_matrix(writers, claim_ids, M, packets: Dict[str, List[Dict[str, Any]]
                     ("MISMATCH" if r.get("verdict") == "BROKEN" else "UNCHECKED"),
                     "detail": (t0.get("detail") or "")[:240]}
             if cell["verdict"] == "UNCHECKED":
-                short = next((t for t in trail if t.get("status") != "CONFIRMED"), {})
+                short = next((t for t in trail if t.get("status") != "CONFIRMED"
+                              or (t.get("coverage") or {}).get("complete") is False), {})
                 cell["composite"] = r.get("verdict")
                 cell["detail"] = (short.get("detail") or r.get("detail") or r.get("read") or "")[:240]
             ref = t0.get("refutations") or {}

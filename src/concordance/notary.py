@@ -30,6 +30,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl
 
+from . import clock as _clock
+
 PREFIX = "/notary"
 REQUEST_FORMAT = "concordance-notary-request/v1"
 FORMAT = "concordance-notary/v1"
@@ -52,7 +54,7 @@ _TIME = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-
 _B64U = re.compile(r"[A-Za-z0-9_-]+")
 _DECIMAL = re.compile(r"0|[1-9][0-9]{0,15}")
 
-clock = time.time               # where "now" comes from; a test puts its own clock here
+clock = _clock.now              # where "now" comes from: the one clock; a test puts its own clock here
 
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS stores (name TEXT PRIMARY KEY, public_key TEXT NOT NULL,"

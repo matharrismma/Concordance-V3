@@ -31,10 +31,11 @@ LABOR_VERIFY packet shape (any subset):
     }
 """
 from __future__ import annotations
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
 from .base import dispatch  # declarative run() driver
+from . import product_law as _law  # one law behind every value that is a product of powers
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 
 # US federal minimum wage (effective 2009, public law)
@@ -89,6 +90,9 @@ def verify_overtime_pay(spec: Dict[str, Any]) -> VerifierResult:
     return band(name, actual, c, tol, "total_pay", data, fmt="{:,.2f}", unit="$")
 
 
+_HOURLY = _law.Form(1, ("annual_salary", 1), ("annual_hours", -1))
+
+
 def verify_annual_to_hourly(spec: Dict[str, Any]) -> VerifierResult:
     """Hourly equivalent = annual_salary / 2080 (52 × 40 hours)"""
     name = "labor.annual_to_hourly"
@@ -103,17 +107,32 @@ def verify_annual_to_hourly(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "annual_salary and claimed_hourly_equivalent must be numeric")
     if annual_hours <= 0:
         return error(name, f"annual_hours must be > 0, got {annual_hours}")
-    actual = af / annual_hours
-    tol = clamp_tol(spec, "tolerance", max(0.01, actual * 0.001))
-    data = {"annual_salary": af, "annual_hours": annual_hours,
-            "actual_hourly": round(actual, 4), "claimed_hourly": c,
-            "formula": f"hourly = annual / {annual_hours}"}
-    if spec.get("claimed_hourly_as_written"):                       # the one rule (2026-10-08, H6)
-        from .base import literal_scale, window_for
-        lit_num, factor = literal_scale(spec["claimed_hourly_as_written"])
-        tol, info = window_for({**spec, "_lit": lit_num}, "_lit", tol, factor, actual, claimed=c, literal_factor=factor)
-        data.update(info)
-    return band(name, actual, c, tol, "hourly", data, fmt="{:,.4f}", unit="$")
+    inputs = {"annual_salary": annual, "annual_hours": annual_hours}
+    actual = _HOURLY.value(**inputs)
+    flat = clamp_tol(spec, "tolerance", max(0.01, actual * 0.001))
+    written, lit_num, factor = spec.get("claimed_hourly_as_written"), None, 1.0
+    if written:
+        from .base import literal_scale
+        lit_num, factor = literal_scale(written)
+
+    def judged(rounding: Optional[float] = None, settled: bool = False) -> VerifierResult:
+        tol = flat
+        data = {"annual_salary": af, "annual_hours": annual_hours,
+                "actual_hourly": round(actual, 4), "claimed_hourly": c,
+                "formula": f"hourly = annual / {annual_hours}", "shared_law": _law.law(hourly=_HOURLY)}
+        if written:                                                 # the one rule (2026-10-08, H6)
+            from .base import window_for
+            tol, info = window_for({**spec, "_lit": lit_num}, "_lit", flat, factor, actual, claimed=c,
+                                   literal_factor=factor, rounding=rounding)
+            data.update(info)
+        if settled:                     # the exact forms hold the claim: the stated window, widened to admit it
+            tol, data["settled_exactly"] = max(tol, abs(actual - c)), True
+        return band(name, actual, c, tol, "hourly", data, fmt="{:,.4f}", unit="$")
+
+    # THE DOUBLES' VERDICT ON A STATED CLAIM IS OPENED AGAIN ON THE EXACT FORMS (verifiers/product_law.py); a literal
+    # with a scale word ("$5k") is not read there, and its verdict stands as the doubles gave it
+    return _law.opened_again(judged(), _HOURLY, inputs, lit_num, spec.get("hedged"), c, lambda: judged(0.0, True),
+                             literal_factor=factor)
 
 
 def verify_hourly_to_annual(spec: Dict[str, Any]) -> VerifierResult:

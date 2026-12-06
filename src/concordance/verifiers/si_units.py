@@ -10,19 +10,22 @@ km/s", got no verdict at all. With a real normalizer a wrong unit MISMATCHes hon
 Distinct from verifiers/units.py (the CONV_VERIFY route: a claimed conversion equality over compute._UNITS). This
 module is the dimensional algebra the constants verifier and the auditor's constant extractor use.
 
-Pure, stdlib only. Dimensions are a vector over the SI base (m, kg, s, A, K, mol, cd); the factor converts the
-expression to the coherent SI unit of that dimension. Temperatures with offsets (°C, °F) are not units of this
-kind and are not parsed here.
+The parser is pure, stdlib only. Dimensions are a vector over the SI base (m, kg, s, A, K, mol, cd); the factor
+converts the expression to the coherent SI unit of that dimension. Temperatures with offsets (°C, °F) are not
+units of this kind and are not parsed here.
 
     parse("km/s")            -> ({"m": 1, "s": -1}, 1000.0)
     parse("J/(mol*K)")       -> ({"kg": 1, "m": 2, "s": -2, "mol": -1, "K": -1}, 1.0)
     convert(150000, "km/s", "m/s") -> 150000000.0
     same_dimension("N m^2/kg^2", "m^3/(kg*s^2)") -> True
+
+At the foot, apart from the parser: THE UNIT A NAME CARRIES, two closed tables that name the unit a check recorded
+and the unit a field's name ends in, for the derivation's bind.
 """
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
 
@@ -188,3 +191,122 @@ def longest_unit_prefix(tokens: List[str], want: str) -> Optional[Tuple[str, int
         if best_any is None:
             best_any = (expr, n)
     return best_any
+
+
+# -- THE UNIT A NAME CARRIES ------------------------------------------------------------------------------------
+# A check records the unit of the value it recomputed (`band(..., unit=)`), and a field's name ends in the unit it
+# reads (`load_W`, `battery_wh`, `area_m2`). So when one step's output is bound into another step's field, the two
+# units can be compared before anything is computed (derivation.py does that, and only that, with these). It is
+# here, in the unit module the core carries, because the derivation reads it at every bind; verifiers/units.py
+# is the conversion check (CONV_VERIFY), a domain like any other, and stays outside the core's import closure.
+# The factor table (compute._UNITS) is NOT imported here: the caller that has it hands it in (`factors`;
+# derivation.py does). Seventeen domains read this module for dimensions and none of them reads that table, so a
+# stored verdict of theirs must not move when it changes (tests/test_memo_closure.py).
+# Both tables here are CLOSED. A spelling that is not listed names no unit we know and nothing is said about it; a unit
+# is never guessed from part of a name. Left out on purpose, because the same letters mean two things somewhere in
+# the checks: "C" (coulombs, and degrees Celsius), one lower-case letter at the end of a field (`rect_w`, `perm_k`,
+# `temperature_f`), "ev" (electronvolts, and exposure value), "mol" (the end of `kJ_mol`), and energy per day
+# (`solar_daily_yield` hands on a day's kWh as "kWh", so "kWh/day" and "kWh" are not told apart here).
+_RECORDED = {
+    "m": "m", "km": "km", "mm": "mm", "m²": "m2", "m2": "m2", "km²": "km2", "km2": "km2",
+    "m³": "m3", "m3": "m3", "L": "L", "pc": "pc",
+    "kg": "kg", "g": "g", "mg": "mg", "u": "u",
+    "s": "s", "h": "h", "yr": "yr", "years": "yr",
+    "K": "K", "°C": "degC", "°F": "degF", "deg": "deg", "°": "deg", "rad": "rad",
+    "V": "V", "mV": "mV", "A": "A", "Ah": "Ah", "ohm": "ohm", "W": "W", "Wh": "Wh", "kWh": "kWh",
+    "J": "J", "kcal": "kcal", "eV": "eV", "MeV": "MeV", "N": "N", "kN": "kN",
+    "Pa": "Pa", "kPa": "kPa", "hPa": "hPa", "mmHg": "mmHg", "atm": "atm",
+    "Hz": "Hz", "dB": "dB", "dBm": "dBm", "bits": "bits", "bpm": "bpm", "%": "%", "$": "$", "M": "M",
+    "m/s": "m/s", "rad/s": "rad/s", "kg/m³": "kg/m3", "kg/m3": "kg/m3", "J/K": "J/K",
+    "J/(mol*K)": "J/(mol*K)", "g/mol": "g/mol", "kN/m": "kN/m", "mg/dL": "mg/dL", "mL/min": "mL/min",
+}
+# what the factor table's rows are called here, so a unit a caller wrote out ("kilometers") is the one a check
+# wrote short ("km"); a row not named here goes by its first spelling in that table ("mile")
+_ROWS = {("L", 1.0): "m", ("L", 1000.0): "km", ("L", 0.001): "mm", ("M", 1.0): "g", ("M", 1000.0): "kg",
+         ("M", 0.001): "mg", ("T", 1.0): "s", ("T", 3600.0): "h", ("V", 1.0): "L"}
+# the end of a field's name, spelled as the fields spell it (several words where the unit is several)
+_TAILS = {
+    "m": "m", "km": "km", "mm": "mm", "m2": "m2", "km2": "km2", "m3": "m3", "L": "L",
+    "kg": "kg", "g": "g", "mg": "mg", "s": "s", "seconds": "s", "hours": "h", "years": "yr",
+    "K": "K", "deg": "deg", "V": "V", "mV": "mV", "A": "A", "Ah": "Ah", "ohm": "ohm",
+    "W": "W", "wh": "Wh", "kwh": "kWh", "J": "J", "kcal": "kcal", "eV": "eV", "MeV": "MeV", "N": "N", "kn": "kN",
+    "Pa": "Pa", "kPa": "kPa", "hz": "Hz", "db": "dB", "dbm": "dBm", "bits": "bits", "bpm": "bpm", "pct": "%",
+    "percent": "%",
+    "m_s": "m/s", "m_per_s": "m/s", "mps": "m/s", "kg_m3": "kg/m3", "kg_per_m3": "kg/m3", "J_per_K": "J/K",
+    "kn_per_m": "kN/m",
+}
+# a tail standing behind one of these is part of something longer that is not listed, or is no unit at all: any
+# word of a listed tail ("per" among them), a mole, a modulus
+_BEFORE = frozenset(w for tail in _TAILS for w in tail.split("_")) | {"mol", "mod"}
+# fields whose last word is spelled like a unit and is something else
+_NOT_A_UNIT = frozenset({
+    "v_s",                      # a speed of sound
+    "length_m2",                # a second length, in metres
+    "carrying_capacity_K",      # a population
+    "elo_K",                    # a rating's K-factor
+    "microstates_W",            # a count of microstates
+    "shor_N",                   # the number to factor
+    "row_payoff_A",             # player A's payoffs
+})
+
+
+def _first_spellings(factors: Dict[str, Any]) -> Dict[Any, str]:
+    """Each row of a factor table under its first spelling there."""
+    first: Dict[Any, str] = {}
+    for spelling, row in factors.items():
+        first.setdefault(row, spelling)
+    return first
+
+
+def unit_named(text: Any, factors: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """The one name of a unit as a check or a caller wrote it ("m²" and "m2" are m2, "kwh" is kWh, "kilometers" is
+    km), or None when it is not one we know. A spelling written out ("kilometers") is known only through the factor
+    table, `factors`: with none handed in, the two tables here are all that is read."""
+    if not isinstance(text, str):
+        return None
+    t = text.strip()
+    if t in _RECORDED:
+        return _RECORDED[t]
+    if t in _TAILS and "_" not in t:                    # a caller may spell a unit as a field does
+        return _TAILS[t]
+    row = factors.get(t.lower().rstrip(".")) if factors else None
+    return (_ROWS.get(row) or _first_spellings(factors).get(row)) if row else None
+
+
+def conversion_between(carried: Any, read: Any, factors: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
+    """The two units as the factor table spells them, when it carries both and they measure one kind of quantity:
+    what a conversion step (CONV_VERIFY) between them would name. None when no such step can be checked here."""
+    if not factors:
+        return None
+    spelled: Dict[Any, str] = {}
+    for spelling in factors:
+        spelled.setdefault(unit_named(spelling, factors), spelling)
+    a, b = spelled.get(carried), spelled.get(read)
+    if not a or not b or factors[a][0] != factors[b][0]:
+        return None
+    return {"from_unit": a, "to_unit": b}
+
+
+def unit_of_field(field: Any) -> Optional[str]:
+    """The unit a field's name ends in (`battery_wh` reads Wh, `velocity_m_per_s` reads m/s), or None. The longest
+    listed tail is the one read, so `velocity_m_s` is never seconds; a tail standing behind another unit word,
+    "per", "mol" or "mod" is part of something longer that is not listed, and is no unit we know (`dose_mg_per_kg`,
+    `momentum_kg_m_s`, `delta_S_J_mol_K`, `a_pow_r_mod_N`); and a name that is nothing but the tail names no
+    quantity (`m_s` is a spin)."""
+    if not isinstance(field, str) or field in _NOT_A_UNIT:
+        return None
+    words = field.split("_")
+    for n in (3, 2, 1):
+        if len(words) > n and "_".join(words[-n:]) in _TAILS:
+            if words[-n - 1] in _BEFORE:
+                return None
+            return _TAILS["_".join(words[-n:])]
+    return None
+
+
+def unit_read_at(body: Any, field: Any, factors: Optional[Dict[str, Any]] = None) -> Optional[str]:
+    """The unit a spec field reads: for `value` or `<x>_value` the unit the caller wrote beside it in `unit` or
+    `<x>_unit` (read with the factor table when one is handed in), otherwise the one its name ends in."""
+    if isinstance(field, str) and (field == "value" or field.endswith("_value")) and isinstance(body, dict):
+        return unit_named(body.get(field[:-len("value")] + "unit"), factors)
+    return unit_of_field(field)
