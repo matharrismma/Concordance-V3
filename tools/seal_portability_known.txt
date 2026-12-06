@@ -13,9 +13,15 @@
 # 2026-12-06: until this date 84 of the 1,796 cases had no seal on any machine. Each is a statistics p-value check;
 # its record held numpy's own yes or no, which JSON cannot write, so the case raised the same TypeError everywhere,
 # and cases that agree everywhere passed the comparison. The record is fixed and compare now fails on any case that
-# raised. Those 84 seals are new and have been made on one machine only (Windows AMD64, Python 3.14.4): the first
-# comparison between machines may find some that differ, since a p-value goes through the C maths library, and each
-# one that does is to be listed below with its cause.
+# raised.
+#
+# The first comparison of those 84 seals between machines, CI 2026-12-06, four machines (macOS arm64 and Windows
+# AMD64 on Python 3.12.10, Linux aarch64 and Linux x86_64 on 3.12.16): no verdict differs and no case raised. 46 of
+# the 84 seals differ on at least one machine and 38 agree on all four. All 84 are statistics.pvalue_calibration,
+# and every one of their records holds the p-value to the last bit of a double, with the band, the margin and the
+# budget built from it. The p-value comes from scipy's distribution functions, a C maths library, as every
+# difference listed here before came from one. Not measured: which machines differ in each case, and which bits
+# (a fingerprint holds the hash alone). The 46 are the last lines below.
 check:condensed_matter.phonon_occupation:false#45df63353a02  # Bose-Einstein occupation through math.exp / math.expm1
 check:condensed_matter.phonon_occupation:true#ec56fed25404  # Bose-Einstein occupation through math.exp / math.expm1
 check:ecology.trophic_efficiency:true#d770af23152c  # energy passed up the levels, float power eff ** levels
@@ -28,3 +34,49 @@ lighthouse:3937fc722441:statistics:correct#32c601c26369  # the 95% interval's no
 lighthouse:4bf6a769bd01:statistics:incorrect#0ba605dd7b3e  # the 95% interval's normal quantile through the C maths library
 check:photonics.grating_angle:false#175f3bf2c292  # grating angle d sin(theta) = m lambda through math.asin (macOS)
 check:photonics.grating_angle:true#1de24300bd35  # grating angle d sin(theta) = m lambda through math.asin (macOS)
+lighthouse:BM-00001:statistics:correct#73ca431bee53  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00002:statistics:incorrect#7a56001bb8aa  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00003:statistics:correct#c8d4cfec5f8c  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00004:statistics:incorrect#46ebddec9541  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00005:statistics:correct#f170a29303d2  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00006:statistics:incorrect#91f6473f65ab  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00007:statistics:correct#0166e20fafdd  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00008:statistics:incorrect#bfee5d46a641  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00009:statistics:correct#c8e73a88e261  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00010:statistics:incorrect#f3b576b06596  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00011:statistics:correct#65e82e24a2bc  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00012:statistics:incorrect#a9e2a4009076  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00013:statistics:correct#87650230305a  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00014:statistics:incorrect#52a13d1d41c4  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00015:statistics:correct#dd692578754d  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00016:statistics:incorrect#e72308d53f97  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00017:statistics:correct#782dff4bb9ad  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00018:statistics:incorrect#c5f708b5960c  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00019:statistics:correct#7a7cb502bddb  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00020:statistics:incorrect#00b13eae5c99  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00021:statistics:correct#3c4dab3c5eed  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00022:statistics:incorrect#7cab6a101063  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00023:statistics:correct#a5a1459b52fb  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00025:statistics:correct#b6e24c6fdd4f  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00026:statistics:incorrect#67c4d4a54639  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00029:statistics:correct#e0847c526724  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00030:statistics:incorrect#1e8fbd52fa99  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00031:statistics:correct#1466030a25d0  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00035:statistics:correct#50c7aa8ba653  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00036:statistics:incorrect#439b608c145b  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00037:statistics:correct#cf5fdee00777  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00038:statistics:incorrect#ef8a30d4ed1b  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00039:statistics:correct#7ddae2824c8a  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00040:statistics:incorrect#39a999e9b0b8  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00045:statistics:correct#3799fae17217  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00046:statistics:incorrect#795b0558166a  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00049:statistics:correct#6ea62298953d  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00050:statistics:incorrect#c40d7495c7e8  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00053:statistics:correct#8854465b0ff1  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00054:statistics:incorrect#164bbea656a8  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00063:statistics:correct#11cc338bdbee  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00064:statistics:incorrect#7b346ffd48ce  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00071:statistics:correct#6abe9eeb4227  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00072:statistics:incorrect#aba8ef5c59f8  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00073:statistics:correct#fd1e8ee86fec  # the p-value through scipy's distribution functions (C maths library)
+lighthouse:BM-00074:statistics:incorrect#7379e80474da  # the p-value through scipy's distribution functions (C maths library)

@@ -786,7 +786,9 @@ a want for its own run. Wants for their own runs: a verifier handler that reads 
 prebuilding the compiled extension a verifier builds for itself. A third, pvalue_calibration results that fail to
 seal, was closed on 2026-12-06 and was wider than its name: no statistics p-value verdict could be sealed, 84 of the
 benchmark's 1,796 cases, because `band()` recorded numpy's own yes or no and the record is written as JSON. The 84
-seals are new, so no run has yet compared them between machines.
+seals were first compared between machines by CI on 2026-12-06 (four machines): no verdict differs, 46 seals differ
+on some machine and 38 agree on all four; the 46 are listed in `tools/seal_portability_known.txt`. A want for its
+own run: a sealed record that holds no bit a C maths library chose.
 
 **Commands.**
 

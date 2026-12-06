@@ -13,7 +13,12 @@ and the receipt format. See `docs/VERSIONING.md`.
   the verdict and the seal it had, and each of the 84 has a seal (42 hold, 42 are broken).
   `tools/seal_portability.py` wrote a case that raised as a fingerprint like any other, so 84 cases that raised
   alike on every machine agreed everywhere and the comparison passed over them; `compare` now fails on any case
-  that raised, listed or not, and `emit` names each one. A stated figure past a double. A window is half a unit
+  that raised, listed or not, and `emit` names each one. The first comparison of the 84 between machines
+  (CI, four machines) found no verdict that differs; 46 of the seals differ on some machine and 38 agree on
+  all four. Each record holds the p-value to the last bit of a double and the band, margin and budget built
+  from it, and the p-value comes from scipy's distribution functions, a C maths library; the 46 are listed
+  with that cause in `tools/seal_portability_known.txt`, so each is re-computable only on a machine that
+  agrees with the one that made it. A stated figure past a double. A window is half a unit
   in the last place of the number as written (`claimed_literal`), and for a place past 1e308 that half unit is
   no double: the power raised OverflowError, and an exponent of thousands of digits raised before that, so every
   check that reads a stated literal raised with it. Over the 23 readers, nine such literals, hedged and not, 202
