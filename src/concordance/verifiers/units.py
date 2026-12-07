@@ -18,12 +18,18 @@ Discipline: only a SAME-DIMENSION claim is ever confirmed or refuted. A cross-di
 ("2 cups is 16 ounces" — volume vs the table's mass ounce) is declared NOT_APPLICABLE, never a
 MISMATCH: "ounce" and friends are ambiguous (mass vs fluid), so we decline rather than risk telling
 someone their true claim is false. An unknown unit is likewise NOT_APPLICABLE.
+
+ANGLE (2026-12-07): an angle and a rate of turning are dimensions of their own (compute._PI_FACTORS), so
+"1 radian is 57.2958 degrees" and "60 rpm is 1 Hz" hold, and "1 Hz is 1 rad/s" is refuted: a cycle is 2 pi rad
+and the hertz counts cycles, which is what the SI Brochure says of them, though its base units write both as s^-1
+(the verdict's source says so). Two bare degrees ("350 degrees is 177 degrees") are declined: the word is also a
+temperature's, on scales the claim does not name.
 """
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from ..compute import _UNITS, _TEMP, _to_celsius, _from_celsius, _fmt
+from ..compute import _UNITS, _TEMP, _PI_FACTORS, _to_celsius, _from_celsius, _fmt
 from .base import VerifierResult, na, band, clamp_tol, dispatch
 from . import product_law as _law  # one law behind every value that is a product of powers
 
@@ -38,6 +44,20 @@ _CONVERSION = _law.Form(1, ("from_value", 1), ("from_unit", 1), ("to_unit", -1))
 # Every factor of the table is its unit's definition written out in full (compute._UNITS), so exact arithmetic on
 # the factors is the exact value, and every conversion by factors is opened again on the exact forms.
 
+# An angle, or a rate of turning, has a factor of q * pi**n (compute._PI_FACTORS), which no double writes exactly. So
+# its conversion is the same law with each factor in two parts: the ratio q, and pi itself where n is 1 (else 1).
+# "1 rad = 57.2958 deg" is 1 * 1 / (1/180) * 1 / pi on the exact forms. One form for every pair, fixed here, so the
+# lookup names the law each angle conversion records (schema.py reads it from this source).
+_PI_CONVERSION = _law.Form(1, ("from_value", 1), ("from_unit", 1), ("to_unit", -1), ("from_unit_pi", 1),
+                           ("to_unit_pi", -1))
+_DEGREE = frozenset({"degree", "degrees", "deg"})   # also the word of a temperature, on any of its scales
+
+
+def _pi_inputs(value: Any, fu: str, tu: str) -> Dict[str, Any]:
+    (_, q1, n1), (_, q2, n2) = _PI_FACTORS[fu], _PI_FACTORS[tu]
+    return {"from_value": value, "from_unit": q1, "to_unit": q2,
+            "from_unit_pi": _law.PI if n1 else 1, "to_unit_pi": _law.PI if n2 else 1}
+
 
 def verify_conversion(spec: Dict[str, Any]) -> VerifierResult:
     name = "units.conversion"
@@ -51,6 +71,9 @@ def verify_conversion(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     rel_tol = clamp_tol(spec, "rel_tol", 1e-3)
     inputs: Optional[Dict[str, Any]] = None                 # the product law's, where the conversion is by factors
+    form = _CONVERSION
+    if fu in _DEGREE and tu in _DEGREE:     # "350 degrees is 177 degrees": two temperature scales, or no claim at all
+        return na(name, f"two bare degrees ({fu}, {tu}) may be two temperature scales, not one angle")
 
     if fu in _TEMP or tu in _TEMP:
         if fu not in _TEMP or tu not in _TEMP:          # temperature vs non-temperature — decline
@@ -62,8 +85,11 @@ def verify_conversion(spec: Dict[str, Any]) -> VerifierResult:
             return na(name, f"unit not in the table: {fu if not a else tu}")
         if a[0] != b[0]:                                # different dimensions — decline (ambiguous units)
             return na(name, f"{fu} and {tu} are different dimensions ({a[0]} vs {b[0]})")
-        inputs = {"from_value": fv_raw, "from_unit": a[1], "to_unit": b[1]}
-        actual = _CONVERSION.value(**inputs)
+        if fu in _PI_FACTORS and tu in _PI_FACTORS:
+            form, inputs = _PI_CONVERSION, _pi_inputs(fv_raw, fu, tu)
+        else:
+            inputs = {"from_value": fv_raw, "from_unit": a[1], "to_unit": b[1]}
+        actual = form.value(**inputs)
 
     flat = abs(actual) * rel_tol if actual != 0 else 1e-9
     # STATED PRECISION (2026-10-08): "1 mile is 1.6 km" is right to the two figures it states (1.60934). The
@@ -80,14 +106,23 @@ def verify_conversion(spec: Dict[str, Any]) -> VerifierResult:
         data = {"from_value": fv, "from_unit": fu, "to_unit": tu,
                 "actual_value": actual, "claimed_value": tv, "rel_tol": rel_tol, **info,
                 "source": "SI / US customary conversion factors"}
-        if inputs is not None:
+        if form is _PI_CONVERSION:
+            data["source"] = _ANGLE_SOURCE
+            data["shared_law"] = _law.law(value=_PI_CONVERSION)
+        elif inputs is not None:
             data["shared_law"] = _law.law(value=_CONVERSION)
         return band(name, actual, tv, threshold, "value", data, unit=tu)
 
     if inputs is None:
         return judged()
     # THE DOUBLES' VERDICT ON A STATED CLAIM IS OPENED AGAIN ON THE EXACT FORMS (verifiers/product_law.py)
-    return _law.opened_again(judged(), _CONVERSION, inputs, lit, spec.get("hedged"), tv, lambda: judged(0.0, True))
+    return _law.opened_again(judged(), form, inputs, lit, spec.get("hedged"), tv, lambda: judged(0.0, True))
+
+
+_ANGLE_SOURCE = ("angle as a dimension of its own, the radian its unit: a cycle (a turn, a revolution) is 2 pi rad "
+                 "and the hertz one cycle per second, so 1 Hz = 2 pi rad/s (SI Brochure, 9th edition, 2019: Table 4 "
+                 "notes (b) and (d), and pp. 136-137, where frequency and angular frequency differ by 2 pi; the SI's "
+                 "base units write both as s^-1)")
 
 
 _RULES = [

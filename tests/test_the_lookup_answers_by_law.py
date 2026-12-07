@@ -44,7 +44,10 @@ from concordance.verifiers import si_units as U  # noqa: E402
 C = EngineConfig()
 CORE = sorted({v for v in V.VERIFIERS.values() if v.startswith("concordance.")})
 # the one law-recording branch no benchmark claim runs: fibre loss from the two powers
-EXTRA = [{"domain": "optics", "spec": {"OPT_VERIFY": {"power_in_mw": 10.0, "power_out_mw": 1.0, "claimed_loss_db": 10.0}}}]
+EXTRA = [{"domain": "optics", "spec": {"OPT_VERIFY": {"power_in_mw": 10.0, "power_out_mw": 1.0, "claimed_loss_db": 10.0}}},
+         # an angle conversion records a law of its own (units._PI_CONVERSION), and no benchmark case converts an angle
+         {"domain": "unit_conversion", "spec": {"CONV_VERIFY": {"from_value": 1, "from_unit": "radian",
+                                                                "to_unit": "degrees", "to_value": 57.2958}}}]
 
 
 @pytest.fixture(autouse=True)

@@ -24,6 +24,7 @@ and the unit a field's name ends in, for the derivation's bind.
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -223,7 +224,9 @@ _RECORDED = {
 # what the factor table's rows are called here, so a unit a caller wrote out ("kilometers") is the one a check
 # wrote short ("km"); a row not named here goes by its first spelling in that table ("mile")
 _ROWS = {("L", 1.0): "m", ("L", 1000.0): "km", ("L", 0.001): "mm", ("M", 1.0): "g", ("M", 1000.0): "kg",
-         ("M", 0.001): "mg", ("T", 1.0): "s", ("T", 3600.0): "h", ("V", 1.0): "L"}
+         ("M", 0.001): "mg", ("T", 1.0): "s", ("T", 3600.0): "h", ("V", 1.0): "L",
+         # the angle rows (2026-12-07): "degrees" written out is the "deg" a check records, and "hertz" its "Hz"
+         ("A", 1.0): "rad", ("A", math.pi / 180): "deg", ("A/T", 1.0): "rad/s", ("A/T", math.pi * 2): "Hz"}
 # the end of a field's name, spelled as the fields spell it (several words where the unit is several)
 _TAILS = {
     "m": "m", "km": "km", "mm": "mm", "m2": "m2", "km2": "km2", "m3": "m3", "L": "L",

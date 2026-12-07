@@ -4,6 +4,20 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- The conversion check carries angle (2026-12-07, plan D3). An angle and a rate of turning are dimensions of their
+  own, A and A/T, and their units go into `compute._UNITS` from one table, `compute._PI_FACTORS`: the radian, the
+  degree, the arcminute, the arcsecond, the gradian and the turn (revolution, cycle), and the radian per second, the
+  degree per second, the hertz (revolution or cycle per second) and the rpm. Each factor is q * pi**n, kept exact, so
+  `units.verify_conversion` opens a claim again with pi itself, by one fixed form (`_PI_CONVERSION`): each unit's
+  ratio q, and pi where its factor has one, so the lookup names the law an angle conversion records. A cycle is 2 pi rad and the hertz counts cycles. That is what the SI Brochure (9th
+  edition, 2019) says of them, in Table 4's notes (b) and (d) and on pp. 136-137. So "1 radian is 57.2958 degrees" and
+  "60 rpm is 1 Hz" hold, and "1 Hz is 1 rad/s" is refuted, though the SI's base units write both as s^-1; the
+  verdict's source says so. Until now all three were declined. Two bare degrees ("350 degrees is 177 degrees") are
+  declined, because the word is also a temperature's, on scales the claim does not name. Bare "rev", "rps" and "grad"
+  are left out, because the same letters name something else. `si_units._ROWS` names the new rows as a check records
+  them ("degrees" is "deg", "hertz" is "Hz"), so no bind is refused on a spelling. `si_units.parse` still has no
+  radian, so Hz and rad/s never meet there as s^-1. Benchmark unchanged: 1,858 cases, 0 FP, 0 FN, the same bands.
+  Pinned in `tests/test_angle.py`.
 - Benchmark v2.3.0: 1,858 cases, 0 false positives, 0 false negatives (v2.2.0: 1,796). Each of the 30 checks added
   after v2.2.0 froze now has a golden pair, a true case and a false one: the nine photonics checks, the seven radio
   and amplifier checks, the nine chord and key checks, `geometry.quadrilateral_area`, `probability.predictive_value`,

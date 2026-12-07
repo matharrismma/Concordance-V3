@@ -14,11 +14,14 @@ exactly, so the front door falls through to search rather than risk a wrong numb
 from __future__ import annotations
 
 import ast
+import math
 import operator
 import re
+from fractions import Fraction
 from typing import Optional
 
-# ── unit conversion — factor to a base unit per dimension (L=meter, M=gram, V=liter, T=second) ──
+# ── unit conversion — factor to a base unit per dimension (L=meter, M=gram, V=liter, T=second; below, A=radian ──
+# and A/T=radian per second)
 # Each factor is the unit's definition, written out in full. An ounce is a sixteenth of a pound of 453.59237 g. A US
 # gallon is 231 cubic inches of 2.54 cm, which is 3.785411784 L, and a quart, a pint, a cup, a tablespoon and a
 # teaspoon are its 4th, 8th, 16th, 256th and 768th. Until 2026-12-04 those seven were cut to six to eight figures:
@@ -54,7 +57,33 @@ _UNITS = {
     "hour": ("T", 3600.0), "hours": ("T", 3600.0), "hr": ("T", 3600.0),
     "day": ("T", 86400.0), "days": ("T", 86400.0), "week": ("T", 604800.0), "weeks": ("T", 604800.0),
 }
-_TEMP = {"fahrenheit": "f", "celsius": "c", "centigrade": "c", "kelvin": "k"}
+# ── angle and the rate of turning (2026-12-07, plan D3) — two dimensions of their own: A (base: the radian) and A/T
+# (base: the radian per second). Each factor is q * pi**n of its base, and (q, n) is kept here, because pi is no ratio
+# of whole numbers: the conversion check opens a claim again on the exact forms with pi itself, not a double of it.
+# A cycle (a turn, a revolution) is 2 pi rad, and the hertz counts cycles. The SI Brochure (9th edition, 2019) says
+# so: in Table 4's notes (b) and (d), p. 134, the phase angle of a periodic phenomenon grows by 2 pi rad in one period
+# and the hertz is used only for periodic phenomena; and on pp. 136-137, frequency and angular frequency differ by a
+# factor of 2 pi by definition, the hertz is the unit of the one and the radian per second of the other, and confusing
+# them is an error of 2 pi. Table 4 writes both as s^-1 in base units (the radian as 1), and note (b) calls rad = m/m
+# not intrinsic and possibly misleading; read that way, "1 Hz = 1 rad/s" would hold. Here it is refuted.
+# Bare "rev" (Revelation), "rps" and "grad" are left out: the same letters name something else.
+_PI_FACTORS = {     # spelling: (dimension, q, n), the factor q * pi**n
+    **dict.fromkeys(("radian", "radians", "rad"), ("A", Fraction(1), 0)),
+    **dict.fromkeys(("degree", "degrees", "deg"), ("A", Fraction(1, 180), 1)),
+    **dict.fromkeys(("arcminute", "arcminutes", "arcmin"), ("A", Fraction(1, 10800), 1)),
+    **dict.fromkeys(("arcsecond", "arcseconds", "arcsec"), ("A", Fraction(1, 648000), 1)),
+    **dict.fromkeys(("gradian", "gradians", "gon"), ("A", Fraction(1, 200), 1)),
+    **dict.fromkeys(("turn", "turns", "revolution", "revolutions", "cycle", "cycles"), ("A", Fraction(2), 1)),
+    **dict.fromkeys(("rad/s", "radian per second", "radians per second"), ("A/T", Fraction(1), 0)),
+    **dict.fromkeys(("deg/s", "degree per second", "degrees per second"), ("A/T", Fraction(1, 180), 1)),
+    **dict.fromkeys(("hz", "hertz", "cycle per second", "cycles per second", "rev/s", "revolution per second",
+                     "revolutions per second"), ("A/T", Fraction(2), 1)),
+    **dict.fromkeys(("rpm", "rev/min", "revolution per minute", "revolutions per minute"), ("A/T", Fraction(1, 30), 1)),
+}
+# the double of each: pi to its power, times q's numerator, over its denominator (so a degree is math.pi / 180 itself)
+_UNITS.update({spelling: (dim, math.pi ** n * q.numerator / q.denominator)
+               for spelling, (dim, q, n) in _PI_FACTORS.items()})
+_TEMP ={"fahrenheit": "f", "celsius": "c", "centigrade": "c", "kelvin": "k"}
 
 
 def _fmt(x: float) -> str:

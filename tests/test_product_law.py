@@ -610,10 +610,13 @@ DEFINED = {
 def test_every_factor_of_the_table_is_its_definition():
     """Each factor is the unit's definition written out in full, so exact arithmetic on it is the exact value. Seven
     were cut short until 2026-12-04 (an ounce, and the six US volumes from the gallon down), and a claim in one of
-    them was left to the doubles and never opened again."""
+    them was left to the doubles and never opened again. The angle rows (2026-12-07) are q * pi**n, which no ratio
+    writes: each is checked against its (q, n) in tests/test_angle.py, and opened again with pi itself."""
+    from concordance.compute import _PI_FACTORS
     rows = {}
     for spelling, row in _UNITS.items():
-        rows.setdefault(row, []).append(spelling)
+        if spelling not in _PI_FACTORS:
+            rows.setdefault(row, []).append(spelling)
     assert {r for r in rows} == {_UNITS[name] for name in DEFINED}               # every row has its definition here
     cut = {name for name, exact in DEFINED.items() if Fraction(repr(_UNITS[name][1])) != Fraction(exact)}
     assert cut == set() and len(DEFINED) == 28 and not hasattr(units, "_CUT_SHORT")

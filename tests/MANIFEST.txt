@@ -6,6 +6,7 @@ test_agentledger.py
 test_agriculture.py
 test_airlock.py
 test_alpha_anchored_checks.py
+test_angle.py
 test_approximation.py
 test_archaeology.py
 test_architecture.py
