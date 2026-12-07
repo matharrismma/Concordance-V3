@@ -1,7 +1,7 @@
 """MEASURED.md's numbers on the restatement audit come from the tools, and stay theirs (run
 2026-11-03-restatement-audit, step audit-record).
 
-The section "The restatement audit: measurement 4" quotes tools/restatement_audit.py over the 1,796 benchmark cases
+The section "The restatement audit: measurement 4" quotes tools/restatement_audit.py over the 1,858 benchmark cases
 and every derivation-tier row, and four facts the audit does not measure: how the MATH_VERIFY packets route, the
 numeric mode's footprint in the tier, the pressure_fighting frame_seq gap and the gcd/lcm reading. These tests read
 every number and name the section quotes and compute each one again:

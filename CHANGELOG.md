@@ -4,6 +4,26 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- Benchmark v2.3.0: 1,858 cases, 0 false positives, 0 false negatives (v2.2.0: 1,796). Each of the 30 checks added
+  after v2.2.0 froze now has a golden pair, a true case and a false one: the nine photonics checks, the seven radio
+  and amplifier checks, the nine chord and key checks, `geometry.quadrilateral_area`, `probability.predictive_value`,
+  `manufacturing.peaks_within_limits`, `number_theory.explicit_formula` and `ephemeris.sky_coincidence`. So does
+  `elliptic_curves.bsd_formula`, whose stated reason, over the 8 s budget, does not hold for the curve 11a3: it
+  reads in 0.15 s. The per-check tier grows from 782 to 844 cases. 46 of the 62 new cases come from
+  `tools/harvest_goldens.py`'s own rule, run to a scratch file, so the 428 lines `data/check_goldens.jsonl` already
+  held are unchanged byte for byte. 16 are written by hand and marked `source: hand`. The false cases of the nine
+  music checks and of `peaks_within_limits` claim a chord, a key list or a peak, which the harvester cannot
+  perturb because it changes numbers only. `chord_to_chord_plr` and `number_of_keys_of_notes` take the module
+  docstring's own example, because the suite's first confirmed packets were a chord to itself and no notes at all.
+  `explicit_formula` and `sky_coincidence` are written whole, because their tests call the check directly. Every
+  true case HOLDS and every false case is BROKEN, each refuted or survived by the check it was written for.
+  `tools/unreached.py`: 455 of 473 `verify_*` functions are reached (was 424). The 18 left each carry a stated
+  reason: the check would run caller code, needs data that only the .org app has, runs past the 8 s budget, or is
+  reached through the gate. `data/benchmark_last.json` is recorded again, so `trust` now reads 1,858 cases: mean
+  0.05%, 95% upper bound 0.16%. No seal moves, since `trust` is not in the sealed record. MEASURED.md's numbers
+  over the benchmark were measured again. Halt telemetry: 1,858 cases, each settled in 2 passes, with the same 1
+  INCOMPLETE and 2 SYSTEM_ERROR. Restatement audit: 2,227 restated runs, 0 changes. Each number those sections
+  quote, and the tests that pin them, moved with them.
 - How often the sky lines up by chance: `ephemeris.sky_coincidence`. A claimed coincidence ("it happened at a full
   moon") is a test, and a test has a false-alarm rate: the share of days that would have matched anyway. Given a
   `sky_event` (a moon phase, an equinox or a solstice), a span of dates (`span_from_iso`, `span_to_iso`, years 1000 to

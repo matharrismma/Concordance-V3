@@ -10,7 +10,7 @@
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
 | suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
-| benchmark | v1.0.0: 60 cases, 3 modes | v2.2.0: **1,796 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 782 per-check goldens (655 harvested from the suite, 127 written by hand against function field lists); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
+| benchmark | v1.0.0: 60 cases, 3 modes | v2.3.0: **1,858 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 844 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
 | misnamed packet field | silent NOT_APPLICABLE | SCHEMA_ERROR naming field + nearest valid name | named |
@@ -50,19 +50,20 @@ Tests skipped from v2 are listed in tests/SKIPPED_FROM_V2.txt (all org-module te
 
 ## Halting and order-freedom of the derivation closure (2026-11-02, at 94b55dd)
 
-The benchmark's 1,796 cases are single steps, so the closure that composes steps is measured on the derivation
+The benchmark's 1,858 cases are single steps, so the closure that composes steps is measured on the derivation
 tier, `tests/fixtures/derivation_tier.py`: every listing of two or more steps, or a cycle, that the tests hand to
 `verify_derivation`, each as its source writes it. One more, a body whose test stubs the verifier, is excluded
 and not measured. Both tools force the memo off, keep every store in a temporary directory, warm the verifiers
 first and measure one derivation at a time. `tests/test_measured_derivations.py` computes every number below
-again from the tools and fails if one is stale.
+again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.3.0
+(2026-12-07, 1,858 cases, up from v2.2.0's 1,796): only its count moved, and the tier reads as it did.
 
 **Measurement 1, how the closure halts:** `PYTHONPATH=src python tools/halt_telemetry.py --json halt.json`
 
 | halting | benchmark | tier |
 |---|---|---|
-| derivations | 1,796 | 63 |
-| by halt.passes | 2: 1,796 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
+| derivations | 1,858 | 63 |
+| by halt.passes | 2: 1,858 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
 | cap fired | 0 | 0 |
 | INCOMPLETE | 1 | 15 |
 | SYSTEM_ERROR | 2 | 2 |
@@ -189,7 +190,7 @@ orders, because Kahn's algorithm leaves both steps and they keep their listed or
 is called more often than the trail has steps carrying it whose verifier ran.
 
 **What it means.** The population is the tier's test fixtures, several listed in reverse on purpose, not callers'
-traffic. The benchmark gains nothing: its 1,796 derivations are single steps, a single step has only one order, and
+traffic. The benchmark gains nothing: its 1,858 derivations are single steps, a single step has only one order, and
 each takes 2 passes (measurement 1). On this population the control reaches the floor, so no ranker, learned or
 not, could beat it: whatever fills `_evaluation_order` takes at least the floor. The one room this measurement shows
 for a ranker lies outside the tier, on a cycle like the one above. Whether to put a topological order into the
@@ -207,20 +208,23 @@ case as given: the verdict, each step's status, `broken_at`, `gap_at` and `error
 step's refutation check names and bands, and the read. It is an audit, never a vote: agreement under restatement
 never raises or lowers a verdict, and nothing in src/ reads it. As in measurements 1 to 3, the memo is off, every
 store is temporary, the verifiers are warmed and one derivation runs at a time. The numbers below are one fresh run
-of the tool as committed at 2953d39. `tests/test_measured_restatement_audit.py` computes every number below again
-from the tools and fails if one is stale.
+of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.3.0
+(2026-12-07, 1,858 cases, up from 1,796): the cases audited, the restated runs, R1's benchmark column, every
+declined count and the per-domain table below. That run changed nothing else this section quotes.
+`tests/test_measured_restatement_audit.py` computes every number below again from the tools and fails if one is
+stale.
 
-**What was audited.** 1,796 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
+**What was audited.** 1,858 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
 source asserts a verdict on, and on the derivation path where no source asserts one (57 derivation, 5 compose, 2 mcp,
-1 mcp-document, 2 audit). 2,165 restated runs were compared.
+1 mcp-document, 2 audit). 2,227 restated runs were compared.
 
 | restatement | applied, benchmark | applied, tier row-paths | declined |
 |---|---|---|---|
-| R1 key order | 1,796 | 61 | 6 |
-| R2 equality swap | 57 | 4 | 1,802 |
-| R3 whitespace between tokens | 115 | 4 | 1,744 |
-| R4 symbol rename | 62 | 1 | 1,800 |
-| R5 step-id rename | 0 | 65 | 1,798 |
+| R1 key order | 1,858 | 61 | 6 |
+| R2 equality swap | 57 | 4 | 1,864 |
+| R3 whitespace between tokens | 115 | 4 | 1,806 |
+| R4 symbol rename | 62 | 1 | 1,862 |
+| R5 step-id rename | 0 | 65 | 1,860 |
 
 **Every change.** None: 0 changes of any kind. Exit-1 changes first (a HOLDS/BROKEN flip, or a verdict that became
 HOLDS on a case labelled false or on a tier row whose source asserts a verdict other than HOLDS): 0, and KNOWN holds
@@ -265,11 +269,11 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | document_validation | 10 | 10 | 0 | 0 | 0 | 0 |
 | ecology | 10 | 10 | 0 | 0 | 0 | 0 |
 | economics | 20 | 20 | 0 | 0 | 0 | 0 |
-| electrical | 12 | 12 | 0 | 0 | 0 | 0 |
+| electrical | 26 | 26 | 0 | 0 | 0 | 0 |
 | electrochemistry | 10 | 10 | 0 | 0 | 0 | 0 |
-| elliptic_curves | 4 | 4 | 0 | 0 | 0 | 0 |
+| elliptic_curves | 6 | 6 | 0 | 0 | 0 | 0 |
 | energy | 17 | 17 | 0 | 0 | 0 | 0 |
-| ephemeris | 10 | 10 | 0 | 0 | 0 | 0 |
+| ephemeris | 12 | 12 | 0 | 0 | 0 | 0 |
 | exercise_science | 10 | 10 | 0 | 0 | 0 | 0 |
 | finance | 10 | 10 | 0 | 0 | 0 | 0 |
 | formal_logic | 51 | 51 | 0 | 0 | 0 | 0 |
@@ -277,7 +281,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | genetics | 9 | 9 | 0 | 0 | 0 | 0 |
 | geography | 20 | 20 | 0 | 0 | 0 | 0 |
 | geology | 10 | 10 | 0 | 0 | 0 | 0 |
-| geometry | 20 | 20 | 0 | 0 | 0 | 0 |
+| geometry | 22 | 22 | 0 | 0 | 0 | 0 |
 | governance | 134 | 134 | 0 | 0 | 0 | 0 |
 | gue | 2 | 2 | 0 | 0 | 0 | 0 |
 | history_chronology | 11 | 11 | 0 | 0 | 0 | 0 |
@@ -288,18 +292,18 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | law | 10 | 10 | 0 | 0 | 0 | 0 |
 | linear_algebra | 21 | 21 | 0 | 0 | 0 | 0 |
 | linguistics | 8 | 8 | 0 | 0 | 0 | 0 |
-| manufacturing | 10 | 10 | 0 | 0 | 0 | 0 |
+| manufacturing | 12 | 12 | 0 | 0 | 0 | 0 |
 | materials_science | 12 | 12 | 0 | 0 | 0 | 0 |
 | mathematics | 257 | 257 | 57 | 115 | 62 | 0 |
 | medicine | 13 | 13 | 0 | 0 | 0 | 0 |
 | meteorology | 14 | 14 | 0 | 0 | 0 | 0 |
 | molecular_geometry | 4 | 4 | 0 | 0 | 0 | 0 |
-| music_theory | 10 | 10 | 0 | 0 | 0 | 0 |
+| music_theory | 28 | 28 | 0 | 0 | 0 | 0 |
 | networking | 10 | 10 | 0 | 0 | 0 | 0 |
 | neuroscience | 8 | 8 | 0 | 0 | 0 | 0 |
 | nicolas | 2 | 2 | 0 | 0 | 0 | 0 |
 | nuclear_physics | 12 | 12 | 0 | 0 | 0 | 0 |
-| number_theory | 20 | 20 | 0 | 0 | 0 | 0 |
+| number_theory | 22 | 22 | 0 | 0 | 0 | 0 |
 | nutrition | 10 | 10 | 0 | 0 | 0 | 0 |
 | oceanography | 9 | 9 | 0 | 0 | 0 | 0 |
 | operations_research | 10 | 10 | 0 | 0 | 0 | 0 |
@@ -307,12 +311,12 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | periodic_table | 10 | 10 | 0 | 0 | 0 | 0 |
 | philosophy | 10 | 10 | 0 | 0 | 0 | 0 |
 | photography | 10 | 10 | 0 | 0 | 0 | 0 |
-| photonics | 22 | 22 | 0 | 0 | 0 | 0 |
+| photonics | 40 | 40 | 0 | 0 | 0 | 0 |
 | physical_constants | 5 | 5 | 0 | 0 | 0 | 0 |
 | physics | 158 | 158 | 0 | 0 | 0 | 0 |
 | polynomial | 4 | 4 | 0 | 0 | 0 | 0 |
 | pressure_fighting | 3 | 3 | 0 | 0 | 0 | 0 |
-| probability | 22 | 22 | 0 | 0 | 0 | 0 |
+| probability | 24 | 24 | 0 | 0 | 0 | 0 |
 | public_finance | 14 | 14 | 0 | 0 | 0 | 0 |
 | quantum_computing | 18 | 18 | 0 | 0 | 0 | 0 |
 | real_estate | 14 | 14 | 0 | 0 | 0 | 0 |

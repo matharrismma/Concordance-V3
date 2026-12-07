@@ -1,6 +1,6 @@
 """Measurement 1: how the derivation closure halts (run 2026-11-02-halt-and-order, step halt-telemetry).
 
-tools/halt_telemetry.py runs the 1,796 benchmark cases and every tier row (tests/fixtures/derivation_tier.py)
+tools/halt_telemetry.py runs the 1,858 benchmark cases and every tier row (tests/fixtures/derivation_tier.py)
 once each, and reports the count of derivations by halt.passes, the count whose halt.reason is "cap" (the cap
 FIRES only then: passes equal to the cap is the normal single-step case), and every INCOMPLETE and SYSTEM_ERROR by
 cause from a fixed list. It exits nonzero if the cap fires even once. These tests run it over the tier and require
@@ -90,7 +90,7 @@ def test_each_incomplete_and_system_error_of_the_benchmark_is_named_with_its_cau
     """The benchmark-wide run (about 10 s, so behind -m slow): every case it names is run again on its own."""
     tool = _tool()
     rc, rep = _report(tool, tmp_path, "--only", "benchmark")
-    assert rc == 0 and rep["benchmark"]["derivations"] == rep["benchmark"]["of"] == 1796
+    assert rc == 0 and rep["benchmark"]["derivations"] == rep["benchmark"]["of"] == 1858
     cases = {n: f for n, _, f in tool.benchmark_cases()}
     with tool.isolated():
         _named_check(rep["benchmark"], lambda name: cases[name]())
@@ -214,8 +214,8 @@ def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkey
                         "--json", str(out)], cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=300)
     assert p.returncode == 0, (p.stdout[-2000:], p.stderr[-2000:])
     rep = json.loads(out.read_text(encoding="utf-8"))
-    assert rep["benchmark"]["derivations"] == 30 and rep["benchmark"]["of"] == 1796 and rep["tier"]["derivations"] == 62
-    assert rep["benchmark"]["agrees_with_label"] == 30          # the reference data was there to read
+    assert rep["benchmark"]["derivations"] == 31 and rep["benchmark"]["of"] == 1858 and rep["tier"]["derivations"] == 62
+    assert rep["benchmark"]["agrees_with_label"] == 31          # the reference data was there to read
     assert _tree(scratch) == before and _tree(ROOT / "data") == data_before
     # the control: the same stores, the memo on, no isolation -> the memo bucket is written
     from concordance import derivation as D

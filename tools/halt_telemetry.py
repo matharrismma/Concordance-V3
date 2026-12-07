@@ -1,6 +1,6 @@
 """Measurement 1 of the TRM report: how the derivation closure halts (run 2026-11-02-halt-and-order).
 
-For the 1,796 benchmark cases (built by tools/benchmark.py's own case builders, imported, never copied) and for
+For the 1,858 benchmark cases (built by tools/benchmark.py's own case builders, imported, never copied) and for
 every tier row once each (tests/fixtures/derivation_tier.py, the one home of every multi-step derivation the tests
 use), this prints, and with --json writes:
 

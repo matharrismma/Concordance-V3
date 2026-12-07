@@ -2,7 +2,7 @@
 2026-11-03-restatement-audit, step audit-core). An audit, never a vote: a claim restated in a way its own oracle
 shows keeps its meaning (tools/restate.py, R1-R5) must get the same verdict, and a change is a defect, named.
 
-It restates, with every restatement that applies, each of the 1,796 benchmark cases (built by tools/benchmark.py's
+It restates, with every restatement that applies, each of the 1,858 benchmark cases (built by tools/benchmark.py's
 own case builders, imported, never copied) and runs it through the path the benchmark uses: a derivation-moat claim
 through benchmark.verify, every other case through derivation.verify_derivation. It restates each derivation-tier
 row (tests/fixtures/derivation_tier.py) and runs it through each path its source asserts on (derivation_tier.run:

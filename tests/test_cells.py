@@ -793,7 +793,7 @@ def test_the_moat_reads_the_same_through_cells():
         return json.loads(p.stdout.strip().splitlines()[-1])
 
     here, there = run("process"), run("cells")
-    assert len(here["rows"]) == len(there["rows"]) == 1796
+    assert len(here["rows"]) == len(there["rows"]) == 1858
     assert there["sympy"] is False                      # the whole moat, and sympy never entered the front
     differ = [a[0] for a, b in zip(here["rows"], there["rows"]) if a != b]
     assert not differ, differ[:10]                      # the verdict and the repr of every field, types included

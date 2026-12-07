@@ -108,7 +108,7 @@ CLAIMS = [
 ]
 
 
-BENCHMARK_VERSION = "2.2.0"   # the bound every public "0 false positives" claim cites
+BENCHMARK_VERSION = "2.3.0"   # the bound every public "0 false positives" claim cites
 # v2.0.0 (2026-10-23): the 60 derivation-moat cases (v1.0.0, unchanged) PLUS one labelled true/false pair per
 # verifier domain from data/domain_goldens.json, run through the same derivation path a packet takes. FP and FN
 # are still reported separately; a new domain without a golden pair fails the --check gate.

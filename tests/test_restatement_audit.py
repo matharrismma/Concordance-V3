@@ -241,7 +241,7 @@ def test_the_fast_audit_sees_every_domain_and_its_exit_one_set_is_known(capsys):
     rep = tool.run(benchmark="per-domain", tier="fast")
     assert {k: os.environ.get(k) for k in env} == env, "the audit left the environment changed"
     domains = _domains()
-    assert rep["populations"]["benchmark"] == {"cases": len(domains), "of": 1796}
+    assert rep["populations"]["benchmark"] == {"cases": len(domains), "of": 1858}
     assert sorted(rep["coverage"]["by_domain"]) == domains and len(domains) > 80
     assert rep["coverage"]["reached_only_by_R1"] == [d for d in domains if d != "mathematics"]
     math = rep["coverage"]["by_domain"]["mathematics"]
@@ -278,7 +278,7 @@ def test_the_benchmark_wide_audit_s_exit_one_set_is_known(tmp_path):
     out = tmp_path / "audit.json"
     rc = tool.main(["--benchmark", "all", "--tier", "all", "--json", str(out)])
     rep = json.loads(out.read_text(encoding="utf-8"))
-    assert rep["populations"]["benchmark"] == {"cases": 1796, "of": 1796}
+    assert rep["populations"]["benchmark"] == {"cases": 1858, "of": 1858}
     assert {tuple(k) for k in rep["exit_one"]} == set(tool.KNOWN) and rep["errors"] == []
     assert rc == (1 if tool.KNOWN else 0)
     assert rep["seconds"]["benchmark"] > 0 and rep["seconds"]["all"] >= rep["seconds"]["benchmark"]

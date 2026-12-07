@@ -32,7 +32,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 - **A measurement is never served from the bucket.** `bucket.py` memoises verdicts for production; the suite
   (conftest), the benchmark, the coverage gate and the mutation tool all run with `CONCORDANCE_MEMO=0`. A gate
   that reads a memo measures nothing — the coverage gate dropped to 2/443 the first time this was forgotten.
-- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,796 cases, four tiers) fails on any
+- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,858 cases, four tiers) fails on any
   false positive or false negative; `--check` verifies that every registered domain has a golden pair;
   `tools/check.py` runs both. A verifier change
   that drops a case must be explained in `MEASURED.md`, not deleted from the data.
@@ -102,9 +102,9 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
 
 ## State (keep this section current)
 
-- v3.0.0a0 tagged. CI green. 790 tests. Benchmark v2.2.0: 1,796 / 0 FP. Closure 54 modules.
+- v3.0.0a0 tagged. CI green. 790 tests. Benchmark v2.3.0: 1,858 / 0 FP. Closure 54 modules.
 - Inverted reading landed: band()/bound(), refutations manifest, counterexamples, scribe narrow_way. Band
-  coverage 50.6% of attempted refutations (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
+  coverage 49.2% of attempted refutations (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
 - Transparency layer live-proven against the public Rekor log (index 3428399704); production has no issuer
   key yet, so its receipts say "self-attested".
 - Next per PRODUCT_PLAN M1/M2: listings (PyPI, MCP registries), scribe benchmark with non-Claude writers,

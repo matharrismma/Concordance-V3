@@ -52,7 +52,7 @@ response carries `read` (one sentence saying what the verdict is *not*) and `ref
 (`attempted / survived / counterexamples / not_applicable`, with every band); both are sealed into the record.
 
 A HOLDS also carries `trust`: the Bayesian discount on a survival, from the recorded benchmark counts —
-Beta(1+FP, 1+n−FP) on the false-pass rate (today: 1,796 cases, 0 FP → mean 0.06%, 95% upper 0.17%). A
+Beta(1+FP, 1+n−FP) on the false-pass rate (today: 1,858 cases, 0 FP → mean 0.05%, 95% upper 0.16%). A
 survival updates belief; a counterexample sets it to zero; `trust` is the prior on survival itself, from
 counts rather than confidence.
 
