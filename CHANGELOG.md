@@ -18,7 +18,8 @@ and the receipt format. See `docs/VERSIONING.md`.
   formula past its range, there is no verdict, with the reason (`outside_range`): Clausius-Clapeyron where it gives
   no temperature at all (was ERROR); Tanaka's maximum and the zone under 18, an equation for adults checked in a
   laboratory study of ages 18 to 81; Bragg's law where n lambda / (2d) passes 1 (was ERROR); a grating order past
-  grazing (was a bare NOT_APPLICABLE whose reason the door dropped). Left as they are: `hydrology.bernoulli_head`
+  grazing (was a bare NOT_APPLICABLE, which a step did not hold open beside another check's confirmation). Left as
+  they are: `hydrology.bernoulli_head`
   sums the terms that define total head; the p-value checks recompute the test the asking names; `energy.efficiency`
   above 1 is an impossible input, not a range. Measured by asking the 17 checks a fixed grid of 5,314 askings before
   and after: 4,639 keep their status and data exactly, with the sentence added; 225 are byte for byte as they were;
