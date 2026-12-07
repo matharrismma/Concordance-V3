@@ -206,8 +206,10 @@ READ = {
         "actual_required_Ah claimed_battery_Ah diff_Ah required_Ah "
     ),
     "Hz": (
-        "claimed_f_observed_hz claimed_frequency_hz claimed_fsr_hz claimed_harmonic_hz diff_hz f_source_hz freq_hz "
-        "frequency_hz fsr_hz fundamental_hz otdr_repetition_hz photon_frequency_hz qubit_frequency_hz "
+        "band_high_hz band_low_hz band_span_hz bandwidth_hz center_hz claimed_f_observed_hz claimed_frequency_hz "
+        "claimed_fsr_hz claimed_harmonic_hz claimed_image_hz claimed_oscillator_hz diff_hz f_source_hz freq_hz "
+        "frequency_hz fsr_hz fundamental_hz image_hz image_offset_hz intermediate_hz oscillator_hz "
+        "otdr_repetition_hz photon_frequency_hz qubit_frequency_hz signal_hz tune_high_hz tune_low_hz "
     ),
     "J": (
         "E_F_J E_J actual_heat_J actual_kinetic_energy_J boltzmann_energy_J claimed_J claimed_fermi_J claimed_heat_J "
@@ -395,7 +397,8 @@ def test_every_name_a_unit_is_read_from_is_one_that_was_reviewed():
     for unit in sorted(found):
         assert found[unit] == reviewed[unit], unit
     # 469 since 2026-12-06: schwarzschild_radius_m, the horizon an escape speed is asked outside of (astronomy)
-    assert sum(len(v) for v in found.values()) == 469
+    # 483 since 2026-12-07: the superheterodyne's fourteen frequencies (electrical), each a frequency in Hz, read
+    assert sum(len(v) for v in found.values()) == 483
 
 
 def test_the_names_set_aside_are_still_in_the_checks():

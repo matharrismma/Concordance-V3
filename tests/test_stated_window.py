@@ -590,6 +590,7 @@ ALLOWED: Dict[Tuple[str, str], Tuple[Set[str], str]] = {
     ("verifiers/probability.py", "verify_predictive_value"): ({LIT}, "window_for, against the claimed share"),
     ("verifiers/probability.py", "_band"): ({LIT}, "window_for, against the claim each check there compares"),
     ("verifiers/music_theory.py", "verify_note_in_keys_of_notes"): ({LIT}, "window_for, against the claimed bits"),
+    ("verifiers/electrical.py", "_radio_band"): ({LIT}, "window_for, against the claim each superheterodyne check compares"),
     ("verifiers/scale_base.py", "compare"): ({"as_written", "hedged"}, "stated_threshold, with the unit factor as literal_factor"),
     ("verifiers/units.py", "verify_conversion"): ({LIT, "hedged"}, "hands them to product_law.opened_again, which tests the literal"),
     ("verifiers/units.py", "verify_conversion.judged"): ({LIT}, "window_for"),

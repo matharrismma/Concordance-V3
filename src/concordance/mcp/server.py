@@ -92,6 +92,148 @@ def list_tools() -> List[dict]:
              "inputSchema": _strictify(t.schema)} for t in _registry.REGISTRY]
 
 
+# ── THE WHOLE REQUEST (2026-12-03) ───────────────────────────────────────────────────────────────
+# A call is answered only when every part of it is one the tool handles. Before this an argument the tool
+# does not take was dropped with nothing said (measured: all but one of the calls tried), a verify call that carried two
+# forms was answered on one of them (6 of 6: a false plain claim beside a true step read HOLDS), a value
+# of the wrong JSON type was read as absent (seal: "false" sealed), and a call with nothing the tool could
+# use read SYSTEM_ERROR, which blames the verifier. The law is the tool's own schema in tool_registry:
+#   * every argument sent is one the schema declares, of the JSON type it declares;
+#   * every argument the schema requires is sent;
+#   * verify is sent exactly one form: claim, or steps, or mode with params, or document. A form sent with
+#     nothing in it is not a second form; sent alone, it is verify's own to answer, as it was.
+# A null is an argument not sent. A call that breaks the law is not answered: nothing is computed, nothing
+# is sealed, and the reply names each part, with the tools that take it where another tool does.
+_JSON_TYPE = {"string": (str, "a string"), "boolean": (bool, "true or false"), "number": ((int, float), "a number"),
+              "integer": (int, "a whole number"), "array": (list, "an array"), "object": (dict, "an object")}
+_VERIFY_FORMS = ("claim", "steps", "mode", "document")
+_REFUSED = "invalid arguments: the call was not answered; nothing was computed and nothing was sealed"
+_REFUSED_HINT = ("Every argument sent must be one this tool handles: `available` lists them, and `detail` names "
+                 "each part that was not handled, with the tools that take it (`taken_by`) where another tool "
+                 "does. Correct the call and send it again.")
+
+
+def _carries_nothing(value: Any) -> bool:
+    return value is None or (isinstance(value, str) and not value.strip()) or (isinstance(value, (list, dict)) and not value)
+
+
+def check_arguments(name: str, args: Any) -> Optional[Dict[str, Any]]:
+    """None when the call is whole; otherwise the refusal, in the shape of every other argument error
+    (error, field, detail, available, hint). A tool this server does not have is not judged here."""
+    spec = _registry.BY_NAME.get(name)
+    if spec is None:
+        return None
+    props = spec.schema.get("properties") or {}
+    problems: List[Dict[str, Any]] = []
+    if not isinstance(args, dict):
+        problems.append({"argument": "arguments", "problem": "must be an object of named arguments"})
+    else:
+        sent = {k: v for k, v in args.items() if v is not None}
+        for key, value in sent.items():
+            if key not in props:
+                p: Dict[str, Any] = {"argument": str(key)[:80], "problem": f"not an argument of {name}"}
+                takers = [t.name for t in _registry.REGISTRY if key in (t.schema.get("properties") or {})]
+                if takers:
+                    p["taken_by"] = takers
+                problems.append(p)
+                continue
+            kind, words = _JSON_TYPE[props[key]["type"]]
+            if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
+                problems.append({"argument": key, "problem": f"must be {words}"})
+            elif "enum" in props[key] and value not in props[key]["enum"]:
+                problems.append({"argument": key, "problem": "must be one of: " + ", ".join(props[key]["enum"])})
+        for key in spec.schema.get("required") or []:
+            if key not in sent:
+                problems.append({"argument": key, "problem": "required and not sent"})
+        if name == "verify":
+            forms = [f for f in _VERIFY_FORMS if not _carries_nothing(sent.get(f))]
+            if "mode" not in forms and not _carries_nothing(sent.get("params")):
+                problems.append({"argument": "params", "problem": "read only with mode"})
+            if len(forms) > 1:
+                problems.extend({"argument": f, "problem": "one form to a call; this one was sent with "
+                                 + ", ".join(x for x in forms if x != f)} for f in forms)
+            elif not any(f in sent for f in _VERIFY_FORMS):     # a form sent empty, alone, is verify's own to answer
+                problems.append({"argument": "claim, steps, mode or document",
+                                 "problem": "one of them is required and none was sent"})
+    if not problems:
+        return None
+    return {"error": _REFUSED, "field": problems[0]["argument"], "detail": problems,
+            "available": sorted(props), "hint": _REFUSED_HINT}
+
+
+# ── one level down: the keys of a document, a step and a packet ───────────────────────────────────
+# Inside steps the published schema sets no rule (a step is an object), so nothing here is refused. The
+# verdict stands on what was read, and the reply NAMES what was not, beside the record and never inside it:
+#   * a document and a step are read by a closed set of keys (schema.DOCUMENT_KEYS, schema.STEP_KEYS); any
+#     other key was not read, and is named;
+#   * a packet has no closed set, so a field is named only on two grounds together: no check of the domain
+#     names it (schema.stray_fields), and the step's own check, run again without it, gives the same result.
+# Labels and notes (schema.ANNOTATIONS) ride along and are not named. A step that binds an input from another
+# step is not run again, and one call runs again at most _NOT_USED_STEPS steps; what was not tested is not named.
+# A second run that gives out (an error, or out of time) settles nothing: its step is listed and no field named.
+_NOT_USED_STEPS = 16
+_NOT_USED_MEANS = {
+    "document": "a document is read as title, steps, parents and text; these keys were not read",
+    "step": "a step is read as id, domain, spec, uses, bind, claim and label; these keys were not read",
+    "packet": "no check of this domain names these fields, and this step's own check gives the same result "
+              "without them; the verdict does not rest on them",
+    "untested": "more steps carry fields no check of their domain names than one call runs again; these "
+                "steps were not tested, so nothing is said of their fields",
+    "unsettled": "run again, these steps' checks did not reach a result (an error, or out of time), so there is "
+                 "nothing to compare and nothing is said of their fields",
+}
+_REACHED = ("CONFIRMED", "MISMATCH", "NOT_APPLICABLE")       # a check that ran to its own answer; ERROR is none
+
+
+def _not_used(steps: Any, document: Any = None) -> List[Dict[str, Any]]:
+    from .. import schema as _schema
+    from ..derivation import verify_step
+    found: List[Dict[str, Any]] = []
+    if isinstance(document, dict):
+        extra = [str(k) for k in document if k not in _schema.DOCUMENT_KEYS and k not in _schema.ANNOTATIONS]
+        if extra:
+            found.append({"level": "document", "keys": extra, "means": _NOT_USED_MEANS["document"]})
+    tested, untested, unsettled = 0, [], []
+    for i, step in enumerate(steps if isinstance(steps, list) else []):
+        if not isinstance(step, dict):
+            continue
+        sid = str(step.get("id") or f"s{i}")
+        extra = [str(k) for k in step if k not in _schema.STEP_KEYS and k not in _schema.ANNOTATIONS]
+        if extra:
+            found.append({"level": "step", "step": sid, "keys": extra, "means": _NOT_USED_MEANS["step"]})
+        stray = _schema.stray_fields(step)
+        if not stray or step.get("bind"):
+            continue
+        if tested >= _NOT_USED_STEPS:
+            untested.append(sid)
+            continue
+        tested += 1
+        spec = step["spec"]
+        lean = {k: ({f: v for f, v in val.items() if f not in stray[k]} if k in stray else val)
+                for k, val in spec.items() if k not in stray.get("", ())}
+        domain = str(step.get("domain", ""))
+        without, with_them = verify_step(domain, lean), verify_step(domain, spec)
+        if without.get("status") not in _REACHED or with_them.get("status") not in _REACHED:
+            unsettled.append(sid)           # two runs that both gave out are equal, and say nothing of the fields
+        elif without == with_them:
+            found.append({"level": "packet", "step": sid, "keys": [k for keys in stray.values() for k in keys],
+                          "means": _NOT_USED_MEANS["packet"]})
+    if untested:
+        found.append({"level": "packet", "untested_steps": untested, "means": _NOT_USED_MEANS["untested"]})
+    if unsettled:
+        found.append({"level": "packet", "unsettled_steps": unsettled, "means": _NOT_USED_MEANS["unsettled"]})
+    return found
+
+
+def _with_not_used(out: Any, steps: Any, document: Any = None) -> Any:
+    """Put the names beside a result that was computed (a refusal of the steps' shape already names its own)."""
+    if isinstance(out, dict) and out.get("verdict") != "SCHEMA_ERROR":
+        names = _not_used(steps, document)
+        if names:
+            out["not_used"] = names
+    return out
+
+
 # ── the plain-claim door ─────────────────────────────────────────────────────────────────────────
 def _with_context(out: Dict[str, Any], held: Any) -> Dict[str, Any]:
     """Out-door for packet and document results: put held context back into the response (never the seal)
@@ -169,7 +311,13 @@ def _verify_plain(claim: str, config: EngineConfig, seal_on: bool, hint: Optiona
 
 def _answer(name: str, args: dict, config: EngineConfig) -> Any:
     args = args or {}
+    refusal = check_arguments(name, args)          # the whole request, or no answer (see THE WHOLE REQUEST)
+    if refusal:
+        return refusal
     if name == "verify":
+        if any(not _carries_nothing(args.get(f)) for f in _VERIFY_FORMS):
+            # beside a form with something in it, an empty one is not a second form: the one counted is the one read
+            args = {k: v for k, v in args.items() if k == "seal" or not _carries_nothing(v)}
         from .. import receipts, schema as _schema
         seal_on = args.get("seal", True) is not False
         from .. import airlock as _airlock
@@ -183,11 +331,11 @@ def _answer(name: str, args: dict, config: EngineConfig) -> Any:
                 return {"verdict": "SCHEMA_ERROR", "root": None, "problems": bad,
                         "means": "a step's packet did not match its domain's schema; nothing was sealed"}
             out = _compose.seal_document(doc, config, seal=seal_on)
-            return _with_context(out, held)
+            return _with_context(_with_not_used(out, doc.get("steps"), doc), held)
         claim = str(args.get("claim") or "").strip()
         if claim and not isinstance(args.get("steps"), list) and not args.get("mode"):
             return _verify_plain(claim, config, seal_on, args.get("domain"))
-        held = _airlock.Held({})
+        held, steps = _airlock.Held({}), None
         if isinstance(args.get("steps"), list):
             steps, held = _airlock.strip_fields(args["steps"])
             bad = _schema.validate_steps(steps)
@@ -201,7 +349,8 @@ def _answer(name: str, args: dict, config: EngineConfig) -> Any:
             res = verify_derivation([{"id": "b", "domain": "mathematics",
                                       "spec": {"mode": args.get("mode"), "params": args.get("params", {})}}])
             dom = "mathematics"
-        return _with_context(receipts.attach(res, config=config, domain=dom, enabled=seal_on), held)
+        sealed = receipts.attach(res, config=config, domain=dom, enabled=seal_on)
+        return _with_context(_with_not_used(sealed, steps), held)      # named beside the record, after the seal
     if name == "discern":
         from .. import discern as _d
         return _d.discern(str(args.get("text") or ""))
@@ -302,7 +451,8 @@ def handle(request: dict, config: EngineConfig, session: Optional[Dict[str, Any]
         p = request.get("params") or {}
         name, args = p.get("name"), p.get("arguments") or {}
         if name not in _registry.BY_NAME:
-            return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": f"unknown tool: {name}"}}
+            return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": f"unknown tool: {name}",
+                                                          "data": {"tools": list(_registry.NAMES)}}}
         try:
             result = _call_tool(name, args, config)
         except KeyError as e:
@@ -351,5 +501,5 @@ def serve_stdio(surface: str = "secular") -> None:
             sys.stdout.flush()
 
 
-__all__ = ["handle", "serve_stdio", "list_tools", "INSTRUCTIONS", "PROTOCOL_VERSION",
+__all__ = ["handle", "serve_stdio", "list_tools", "check_arguments", "INSTRUCTIONS", "PROTOCOL_VERSION",
            "SUPPORTED_PROTOCOL_VERSIONS", "negotiate_protocol_version"]

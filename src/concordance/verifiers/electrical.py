@@ -30,6 +30,12 @@ Checks performed:
       VSWR = (1 + |Γ|)/(1 − |Γ|), return loss = −20·log10|Γ|. Given Z (re, im) and Z0, the claimed
       Γ (re, im), |Γ|, VSWR or return loss must match; the inverse is checked too (Γ → Z). A single
       frequency, lossless reference, no component model — the idealized chart, nothing more.
+  * electrical.local_oscillator         - f_LO = f_signal + f_IF (oscillator above) or f_signal - f_IF (below)
+  * electrical.image_frequency          - f_image = f_signal + 2 f_IF (above) or f_signal - 2 f_IF (below)
+  * electrical.image_share_in_band      - max(0, 1 - 2 f_IF / (f_high - f_low)): the share of a band whose image
+                                          falls inside the band
+  * electrical.tuning_capacitance_ratio - C_max / C_min = (f_high / f_low)^2
+  * electrical.loaded_q                 - Q = f_0 / bandwidth
 
 ELEC_VERIFY packet shape (any subset of fields):
     {
@@ -51,13 +57,19 @@ ELEC_VERIFY packet shape (any subset of fields):
       "elapsed_s": 1e-3,
       "supply_V": 5.0,
       "claimed_capacitor_voltage_V": 3.16,
+
+      "signal_hz": 660e3, "intermediate_hz": 455e3, "injection": "high",
+      "claimed_oscillator_hz": 1115e3, "claimed_image_hz": 1570e3,
+      "band_low_hz": 540e3, "band_high_hz": 1600e3, "claimed_image_share": 0.1415,
+      "tune_low_hz": 540e3, "tune_high_hz": 1600e3, "claimed_capacitance_ratio": 8.779,
+      "center_hz": 455e3, "bandwidth_hz": 10e3, "claimed_q": 45.5,
     }
 """
 from __future__ import annotations
 import math
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks, window_for
 from .base import dispatch  # declarative run() driver
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference)
 
@@ -436,6 +448,191 @@ def verify_reflection_coefficient(spec: Dict[str, Any]) -> VerifierResult:
     return merged
 
 
+# -- THE SUPERHETERODYNE'S OWN ARITHMETIC (2026-12-02) ----------------------------------------------------------------
+# A superheterodyne receiver moves every station to one fixed intermediate frequency (IF) by mixing it with a local
+# oscillator set one IF away, and builds its sharp filters there once. The price is the IMAGE: a second frequency, two
+# IFs from the wanted one on the oscillator's side, converts to the same IF, and nothing after the mixer can tell the two
+# apart, so it is filtered out in front or not at all. These five checks are that receiver's arithmetic: where the
+# oscillator sits, where the image falls, how much of a band has its image inside the band, how far the tuning capacitor
+# must swing, and the Q a filter needs for a bandwidth. Each claim is judged by band() at the check's default window or,
+# when the claim's own literal is sent (`claimed_literal`, `hedged`), at the window that literal earns (base.window_for).
+
+def _radio_band(name: str, spec: Dict[str, Any], actual: float, claimed: float, default_tol: float, what: str,
+                data: Dict[str, Any], unit: str = "") -> VerifierResult:
+    tol, info = window_for(spec, "claimed_literal", default_tol, 1.0, actual, claimed=claimed)
+    return band(name, actual, claimed, tol, what, dict(data, **info), fmt="{:.6g}", unit=unit)
+
+
+def _radio_tol(spec: Dict[str, Any], actual: float, claimed: float, floor: float) -> float:
+    return max(floor, clamp_tol(spec, "tolerance_relative", 1e-3) * max(abs(actual), abs(claimed)))
+
+
+def _positive(*vals: float) -> bool:
+    return all(math.isfinite(v) and v > 0 for v in vals)
+
+
+def _is(claimed: float, value: float) -> bool:
+    """Is the claim this other quantity? Used only to SAY what a refused claim is; it never passes one."""
+    return math.isfinite(claimed) and math.isfinite(value) and abs(claimed - value) <= max(1e-9, 1e-3 * abs(value))
+
+
+def _injection(spec: Dict[str, Any]) -> float:
+    """+1 with the local oscillator ABOVE the signal ("high", the broadcast receiver's convention and the default),
+    -1 with it below ("low")."""
+    raw = spec.get("injection", "high")
+    side = str(raw).strip().lower()
+    if side not in ("high", "low"):
+        raise ValueError(f"injection is 'high' (the oscillator above the signal) or 'low' (below it), not {raw!r}")
+    return 1.0 if side == "high" else -1.0
+
+
+def verify_local_oscillator(spec: Dict[str, Any]) -> VerifierResult:
+    """Where a superheterodyne's local oscillator sits: one intermediate frequency from the signal, f_LO = f_signal +
+    f_IF with the oscillator above (a 660 kHz station through a 455 kHz IF: 1115 kHz) or f_signal - f_IF below. It is
+    not the image, which is two away."""
+    name = "electrical.local_oscillator"
+    fs, fi, claimed = spec.get("signal_hz"), spec.get("intermediate_hz"), spec.get("claimed_oscillator_hz")
+    if fs is None or fi is None or claimed is None:
+        return na(name)
+    try:
+        fs, fi, c = float(fs), float(fi), float(claimed)
+    except (TypeError, ValueError):
+        return error(name, "signal_hz, intermediate_hz, claimed_oscillator_hz must be numeric")
+    try:
+        sign = _injection(spec)
+    except ValueError as e:
+        return error(name, str(e))
+    if not _positive(fs, fi):
+        return error(name, "signal_hz and intermediate_hz must be > 0")
+    if sign < 0 and fs <= fi:
+        return error(name, "with the oscillator below the signal, signal_hz must be above intermediate_hz")
+    lo, image, other = fs + sign * fi, fs + 2.0 * sign * fi, fs - sign * fi
+    r = _radio_band(name, spec, lo, c, _radio_tol(spec, lo, c, 1e-9), "oscillator_hz",
+                    {"oscillator_hz": lo, "image_hz": image if image > 0 else None,
+                     "injection": "high" if sign > 0 else "low", "claimed": c,
+                     "formula": "f_LO = f_signal + f_IF (oscillator above) or f_signal - f_IF (below)"}, unit="Hz")
+    if r.status == "MISMATCH" and _is(c, image):
+        return mismatch(name, f"{r.detail} - {c:.6g} is the IMAGE, two intermediate frequencies from the signal; the "
+                              f"oscillator is one away, at {lo:.6g}", r.data)
+    if r.status == "MISMATCH" and other > 0 and _is(c, other):
+        return mismatch(name, f"{r.detail} - {c:.6g} is the oscillator on the other side of the signal; with injection "
+                              f"{'high' if sign > 0 else 'low'} it is {lo:.6g}", r.data)
+    return r
+
+
+def verify_image_frequency(spec: Dict[str, Any]) -> VerifierResult:
+    """The frequency a superheterodyne cannot tell from the wanted one: two intermediate frequencies away on the
+    oscillator's side, f_image = f_signal + 2 f_IF with the oscillator above (660 kHz through 455 kHz: 1570 kHz) or
+    f_signal - 2 f_IF below. Both convert to the same IF, so the IF filter passes both; the image is rejected ahead of
+    the mixer or not at all."""
+    name = "electrical.image_frequency"
+    fs, fi, claimed = spec.get("signal_hz"), spec.get("intermediate_hz"), spec.get("claimed_image_hz")
+    if fs is None or fi is None or claimed is None:
+        return na(name)
+    try:
+        fs, fi, c = float(fs), float(fi), float(claimed)
+    except (TypeError, ValueError):
+        return error(name, "signal_hz, intermediate_hz, claimed_image_hz must be numeric")
+    try:
+        sign = _injection(spec)
+    except ValueError as e:
+        return error(name, str(e))
+    if not _positive(fs, fi):
+        return error(name, "signal_hz and intermediate_hz must be > 0")
+    if sign < 0 and fs <= 2.0 * fi:
+        return error(name, "with the oscillator below the signal the image is signal_hz - 2 * intermediate_hz, "
+                           "which is not above zero here")
+    lo, image, other = fs + sign * fi, fs + 2.0 * sign * fi, fs - 2.0 * sign * fi
+    r = _radio_band(name, spec, image, c, _radio_tol(spec, image, c, 1e-9), "image_hz",
+                    {"image_hz": image, "oscillator_hz": lo, "injection": "high" if sign > 0 else "low", "claimed": c,
+                     "formula": "f_image = f_signal + 2 f_IF (oscillator above) or f_signal - 2 f_IF (below)"},
+                    unit="Hz")
+    if r.status == "MISMATCH" and _is(c, lo):
+        return mismatch(name, f"{r.detail} - {c:.6g} is the local OSCILLATOR, one intermediate frequency from the "
+                              f"signal; the image is two away, at {image:.6g}", r.data)
+    if r.status == "MISMATCH" and other > 0 and _is(c, other):
+        return mismatch(name, f"{r.detail} - {c:.6g} is the image on the other side of the signal; with injection "
+                              f"{'high' if sign > 0 else 'low'} it is {image:.6g}", r.data)
+    return r
+
+
+def verify_image_share_in_band(spec: Dict[str, Any]) -> VerifierResult:
+    """How much of a band has its image INSIDE the band, where another station can sit on it: the image is 2 f_IF from
+    the signal, so of a band from f_low to f_high the share max(0, 1 - 2 f_IF / (f_high - f_low)), a fraction, and the
+    same whether the oscillator runs above or below. Over 540-1600 kHz a 455 kHz IF leaves 14.2% of the dial exposed and
+    a 262 kHz IF 50.6%: a lower IF is easier to amplify and filter, and pays in images."""
+    name = "electrical.image_share_in_band"
+    lo, hi, fi, claimed = (spec.get("band_low_hz"), spec.get("band_high_hz"), spec.get("intermediate_hz"),
+                           spec.get("claimed_image_share"))
+    if lo is None or hi is None or fi is None or claimed is None:
+        return na(name)
+    try:
+        lo, hi, fi, c = float(lo), float(hi), float(fi), float(claimed)
+    except (TypeError, ValueError):
+        return error(name, "band_low_hz, band_high_hz, intermediate_hz, claimed_image_share must be numeric")
+    if not _positive(lo, hi, fi) or hi <= lo:
+        return error(name, "band_high_hz must be above band_low_hz, and both and intermediate_hz must be > 0")
+    if math.isfinite(c) and abs(c) > 1:
+        return error(name, f"claimed_image_share is a fraction (0.14 for 14%), not {c:g}")
+    span = hi - lo
+    share, one_if = max(0.0, 1.0 - 2.0 * fi / span), max(0.0, 1.0 - fi / span)
+    r = _radio_band(name, spec, share, c, _radio_tol(spec, share, c, 1e-9), "image_share",
+                    {"image_share": share, "image_offset_hz": 2.0 * fi, "band_span_hz": span, "claimed": c,
+                     "formula": "max(0, 1 - 2 f_IF / (f_high - f_low))"})
+    if r.status == "MISMATCH" and one_if != share and _is(c, one_if):
+        return mismatch(name, f"{r.detail} - {c:.4g} counts ONE intermediate frequency; the image is two from the "
+                              f"signal, and the share is {share:.4g}", r.data)
+    return r
+
+
+def verify_tuning_capacitance_ratio(spec: Dict[str, Any]) -> VerifierResult:
+    """How far a tuning capacitor must swing to cover a range with a fixed coil: f = 1 / (2 pi sqrt(L C)), so
+    C_max / C_min = (f_high / f_low)^2. 540-1600 kHz needs 8.78 to 1, though the frequencies are only 2.96 to 1; a
+    superheterodyne's oscillator, tuning one IF higher, needs less (4.27 to 1 at 455 kHz), which is why the two tuned
+    circuits cannot share one plain capacitor."""
+    name = "electrical.tuning_capacitance_ratio"
+    lo, hi, claimed = spec.get("tune_low_hz"), spec.get("tune_high_hz"), spec.get("claimed_capacitance_ratio")
+    if lo is None or hi is None or claimed is None:
+        return na(name)
+    try:
+        lo, hi, c = float(lo), float(hi), float(claimed)
+    except (TypeError, ValueError):
+        return error(name, "tune_low_hz, tune_high_hz, claimed_capacitance_ratio must be numeric")
+    if not _positive(lo, hi) or hi <= lo:
+        return error(name, "tune_high_hz must be above tune_low_hz, and both must be > 0")
+    freq = hi / lo
+    ratio = freq * freq
+    r = _radio_band(name, spec, ratio, c, _radio_tol(spec, ratio, c, 1e-9), "capacitance_ratio",
+                    {"capacitance_ratio": ratio, "frequency_ratio": freq, "claimed": c,
+                     "formula": "C_max / C_min = (f_high / f_low)^2, from f = 1 / (2 pi sqrt(L C))"})
+    if r.status == "MISMATCH" and _is(c, freq):
+        return mismatch(name, f"{r.detail} - {c:.4g} is the FREQUENCY ratio f_high / f_low; capacitance goes as its "
+                              f"square, {ratio:.4g}", r.data)
+    return r
+
+
+def verify_loaded_q(spec: Dict[str, Any]) -> VerifierResult:
+    """The Q a tuned circuit needs to pass a bandwidth: Q = f_0 / bandwidth (the -3 dB width). A 10 kHz channel takes a
+    Q of 45.5 at 455 kHz, and 54 to 160 if it were filtered at the station's own frequency across 540-1600 kHz: one
+    fixed intermediate frequency is one filter, built once."""
+    name = "electrical.loaded_q"
+    f0, bw, claimed = spec.get("center_hz"), spec.get("bandwidth_hz"), spec.get("claimed_q")
+    if f0 is None or bw is None or claimed is None:
+        return na(name)
+    try:
+        f0, bw, c = float(f0), float(bw), float(claimed)
+    except (TypeError, ValueError):
+        return error(name, "center_hz, bandwidth_hz, claimed_q must be numeric")
+    if not _positive(f0, bw):
+        return error(name, "center_hz and bandwidth_hz must be > 0")
+    q = f0 / bw
+    r = _radio_band(name, spec, q, c, _radio_tol(spec, q, c, 1e-9), "q",
+                    {"q": q, "fractional_bandwidth": bw / f0, "claimed": c, "formula": "Q = f_0 / bandwidth"})
+    if r.status == "MISMATCH" and q != bw / f0 and _is(c, bw / f0):
+        return mismatch(name, f"{r.detail} - {c:.4g} is the bandwidth over the centre frequency; Q is the inverse, "
+                              f"{q:.4g}", r.data)
+    return r
+
 _RULES = [
     (lambda ev: "claimed_loaded_gain" in ev, verify_loaded_gain),
     (lambda ev: all(k in ev for k in ("miller_input_F", "miller_feedback_F", "claimed_miller_input_F")), verify_miller_input_capacitance),
@@ -445,6 +642,11 @@ _RULES = [
     (lambda ev: (all(k in ev for k in ("resistance_ohm_rc", "capacitance_F", "elapsed_s",
                              "supply_V", "claimed_capacitor_voltage_V"))), verify_rc_time_constant),
     (lambda ev: "z0_ohm" in ev and "z_real_ohm" in ev and any(k in ev for k in ("claimed_gamma_real", "claimed_gamma_imag", "claimed_gamma_mag", "claimed_vswr", "claimed_return_loss_db")), verify_reflection_coefficient),
+    (lambda ev: all(k in ev for k in ("signal_hz", "intermediate_hz", "claimed_oscillator_hz")), verify_local_oscillator),
+    (lambda ev: all(k in ev for k in ("signal_hz", "intermediate_hz", "claimed_image_hz")), verify_image_frequency),
+    (lambda ev: all(k in ev for k in ("band_low_hz", "band_high_hz", "intermediate_hz", "claimed_image_share")), verify_image_share_in_band),
+    (lambda ev: all(k in ev for k in ("tune_low_hz", "tune_high_hz", "claimed_capacitance_ratio")), verify_tuning_capacitance_ratio),
+    (lambda ev: all(k in ev for k in ("center_hz", "bandwidth_hz", "claimed_q")), verify_loaded_q),
 ]
 
 

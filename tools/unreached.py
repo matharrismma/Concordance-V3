@@ -24,6 +24,9 @@ _CHORD = ("added after benchmark v2.2.0 froze (2026-12-06): tests/test_chords_on
 _NOTES_AND_KEYS = ("added after benchmark v2.2.0 froze (2026-12-06): tests/test_the_keys_a_note_leaves.py runs it "
                    "in the suite; a golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, "
                    "so it joins at the next benchmark version")
+_RADIO = ("added after benchmark v2.2.0 froze (2026-12-02): tests/test_radio_checks.py runs it in the suite; a "
+          "golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins at the "
+          "next benchmark version")
 ALLOWED = {
     "geometry.quadrilateral_area": _OPEN,
     "probability.predictive_value": _SCREEN,
@@ -61,6 +64,15 @@ ALLOWED = {
     "photonics.otdr_range": _FIBER,
     "photonics.otdr_bidirectional_loss": _FIBER,
     "photonics.otdr_reflectance": _FIBER,
+    "electrical.local_oscillator": _RADIO,
+    "electrical.image_frequency": _RADIO,
+    "electrical.image_share_in_band": _RADIO,
+    "electrical.tuning_capacitance_ratio": _RADIO,
+    "electrical.loaded_q": _RADIO,
+    "manufacturing.peaks_within_limits": "added after benchmark v2.2.0 froze (2026-12-03): "
+                                         "tests/test_peaks_within_limits.py runs it in the suite; a golden case grows "
+                                         "the cited 1,796 and the measurements MEASURED.md takes over them, so it "
+                                         "joins at the next benchmark version",
 }
 env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), CONCORDANCE_MEMO="0")   # a measurement is never served from the bucket
 subprocess.run([sys.executable, "-m", "coverage", "run", "--include=src/concordance/verifiers/*",

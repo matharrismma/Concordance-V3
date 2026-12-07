@@ -10,6 +10,16 @@ Checks:
   * music.frequency_ratio         — interval ratio matches claimed (octave 2:1 etc.)
   * music.equal_temperament_freq  — f = 440 · 2^((n - 69) / 12) for MIDI note n
   * music.scale_membership        — note belongs to claimed key's major/minor scale
+  * music.chord_of_notes          — the notes given are exactly the chord named: a major, minor, diminished
+                                    or augmented triad on any of the twelve keys
+  * music.notes_in_two_chords     — the notes two chords share, each chord a name or a list of its notes
+  * music.number_of_notes_in_two_chords — how many notes two chords share
+  * music.chord_plr               — a major or minor triad after the flips P, L and R, in the order written
+  * music.chord_to_chord_plr      — the fewest flips P, L, R that take one major or minor triad to another
+  * music.keys_of_notes           — the major keys that hold every one of the notes given
+  * music.number_of_keys_of_notes — how many of the twelve major keys hold them
+  * music.note_in_keys_of_notes   — what a further note tells about the key: log2(keys before / keys after) bits
+  * music.notes_to_chord_in_key   — the notes that complete a triad whose every note is in the key
 
 MUS_VERIFY shape (any subset):
     {
@@ -25,6 +35,15 @@ MUS_VERIFY shape (any subset):
       "key": "C", "mode": "major",
       "note": "E",
       "claimed_in_scale": true,
+
+      "chord_notes": ["C", "E", "G"], "claimed_chord": "C major",
+      "chord_a": "C major", "chord_b": "A minor",
+      "claimed_shared_notes": ["C", "E"], "claimed_shared_count": 2,
+      "chord": "C major", "flips": "R", "claimed_chord_after": "A minor",
+      "chord_from": "C major", "chord_to": "E minor", "claimed_fewest_flips": 1,
+      "notes": ["C", "E", "G"], "claimed_keys": ["C", "F", "G"], "claimed_key_count": 3,
+      "next_note": "F#", "claimed_bits": 1.585,
+      "claimed_completing_notes": ["A", "G"],   # with chord_notes ["C", "E"] and key "C"
     }
 """
 from __future__ import annotations

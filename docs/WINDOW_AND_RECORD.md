@@ -2,7 +2,7 @@
 
 An open format for bounded machine action · draft 0.1 · 2026-12-02
 
-Status: draft for comment. Nothing here is final, and nothing in this repository implements it yet. Licence: this repository's ([LICENSE](../LICENSE)).
+Status: draft for comment. Nothing here is final. This repository implements one part of the checker (6.1) and nothing else of the format. Licence: this repository's ([LICENSE](../LICENSE)).
 
 ## 1. Purpose
 
@@ -167,6 +167,24 @@ Given a window and a record, a conforming checker answers:
 - for the states: whether each one has its backing.
 
 It gives no single verdict of "safe". It never uses the record's own statement that a limit held.
+
+### 6.1 What this repository implements
+
+One part: each measured peak against its admitted limit. It is the check `manufacturing.peaks_within_limits`, reached through `verify` with the window's `limits` and the record's `peaks`.
+
+```json
+{"steps": [{"id": "w-000127", "domain": "manufacturing", "spec": {"MFG_VERIFY": {
+  "limits": [{"quantity": "torque", "bound": "max", "value": 12.0, "unit": "N·m"}],
+  "peaks": [{"quantity": "torque", "peak": 9.4, "unit": "N·m", "source_id": "tq-J1"}]
+}}}]}
+```
+
+- Every reading listed for a quantity is compared with every limit on that quantity, exactly. No tolerance is applied, and a peak equal to its limit is inside.
+- All inside reads `HOLDS`. Any outside reads `BROKEN`. Anything that cannot be determined, with nothing outside, reads `INCOMPLETE` and says why: a limit with no reading, units that differ (none is converted), or a number that is missing, not finite or written as text.
+- Each comparison made comes back in the step's `refutations.bands`: `what` names the quantity and its source, `actual` is the peak, `high` or `low` is the limit, and `inside` is true or false. What could not be determined is named in the step's `detail` and in `guidance.need`.
+- The limits are the ones sent. A limit copied into a peak entry is not read. Nothing here checks that the limits sent are the ones a window admitted: that needs the digest and signature of 4.3, which wait on open issue 11.
+- It reads no chain, seal or state.
+- One step answers at most 256 comparisons. A step's packet is limited in size, 4,000 characters unless the server is set otherwise. With only the fields shown, about 25 limits and their peaks fit in one step. A larger window goes in several steps of one call, with each quantity's limits and peaks in the same step.
 
 ## 7. Conformance tests
 

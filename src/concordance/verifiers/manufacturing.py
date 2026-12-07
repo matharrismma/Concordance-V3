@@ -25,6 +25,15 @@ Checks performed:
       Statistical (root-sum-of-squares) tolerance stack-up:
       total = sqrt(sum(t_i²)). Compares to worst-case (linear sum) for
       claim verification.
+  * manufacturing.peaks_within_limits
+      Each measured peak against the limit admitted for it: one part of
+      the checker docs/WINDOW_AND_RECORD.md describes (section 6). Every
+      reading listed for a quantity is compared with every limit on it,
+      exactly: no tolerance, no unit conversion, and a peak equal to its
+      limit is inside. All inside is CONFIRMED; any outside is a MISMATCH
+      with the two numbers; anything that cannot be determined, with none
+      outside, is NOT_APPLICABLE and says why. It reads no chain, seal or
+      state, and it never says a machine was safe.
 
 MFG_VERIFY packet shape (any subset of fields):
     {
@@ -46,13 +55,17 @@ MFG_VERIFY packet shape (any subset of fields):
 
       "tolerances": [0.01, 0.02, 0.015],
       "claimed_rss": 0.027,
+
+      "limits": [{"quantity": "torque", "bound": "max", "value": 12.0, "unit": "N·m"}],
+      "peaks": [{"quantity": "torque", "peak": 9.4, "unit": "N·m", "source_id": "tq-J1"}],
     }
 """
 from __future__ import annotations
 import math
-from typing import Any, Dict, List
+from dataclasses import replace
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
 from .base import dispatch  # declarative run() driver
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 
@@ -217,11 +230,205 @@ def verify_tolerance_stack_rss(spec: Dict[str, Any]) -> VerifierResult:
     return band(name, actual, c, max(abs_tol, rel_tol * actual), "rss", data, fmt="{:.6f}")
 
 
+# ── peaks within limits ────────────────────────────────────────────
+# One part of the checker docs/WINDOW_AND_RECORD.md describes (section 6): each measured peak against the limit
+# admitted for it. A caller's mistake is never an ERROR here, because an ERROR reads as a fault of the engine:
+# whatever cannot be compared is "cannot determine", with the reason, and reads INCOMPLETE.
+
+_INSIDE, _OUTSIDE, _CANNOT = "inside", "outside", "cannot determine"
+_MAX_COMPARISONS = 256      # one answer per comparison rides in the verdict, so the list is bounded
+_MAX_NAME_CHARS = 64        # a quantity, a unit or a source id longer than this is not read as one
+_MAX_NOTES = 12             # how many unread entries are named; the count of the rest is given
+_EXACT_INTEGER = 2 ** 53    # past this an integer is no longer exactly a float, so it is not compared
+_PEAK_RULE = ("every reading listed for a quantity is compared with every limit on it; a peak equal to its limit is "
+              "inside; no tolerance is applied and no unit is converted; the limits are the ones given here, and a "
+              "limit copied into a peak entry is not read")
+# What a caller needs when something could not be determined. A step's data does not travel out with a verdict,
+# but `need` and `example` do (the trail's guidance), so the reasons ride there as well as in the detail.
+_PEAK_NEED = "every limit and every peak as an entry that reads, and for every limit a peak in the same unit"
+_PEAK_EXAMPLE = ('{"limits": [{"quantity": "torque", "bound": "max", "value": 12.0, "unit": "N·m"}], '
+                 '"peaks": [{"quantity": "torque", "peak": 9.4, "unit": "N·m", "source_id": "tq-J1"}]}')
+
+
+def _plain_number(v: Any) -> Optional[float]:
+    """A JSON number that is finite and exact as a float. Text, a boolean, NaN, an infinity and an integer past
+    2**53 are not numbers here: None."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    if isinstance(v, int):
+        return float(v) if abs(v) <= _EXACT_INTEGER else None
+    return v if math.isfinite(v) else None
+
+
+def _not_a_number(v: Any) -> str:
+    """Why `v` was not read as a number, in a few words."""
+    if v is None:
+        return "is missing"
+    if isinstance(v, bool):
+        return "is true or false, not a number"
+    if isinstance(v, str):
+        return "is text, not a number"
+    if isinstance(v, int):
+        return "is an integer past 2**53, which is not compared"
+    if isinstance(v, float):
+        return "is not finite"
+    return "is not a number"
+
+
+def _plain_name(v: Any) -> Optional[str]:
+    """A short name as written, less the space around it, or None."""
+    if not isinstance(v, str):
+        return None
+    s = v.strip()
+    return s if s and len(s) <= _MAX_NAME_CHARS else None
+
+
+_NO_NAME = f"is missing or is not text of at most {_MAX_NAME_CHARS} characters"
+
+
+def _read_limit(entry: Any, i: int) -> Tuple[Optional[Dict[str, Any]], str]:
+    """One entry of `limits` as (limit, ""), or (None, why it is not read)."""
+    if not isinstance(entry, dict):
+        return None, f"limits[{i}] is not an object"
+    quantity = _plain_name(entry.get("quantity"))
+    if quantity is None:
+        return None, f"limits[{i}]: quantity {_NO_NAME}"
+    kind = entry.get("bound")
+    if not isinstance(kind, str) or kind not in ("max", "min"):
+        return None, f"limits[{i}] ({quantity}): bound must be 'max' or 'min'"
+    value = _plain_number(entry.get("value"))
+    if value is None:
+        return None, f"limits[{i}] ({quantity}): value {_not_a_number(entry.get('value'))}"
+    unit = _plain_name(entry.get("unit"))
+    if unit is None:
+        return None, f"limits[{i}] ({quantity}): unit {_NO_NAME}"
+    return {"quantity": quantity, "bound": kind, "value": value, "unit": unit}, ""
+
+
+def _read_peak(entry: Any, i: int) -> Tuple[Optional[Dict[str, Any]], str]:
+    """One entry of `peaks` as (reading, ""), or (None, why it is not read)."""
+    if not isinstance(entry, dict):
+        return None, f"peaks[{i}] is not an object"
+    quantity = _plain_name(entry.get("quantity"))
+    if quantity is None:
+        return None, f"peaks[{i}]: quantity {_NO_NAME}"
+    value = _plain_number(entry.get("peak"))
+    if value is None:
+        return None, f"peaks[{i}] ({quantity}): peak {_not_a_number(entry.get('peak'))}"
+    unit = _plain_name(entry.get("unit"))
+    if unit is None:
+        return None, f"peaks[{i}] ({quantity}): unit {_NO_NAME}"
+    return {"quantity": quantity, "peak": value, "unit": unit, "source_id": _plain_name(entry.get("source_id"))}, ""
+
+
+def _read_all(entries: List[Any], read: Callable[[Any, int], Tuple[Optional[Dict[str, Any]], str]],
+              unread: List[str]) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for i, entry in enumerate(entries):
+        got, why = read(entry, i)
+        if got is None:
+            unread.append(why)
+        else:
+            out.append(got)
+    return out
+
+
+def _peak_against_limit(name: str, lim: Dict[str, Any], pk: Dict[str, Any]
+                        ) -> Tuple[Dict[str, Any], Optional[VerifierResult]]:
+    """One reading against one limit: the answer, and bound()'s result when it compared the two. Anything bound()
+    did not settle as inside or outside stays "cannot determine" and hands no result on."""
+    compared = {"peak": pk["peak"], "limit": lim["value"], "unit": lim["unit"]}
+    answer: Dict[str, Any] = {"quantity": lim["quantity"], "bound": lim["bound"], "answer": _CANNOT,
+                              "compared": compared}
+    if pk["source_id"]:
+        answer["source_id"] = pk["source_id"]
+    if pk["unit"] != lim["unit"]:
+        compared["peak_unit"] = pk["unit"]
+        answer["reason"] = f"units differ ({pk['unit']!r} against {lim['unit']!r}), and no unit is converted"
+        return answer, None
+    what = f"{lim['quantity']} peak" + (f" from {pk['source_id']}" if pk["source_id"] else "")
+    r = bound(name, pk["peak"], lim["value"], lim["bound"], what, fmt="{!r}", unit=lim["unit"])
+    if r.status == "CONFIRMED":
+        answer["answer"] = _INSIDE
+    elif r.status == "MISMATCH":
+        answer["answer"] = _OUTSIDE
+    else:
+        answer["reason"] = r.detail
+        return answer, None
+    # bound() reads how close a value is to its limit as a ratio, which is a share only where the limit is positive
+    # and the reading is not negative (or the limit is zero). A joint held above -45 degrees has no such share, so
+    # none is stated; inside or outside is exact either way.
+    share = lim["value"] == 0 or (lim["value"] > 0 and pk["peak"] >= 0)
+    held = dict(r.data["band"]) if share else dict(r.data["band"], used=None)
+    kept = {"band": held}
+    if "counterexample" in r.data:
+        kept["counterexample"] = r.data["counterexample"]
+    return answer, replace(r, data=kept)
+
+
+def _peaks_within_limits(name: str, limits: Any, peaks: Any) -> VerifierResult:
+    shape = {"need": _PEAK_NEED, "example": _PEAK_EXAMPLE}
+    not_lists = [key for key, given in (("limits", limits), ("peaks", peaks)) if not isinstance(given, list)]
+    if not_lists:
+        return na(name, f"{_CANNOT}: {' and '.join(not_lists)} must be given as a list "
+                        "(limits from the window, peaks from the record)", shape)
+    if not limits:
+        return na(name, f"{_CANNOT}: no limit is given, so nothing was admitted to compare a peak against", shape)
+    unread: List[str] = []
+    lims = _read_all(limits, _read_limit, unread)
+    readings: Dict[str, List[Dict[str, Any]]] = {}
+    for pk in _read_all(peaks, _read_peak, unread):
+        readings.setdefault(pk["quantity"], []).append(pk)
+    comparisons = sum(max(1, len(readings.get(lim["quantity"], ()))) for lim in lims)
+    if comparisons > _MAX_COMPARISONS:
+        return na(name, f"{_CANNOT}: {comparisons} comparisons are asked and one step answers at most "
+                        f"{_MAX_COMPARISONS}; send fewer limits or peaks in each step",
+                  {"need": f"at most {_MAX_COMPARISONS} comparisons in one step", "example": _PEAK_EXAMPLE})
+    answers: List[Dict[str, Any]] = []
+    compared: List[VerifierResult] = []
+    for lim in lims:
+        mine = readings.get(lim["quantity"])
+        if not mine:
+            answers.append({"quantity": lim["quantity"], "bound": lim["bound"], "answer": _CANNOT,
+                            "compared": {"peak": None, "limit": lim["value"], "unit": lim["unit"]},
+                            "reason": "no peak that can be read is given for this quantity"})
+            continue
+        for pk in mine:
+            answer, result = _peak_against_limit(name, lim, pk)
+            answers.append(answer)
+            if result is not None:
+                compared.append(result)
+    count = {a: sum(1 for x in answers if x["answer"] == a) for a in (_INSIDE, _OUTSIDE, _CANNOT)}
+    data = {"answers": answers, "inside": count[_INSIDE], "outside": count[_OUTSIDE],
+            "cannot_determine": count[_CANNOT], "unread_entries": unread[:_MAX_NOTES], "unread_count": len(unread),
+            "peaks_without_a_limit": sorted(set(readings) - {lim["quantity"] for lim in lims}), "rule": _PEAK_RULE}
+    why = [f"{x['quantity']} ({x['bound']}): {x['reason']}" for x in answers if x["answer"] == _CANNOT] + unread
+    if why:
+        more = f"; and {len(why) - _MAX_NOTES} more" if len(why) > _MAX_NOTES else ""
+        data["need"] = f"{_PEAK_NEED}. Open: " + "; ".join(why[:_MAX_NOTES]) + more
+        data["example"] = _PEAK_EXAMPLE
+    if why and not count[_OUTSIDE]:
+        rest = f"; and {len(why) - 3} more" if len(why) > 3 else ""
+        return na(name, f"{_CANNOT}: " + "; ".join(why[:3]) + rest, data)
+    # every comparison made is inside, or at least one is outside: a counterexample outranks what could not be read
+    return merge_checks(name, compared, data)
+
+
+def verify_peaks_within_limits(spec: Dict[str, Any]) -> VerifierResult:
+    """Each measured peak against the limit admitted for it: `limits` from a window, `peaks` from its record
+    (docs/WINDOW_AND_RECORD.md). CONFIRMED when every limit has a reading and every reading is inside; MISMATCH
+    when any reading is outside, with the two numbers; NOT_APPLICABLE, with the reason, when anything cannot be
+    determined and nothing is outside. `data.answers` holds one answer per comparison."""
+    return _peaks_within_limits("manufacturing.peaks_within_limits", spec.get("limits"), spec.get("peaks"))
+
+
 _RULES = [
     (lambda mv: ("dpmo" in mv and "claimed_sigma" in mv), verify_sigma_level),
     (lambda mv: (all(k in mv for k in ("mean", "sigma", "claimed_ucl", "claimed_lcl"))), verify_spc_control_limits),
     (lambda mv: (all(k in mv for k in ("usl", "lsl", "process_mean", "process_sigma", "claimed_cp_capable"))), verify_process_capability),
     (lambda mv: ("tolerances" in mv and "claimed_rss" in mv), verify_tolerance_stack_rss),
+    # either list alone still fires, so the answer names the one that is missing
+    (lambda mv: isinstance(mv, dict) and ("limits" in mv or "peaks" in mv), verify_peaks_within_limits),
 ]
 
 

@@ -1491,6 +1491,58 @@ _LOGIC_VERDICT = re.compile(
     r"(?P<kind>tautolog(?:y|ical)|contradiction|contradictory|(?P<un>un)?satisfiable)\b", re.I)
 
 
+# ── THE WHOLE CLAUSE (2026-12-03) ─────────────────────────────────────────────────────────────────
+# _LOGIC_TRAIL and _LOGIC_HEAD take the longest run of tokens this reader KNOWS beside the verdict or relation
+# word. When the clause holds a connective it does not know ("P xor Q", "P ∨ ¬P", "P iff Q") that run is only a
+# PIECE of the clause, and the piece was checked as if it were the whole: "P xor Q is equivalent to Q" was read
+# as 'q' === 'q' and held. A sort is right only when its output holds every item it was given, so a claim is kept
+# only when the piece that was read IS the clause:
+#   left   between the start of the sentence and the piece stands nothing, or a lead-in from a short closed list,
+#          or words that govern the claim and hold nothing of a formula ("it is not the case that": the audit
+#          declines such a claim as governed, exactly as before, so it is never checked as asserted);
+#   right  a piece that ends in a formula is followed by the end of the sentence, a comma, a colon, or "in
+#          classical logic";
+#   rest   what remains of the sentence holds no letter or symbol that could belong to a formula.
+# A sentence ends at . ! ? ; (and, to the left of the piece, at a colon), at a blank line, or at a new list item.
+# A line break alone ends nothing: pasted text wraps. A full stop beside a formula that stands alone ("P . Q")
+# is a connective in some notations, so it ends nothing either. Anything else is not extracted: a miss stays a
+# miss, and two logic claims in one sentence are both left unread.
+_CLAUSE_ITEM = r"\r?\n[ \t]*(?:[-*•–]|\(?[0-9a-z]{1,3}[.)])[ \t]+"
+_CLAUSE_PARA = r"\r?\n[ \t]*\r?\n"
+_CLAUSE_OPEN = re.compile(r"[.!?;:]|" + _CLAUSE_PARA + "|" + _CLAUSE_ITEM)      # where a sentence may begin
+_CLAUSE_SHUT = re.compile(r"[.!?;]|" + _CLAUSE_PARA + "|" + _CLAUSE_ITEM)       # where it may end
+_CLAUSE_LEAD = re.compile(
+    r"(?:[-*•–]\s*|\(?[0-9a-z]{1,3}\)\s*)?"
+    r"(?:(?:so|thus|hence|therefore|clearly|obviously|note\s+that|recall\s+that|"
+    r"in\s+(?:classical|propositional)\s+logic|"
+    r"(?:the|this)\s+(?:formula|statement|proposition|sentence|expression|claim))\s*,?\s*)*", re.I)
+_CLAUSE_TAIL = re.compile(r"\s*(?:$|[,:]|in\s+(?:classical|propositional)\s+logic\b)", re.I)
+_FORMULA_ONLY = re.compile(r"(?:(?:(?i:\b(?:and|or|not|implies|then)\b)|\b[B-HJ-Z]\b|[()])\s*)+")
+_FORMULA_MATERIAL = re.compile(r"\b[B-HJ-Z]\b|[¬∧∨→↔⊕≡⊢⊨⊃⊻∀∃□◇]|<->|->|<=>|=>")
+
+
+def _clause_is_whole(text: str, start: int, end: int, ends_in_formula: bool) -> bool:
+    """True when text[start:end], the piece that was read, is the whole of its clause (THE WHOLE CLAUSE above)."""
+    before, cut, prev = text[:start], 0, 0
+    for b in _CLAUSE_OPEN.finditer(before):
+        if not _FORMULA_ONLY.fullmatch(before[prev:b.start()].strip()):
+            cut = b.end()
+        prev = b.end()
+    lead = before[cut:].strip()
+    if not _CLAUSE_LEAD.fullmatch(lead) and not (_GOV_BEFORE.search(lead) and not _FORMULA_MATERIAL.search(lead)):
+        return False
+    after, rest = text[end:], None
+    for b in _CLAUSE_SHUT.finditer(after):
+        nxt = _CLAUSE_SHUT.search(after, b.end())
+        if not _FORMULA_ONLY.fullmatch(after[b.end():nxt.start() if nxt else len(after)].strip()):
+            rest = after[:b.start()]
+            break
+    rest = after if rest is None else rest
+    if ends_in_formula and not _CLAUSE_TAIL.match(rest):
+        return False
+    return not _FORMULA_MATERIAL.search(rest)
+
+
 def _prop_tokens(clause: str):
     """Tokenize a propositional clause; None if any non-propositional text sits between tokens."""
     toks: List[str] = []
@@ -1598,7 +1650,7 @@ def _x_propositional_logic(text: str):
         if not tm:
             continue
         parsed = _parse_prop(tm.group(0).strip())
-        if not parsed:
+        if not parsed or not _clause_is_whole(text, tm.start(), vm.end(), False):
             continue
         formula, variables = parsed
         negated = bool(vm.group("neg"))
@@ -1698,7 +1750,7 @@ def _x_logic_relations(text: str):
         if not tm or not hm:
             continue
         pa, pb = _parse_prop(tm.group(0).strip()), _parse_prop(hm.group(0).strip())
-        if not pa or not pb:
+        if not pa or not pb or not _clause_is_whole(text, tm.start(), m.end() + hm.end(), True):
             continue
         quote = re.sub(r"\s+", " ", tm.group(0).strip() + " " + text[m.start():m.end()].strip() + " " + hm.group(0).strip())[:160]
         out.append((quote, "formal_logic",
@@ -1710,12 +1762,45 @@ def _x_logic_relations(text: str):
         if not tm or not hm:
             continue
         pa, pb = _parse_prop(tm.group(0).strip()), _parse_prop(hm.group(0).strip())
-        if not pa or not pb:
+        if not pa or not pb or not _clause_is_whole(text, tm.start(), m.end() + hm.end(), True):
             continue
         quote = re.sub(r"\s+", " ", tm.group(0).strip() + " " + text[m.start():m.end()].strip() + " " + hm.group(0).strip())[:160]
         out.append((quote, "formal_logic",
                     {"LOGIC_VERIFY": {"variables": sorted(set(pa[1]) | set(pb[1])), "premises": [pa[0]], "conclusion": pb[0],
                                       "claimed_entailment": not bool(m.group("neg"))}}))
+    return out
+
+
+_LOGIC_UNREAD_NOTE = ("Seen and not read as logic: {}. A clause is read only when it is whole: single capital "
+                      "letters (not A or I) joined by not, and, or, implies, then, with parentheses, one claim to "
+                      "a sentence. Send any other formula as a packet to formal_logic (find_verifier gives its shape).")
+
+
+def _logic_unread(text: str) -> List[str]:
+    """The sentences where a logic claim was seen and not read, because the piece that parses is not the whole
+    clause (THE WHOLE CLAUSE). Only where the part left out holds formula material, so an ordinary sentence
+    ("plan B is a contradiction in terms") is never called logic. It feeds the audit's note and changes no verdict."""
+    spans = []
+    for vm in _LOGIC_VERDICT.finditer(text):
+        tm = _LOGIC_TRAIL.search(text[:vm.start()])
+        if tm and _parse_prop(tm.group(0).strip()):
+            spans.append((tm.start(), vm.end(), False))
+    for rel in (_LOGIC_EQUIV, _LOGIC_ENTAIL):
+        for m in rel.finditer(text):
+            tm, hm = _LOGIC_TRAIL.search(text[:m.start()]), _LOGIC_HEAD.match(text[m.end():])
+            if tm and hm and _parse_prop(tm.group(0).strip()) and _parse_prop(hm.group(0).strip()):
+                spans.append((tm.start(), m.end() + hm.end(), True))
+    out: List[str] = []
+    for start, end, formula_end in sorted(spans):
+        if _clause_is_whole(text, start, end, formula_end):
+            continue
+        lo = max((b.end() for b in _CLAUSE_SHUT.finditer(text, 0, start)), default=0)
+        shut = _CLAUSE_SHUT.search(text, end)
+        hi = shut.start() if shut else len(text)
+        if _FORMULA_MATERIAL.search(text[lo:start]) or _FORMULA_MATERIAL.search(text[end:hi]):
+            sentence = re.sub(r"\s+", " ", text[lo:hi]).strip()[:160]
+            if sentence and sentence not in out:
+                out.append(sentence)
     return out
 
 
@@ -3855,11 +3940,14 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
     text = (text or "")[:MAX_TEXT]
     plain, bold = _without_bold(text)
     steps = _read(plain)
+    unread = _logic_unread(plain)
+    unread_note = _LOGIC_UNREAD_NOTE.format("; ".join(f"'{x}'" for x in unread[:3])) if unread else ""
     if not steps:
         return {"claims_found": 0, "results": [], "verdict": "NOTHING_TO_CHECK",
                 "note": ("No unambiguously checkable claim was found. The auditor extracts only "
                          "certain patterns (sums, percentages, pay, interest, dates, labels) — "
-                         "it would rather miss a claim than check the wrong one.")}
+                         "it would rather miss a claim than check the wrong one."
+                         + (" " + unread_note if unread_note else ""))}
     compose_uses(steps, plain)
     norm, locate = _norm_pos(plain)
     governed = []
@@ -3942,6 +4030,8 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
         note += "Not checked: " + "; ".join(f"'{x}'" for x in leftover[:4]) + ". "
     if governed:
         note += "Declined (governed, not asserted plainly): " + "; ".join(f"'{s_['claim']}'" for s_ in governed[:4]) + ". "
+    if unread_note:
+        note += unread_note + " "
     note += "Every claim shows its source quote; nothing was generated."
     out: Dict[str, Any] = {
         "claims_found": len(steps), "held": held,

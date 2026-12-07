@@ -432,4 +432,40 @@ def validate_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return problems
 
 
-__all__ = ["schema_for", "validate_steps", "by_law"]
+# ── what a document, a step and a packet are read as (2026-12-03: the whole request, one level down) ──────
+# A document and a step are read by a closed set of keys (compose.seal_document, derivation.verify_derivation);
+# tests/test_whole_request.py runs both on recording dicts so the sets cannot drift from the code. A packet has
+# no closed set: its fields are whatever the domain's checks read, and `_analyse` casts that net wide. So for
+# a packet this module only NOMINATES: the keys no check of the domain names. Whether such a key had no effect
+# is measured by the caller, which re-runs the step without it (mcp.server._not_used).
+DOCUMENT_KEYS = ("title", "steps", "parents", "text")
+STEP_KEYS = ("id", "domain", "spec", "uses", "bind", "claim", "label")
+# carried as a label or a note at any level, never read by a check, and said so in the reply's own words
+ANNOTATIONS = ("note", "label", "id", "claim", "source", "ref", "title", "text", "summary", "description")
+
+
+def _rides_along(key: Any) -> bool:
+    return key in ANNOTATIONS or str(key).endswith("_as_written")        # the second: written in by the extractor
+
+
+def stray_fields(step: Any) -> Dict[str, List[str]]:
+    """The keys of one step's spec that no check of its domain names, by where they sit: "" for a key beside
+    the packet, the artifact key for a field inside it. One level only: a field nested deeper is not looked at,
+    and neither are a math form's params. Empty when there is none."""
+    if not isinstance(step, dict) or not isinstance(step.get("spec"), dict):
+        return {}
+    d, spec = str(step.get("domain") or "").lower(), step["spec"]
+    mod = None if d in ("mathematics", "math", "") and "MATH_VERIFY" not in spec else _module_for(d)
+    a = _analyse(mod) if mod else {"fields": [], "artifact_keys": [], "artifact_key": None}
+    if not mod and "mode" not in spec:
+        return {}                                   # no verifier and no math form: nothing to judge a key by
+    known = set(a["fields"]) | {"mode", "params"}
+    keys_all = a.get("artifact_keys") or ([a["artifact_key"]] if a["artifact_key"] else [])
+    found = {"": [str(k) for k in spec if k not in keys_all and k not in known and not _rides_along(k)]}
+    for key in keys_all:
+        if isinstance(spec.get(key), dict):
+            found[key] = [str(k) for k in spec[key] if k not in known and not _rides_along(k)]
+    return {where: keys for where, keys in found.items() if keys}
+
+
+__all__ = ["schema_for", "validate_steps", "by_law", "stray_fields", "DOCUMENT_KEYS", "STEP_KEYS", "ANNOTATIONS"]

@@ -37,6 +37,13 @@
    every time. A test that needs a set instant puts its own reading in clock._read (monkeypatch).
    tests/test_the_time_is_stated.py pins that the reading replaced here is the host's own, and that this rule
    is in force.
+
+5. The heavy libraries are loaded before the first test. Used as a library, a read runs on a thread the engine
+   waits on for its window (derivation._VERIFY_TIMEOUT_S, 8 seconds) and then reads SYSTEM_ERROR, and the first
+   read that needs sympy, numpy or scipy paid their import inside that window. On 2026-12-05 the first
+   mathematics read of tests/test_stated_window.py read red once, right after a long run, and passed in ten
+   runs after (the timeout is inferred: the run's output was not kept). The server pays these imports at boot,
+   outside any window (cells preload them, derivation.warm()); the suite now does the same, once, here.
 """
 from __future__ import annotations
 
@@ -180,6 +187,20 @@ def _install_ticking_clock() -> None:
 
 
 _install_ticking_clock()
+
+
+# ── 5. the heavy libraries are loaded before the first test ─────────────────────────────────────────────
+HEAVY_BEFORE_ANY_TEST: tuple = ()     # the heavy libraries loaded when this file was done, before any test
+
+
+def _warm_heavy_libraries() -> None:
+    global HEAVY_BEFORE_ANY_TEST
+    from concordance import derivation
+    derivation.warm()
+    HEAVY_BEFORE_ANY_TEST = tuple(lib for lib in derivation._HEAVY_LIBS if lib in sys.modules)
+
+
+_warm_heavy_libraries()
 
 
 def pytest_unconfigure(config):

@@ -334,6 +334,9 @@ def route(method: str, path: str, query: Dict[str, Any], body: Dict[str, Any], h
         name = path.strip("/")
         if name in ("verify", "discern", "audit", "scribe"):
             args = dict(body)
+            refusal = _mcp.check_arguments(name, args)          # judged as sent, before ?seal is folded in
+            if refusal:
+                return _json(400, dict(refusal, code="INVALID_SPEC", remedy=_mcp.ERROR_CODES["INVALID_SPEC"]))
             if name in ("verify", "audit"):
                 args["seal"] = seal_on and args.get("seal", True) is not False
             try:

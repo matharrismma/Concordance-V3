@@ -4,6 +4,15 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- The music module's docstring lists its nine chord and key checks (`chord_of_notes` to `notes_to_chord_in_key`)
+  with the fields each reads, and every example packet there holds. `docs/schemas.json` is regenerated from the code
+  (`tools/schema_gen.py`). Last made on 2026-10-23, it listed names the checks use inside themselves as packet
+  fields (`diff`, `actual_db`); it now lists the fields each check reads, with the laws, meanings and units the live
+  schema already gave, for the same 78 domains.
+- The suite loads sympy, numpy and scipy before its first test (`tests/conftest.py`, part 5), as the server does at
+  boot. Used as a library, a read runs on a thread the engine waits on for 8 seconds, and the first read that needed
+  them paid their import inside that window: on 2026-12-05 one mathematics read of `tests/test_stated_window.py`
+  read red once after a long run and passed in ten runs after. `tests/test_heavy_libraries_loaded_first.py` (2).
 - Where a formula holds, when the asking cannot show it: the rest of the range audit of 2026-12-02. Some formulas
   hold only under a condition the packet does not carry: the ideal gas law for a gas far from condensing, F = m a far
   below the speed of light, Hooke's law below the elastic limit, the deep-water wave speed in water deeper than half a
@@ -1024,6 +1033,100 @@ and the receipt format. See `docs/VERSIONING.md`.
   the reader reads no gain or capacitance from a sentence; no benchmark case reaches the three checks (a golden
   pair grows the cited 1,796, so `tools/unreached.py` lists them with that reason and they join at the next
   benchmark version); the older checks in `electrical.py` and `geometry.py` keep their flat floors.
+- The superheterodyne's own arithmetic: five electrical checks. A transistor radio moves every station to one fixed
+  intermediate frequency (IF) by mixing it with a local oscillator one IF away, and filters there; the price is the
+  image, two IFs away, which converts to the same IF and cannot be told from the wanted station afterwards. The engine
+  checked Ohm's law and a Smith chart and nothing a receiver's design rests on. `electrical.local_oscillator`
+  (f_signal + f_IF with the oscillator above, f_signal - f_IF below: 660 kHz through 455 kHz is 1115 kHz) and
+  `image_frequency` (f_signal + 2 f_IF or - 2 f_IF: 1570 kHz) each refuse the other's value with that said, and the
+  value from the other side of the signal likewise. `image_share_in_band` (max(0, 1 - 2 f_IF / (f_high - f_low)), a
+  fraction, the same above or below: over 540-1600 kHz a 455 kHz IF leaves 14.2% of the dial with its image inside the
+  band and a 262 kHz IF 50.6%; a claim that counts one IF for two is refused with that said, and a percent is refused
+  as not a fraction). `tuning_capacitance_ratio` ((f_high / f_low)^2: 8.78 to 1 for a 2.96 to 1 range; the frequency
+  ratio named as the capacitance ratio is refused with that said) and `loaded_q` (f_0 / bandwidth: 45.5 for 10 kHz at
+  455 kHz; the inverse is refused with that said). Each claim is judged by band() at its default window, or at the
+  window its own literal earns (`claimed_literal`, `hedged`). `tests/test_radio_checks.py` (41). No benchmark case
+  reaches them, for the reason the fiber checks gave: a golden pair grows the cited 1,796, so `tools/unreached.py`
+  lists each with that reason and they join at the next benchmark version. `docs/schemas.json` is left as it was; the
+  live schema is derived from the code and takes the new fields (pinned in the tests).
+- Each measured peak against its admitted limit: `manufacturing.peaks_within_limits`, one part of the checker
+  `docs/WINDOW_AND_RECORD.md` describes (section 6; the page now says so in 6.1). It takes a window's `limits` and its
+  record's `peaks` and compares every reading listed for a quantity with every limit on it through bound(), exactly:
+  no tolerance, no unit conversion, and a peak equal to its limit is inside. All inside reads HOLDS; any outside reads
+  BROKEN with the two numbers; anything that cannot be determined, with nothing outside, reads INCOMPLETE and says
+  why (a limit with no reading, units that differ, a number that is missing, not finite, text, true/false or an
+  integer past 2**53, an entry that is not an object, more than 256 comparisons). None of those is an ERROR, because
+  an ERROR reads as a fault of the engine and each is the caller's to mend. Each comparison travels out as a band in
+  the step's refutations, and what is still needed as the trail's guidance, since a step's data does not travel.
+  bound() reads how close a value is to its limit as a ratio, which is a share only where the limit is positive and
+  the reading is not negative: for a bound below zero it read a joint held at -30 against a minimum of -45 as 150%
+  spent, on a result that is inside. This check states no share there; bound() itself is unchanged. It reads no
+  chain, seal or state, and nothing checks that the limits sent are the ones a window admitted. It lives in the
+  manufacturing module because a new domain needs a golden pair, which grows the cited 1,796: so
+  `tools/unreached.py` lists it with that reason and it joins at the next benchmark version.
+  `tests/test_peaks_within_limits.py` (51). `docs/schemas.json` is left as it was; the live schema is derived from
+  the code and takes the two fields (pinned in the tests).
+- The whole request: a call is answered only when every part of it is one the tool handles. Until now the server
+  read the arguments it knew and said nothing of the rest. On main, of 166 valid calls each given one argument
+  the tool's schema does not declare, 165 came back exactly as the call without it (the one that differed echoed
+  `domain` beside a plain claim as `domain_hint` and did not use it); of the 6 pairs of verify's four forms sent in
+  one call, 6 were answered as one form alone, so a false plain claim beside a true step read HOLDS;
+  `seal: "false"` sealed; steps sent as a JSON string, or nothing sent at all, read SYSTEM_ERROR, which blames
+  the verifier. The law is the tool's own schema in `tool_registry`, which already publishes
+  `additionalProperties: false`: every argument sent is one the schema declares, of the JSON type it declares
+  (and, for `mode`, in its list); every argument the schema requires is sent; `verify` is sent exactly one form
+  (claim, or steps, or mode with params, or document; a form sent with nothing in it is not a second form, and
+  sent alone it is still answered by verify itself, as `tools/mc_fuzz.py` requires of a blank claim); a null is an
+  argument not sent. A call that breaks it is not answered: nothing is computed and nothing is sealed, and the
+  reply (code `INVALID_SPEC`; HTTP 400 on the POST routes) names every such part in `detail`, with `taken_by`
+  listing the tools that do take that argument and `available` listing what this tool takes. An unknown tool name
+  is answered with the tool names. One check, `mcp.server.check_arguments`, called by the dispatcher every route
+  uses (MCP, HTTP, the command line) and by the HTTP route before `?seal` is folded in.
+  `tests/test_whole_request.py`: the 166 calls and the 6 pairs above are all refused and named, the 11 valid
+  calls are answered, 17 calls with a null are answered as the call without it, a refused call reaches no
+  component (each armed to raise, and each valid call shown to reach one) and writes no seal.
+  The price: a caller that sent an extra argument the tool never read, a plain `claim` beside `steps` as a label,
+  or `domain` beside a claim is now refused and told why, where before it got an answer.
+  One level down, inside `steps` and `document`, the published schema sets no rule (a step is an object), so
+  nothing is refused there: the verdict stands on what was read and the reply names what was not, in `not_used`,
+  put beside the record after the seal and never inside it. Before, a key on a step and a field in a packet
+  that nothing reads were dropped with nothing said in all 172 golden packets of the 86 domains (only the packet's
+  hash moved). A document is read as `title, steps, parents, text` and a step as
+  `id, domain, spec, uses, bind, claim, label` (`schema.DOCUMENT_KEYS`, `schema.STEP_KEYS`, pinned by running
+  the composer and the derivation on dicts that record every key asked of them); any other key is named. A packet
+  has no closed set, so a field is named only on two grounds together: no check of the domain names it
+  (`schema.stray_fields`), and the step's own check, run again without it, gives the same result. The second
+  ground is needed: `tolerance` is in no string of `public_finance`'s module, yet its check reads it, and it is
+  not named there while it is in `acoustics`. Labels and notes (`schema.ANNOTATIONS`) and the extractor's
+  `*_as_written` ride along unnamed. A clean packet nominates nothing and is never run twice (none of the 172
+  golden packets carries a field outside its domain's net); a step that binds from another is not run again,
+  one call runs again at most 16 steps and lists the rest as untested. A second run that gives out (an error, or
+  out of time) settles nothing: two such runs are equal to each other, so the step is listed as unsettled and no
+  field of it is named (a decline is the check's own answer and does count). In the same test file (425 in all): in
+  each of the 86 domains a stray key on the step, beside the packet and inside it is named and the verdict is
+  the clean call's; a call with a stray key on a step seals the record the clean call seals (the same hash); a
+  document refused for a parent not held carries no names.
+  Not touched: fields nested deeper inside a packet, a math form's `params`, and the steps inside `scribe`'s
+  `packets` are not looked at; `discern` still sends every text with no checkable claim to `find_verifier`. The
+  tool descriptions, the schemas and `docs/schemas.json` are as they were; no benchmark case changes.
+- The whole clause: the plain-text logic reader no longer checks a piece of a clause as if it were the clause. It
+  takes the longest run of tokens it knows (single capital letters, not, and, or, implies, then, parentheses) beside
+  "is a tautology / a contradiction / satisfiable", "is equivalent to" or "entails". Where the clause held a connective
+  it does not know, that run was only a piece, and the piece was checked alone: "P xor Q is equivalent to Q" was read
+  as 'q' === 'q' and HELD, "P ∨ ¬P is a tautology" was read as 'p' and BROKEN, and "Plan B is a contradiction in
+  terms" was read as the formula 'b'. A claim is now kept only when the piece read is the clause: nothing stands
+  between the start of its sentence and the piece but a lead-in from a short closed list ("the formula", "clearly",
+  "so", "in classical logic", ...) or words that govern it (the audit declines those as governed, as before); a piece
+  that ends in a formula is followed by the end of the sentence, a comma, a colon or "in classical logic"; and the rest
+  of the sentence holds no letter or symbol that could belong to a formula. A sentence ends at . ! ? ; at a blank line
+  or at a new list item; a line break alone ends nothing, and neither does a full stop beside a bare formula ("P . Q").
+  The audit's note now names a logic sentence it saw and did not read, with the way in (a packet to formal_logic).
+  Measured by `tests/test_whole_clause.py` (323) on sentences generated from formulas whose answers an oracle in that
+  file computes: the 32 in known words are all still read and answered rightly, and none of the 226 with a connective
+  or notation the reader does not know yields a logic claim. The price: a sentence with a lead-in off the list, two
+  logic claims in one sentence, or a stray capital letter after the claim ("see Theorem B") is left unread. Not
+  touched: the syllogism check still does not read the conclusion's terms, and a bare chain "P implies Q implies R"
+  is still grouped to the left. No benchmark case changes; `docs/schemas.json` is as it was.
 - Fiber timing, the hollow core and the OTDR: nine photonics checks. A hollow-core fiber carries light in air (group
   index about 1.003 against 1.468 in silica), which total internal reflection cannot hold - `optics.critical_angle`
   reads an air core BROKEN, "no TIR" - and the engine had no check for what does. `photonics.propagation_delay`

@@ -46,6 +46,11 @@ CONSUMERS: Set[str] = {
     "electrical.py:verify_miller_input_capacitance:over",     # above the ceiling the open-circuit gain sets
     "electrical.py:verify_miller_input_capacitance:under",    # below the floor with no gain at all
     "electrical.py:verify_reflection_coefficient:merged",
+    "electrical.py:verify_local_oscillator:r",          # a MISMATCH that IS the image or the other side says so; else passed through
+    "electrical.py:verify_image_frequency:r",           # a MISMATCH that IS the oscillator or the other side says so; else passed through
+    "electrical.py:verify_image_share_in_band:r",       # a MISMATCH that counts one IF for two says so; else passed through
+    "electrical.py:verify_tuning_capacitance_ratio:r",  # a MISMATCH that IS the frequency ratio says so; else passed through
+    "electrical.py:verify_loaded_q:r",                  # a MISMATCH that IS the inverse says so; else passed through
     "elliptic_curves.py:verify_l_value:b",
     "ephemeris.py:verify_sunrise_sunset:merged",
     "finance.py:verify_compound_interest:first",       # judged once more, either way (base.judged_again)
@@ -62,6 +67,7 @@ CONSUMERS: Set[str] = {
     "history_chronology.py:verify_year_arithmetic:r",
     "linear_algebra.py:_array_bands:m",
     "linguistics.py:verify_word_count:r",
+    "manufacturing.py:_peak_against_limit:r",      # inside or outside by its status; anything else stays undetermined
     "mathematics.py:run:r",
     "mathematics.py:verify_equality:bd",
     "mathematics.py:verify_numeric:bd",
