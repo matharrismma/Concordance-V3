@@ -43,6 +43,11 @@ def _stand_ins():
     D._VERIFY_TIMEOUT_S = WINDOW_S
     D._MATH_MODES["hold"] = lock_holder.hold
     D._MATH_MODES["quick"] = lock_holder.quick
+    # A mode the tool handles is one a call may name: since the whole request (2026-12-07) /verify refuses a mode its
+    # published schema does not list, so a stand-in is listed there too, in this child process and nowhere else.
+    from concordance import tool_registry
+    modes = tool_registry.BY_NAME["verify"].schema["properties"]["mode"]["enum"]
+    modes.extend(m for m in ("hold", "quick") if m not in modes)
     return D
 
 
