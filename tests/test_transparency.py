@@ -201,13 +201,15 @@ def test_reference_verifier_is_independent_and_catches_tampering(issuer, tmp_pat
     assert "concordance" not in script.read_text().replace("Concordance", "").replace("concordance.", "")  # no import
     good = tmp_path / "good.json"
     good.write_text(json.dumps(fetched))
-    r = subprocess.run([sys.executable, "-I", str(script), str(good), "--offline"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(script), str(good), "--offline"], capture_output=True,
+                       encoding="utf-8")    # the report prints a dash: one encoding both ways, on any platform
     assert r.returncode == 0, r.stdout + r.stderr
     assert "HASH       ok" in r.stdout and "SIGNATURE  ok" in r.stdout and "LOG        —" in r.stdout
     bad = dict(fetched)
     bad["verdict"] = "BROKEN"
     (tmp_path / "bad.json").write_text(json.dumps(bad))
-    r = subprocess.run([sys.executable, "-I", str(script), str(tmp_path / "bad.json"), "--offline"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(script), str(tmp_path / "bad.json"), "--offline"],
+                       capture_output=True, encoding="utf-8")
     assert r.returncode == 1 and "HASH       FAIL" in r.stdout
 
 
