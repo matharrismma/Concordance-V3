@@ -26,7 +26,7 @@ from fractions import Fraction
 from keyword import iskeyword
 from typing import Any, Dict, List, Optional
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks
-from .base import held_in_range, outside_range  # a formula's verdict only inside its range
+from .base import held_in_range, outside_range, where_it_holds  # a formula's verdict only inside its range
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from .mathematics import ExpressionRefused, parse_expression  # the one way a text reaches sympy
 from . import product_law as _law  # one law behind every value that is a product of powers
@@ -307,7 +307,8 @@ def verify_newtons_second_law(spec: Dict[str, Any]) -> VerifierResult:
         "formula": "F = m × a",
         "source": "Newton's second law (definition of force)",
     }
-    return band(name, actual_F, Ff, threshold, "force_N", data, unit="N")
+    return where_it_holds(band(name, actual_F, Ff, threshold, "force_N", data, unit="N"),
+                          "By Newton's second law, for a body of constant mass moving far slower than light.")
 
 
 _KINETIC_ENERGY = _law.Form(Fraction(1, 2), ("mass_kg", 1), ("velocity_m_per_s", 1), ("velocity_m_per_s", 1))

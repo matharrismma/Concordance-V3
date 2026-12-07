@@ -4,6 +4,28 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- Where a formula holds, when the asking cannot show it: the rest of the range audit of 2026-12-02. Some formulas
+  hold only under a condition the packet does not carry: the ideal gas law for a gas far from condensing, F = m a far
+  below the speed of light, Hooke's law below the elastic limit, the deep-water wave speed in water deeper than half a
+  wavelength. Such a check cannot tell whether a claim is inside, so it keeps its verdict and now says what the verdict
+  is by and where that holds (`where_it_holds` in `verifiers/base.py`), as `medicine.drug_dosage` says it judges
+  arithmetic only. The sentence follows a confirmation's or a refutation's detail and is kept in `data["scope"]`; the
+  status and every other field are as they were. Thirteen checks: ideal gas law, specific heat, entropy change,
+  Clausius-Clapeyron, Manning, Darcy, the rational method, Dulong-Petit, deep-water wave speed, Kepler's third law,
+  Newton's second law, Hooke's law both ways (sigma = F / A defines the stress and says nothing more), thermal
+  expansion; and Tanaka's maximum heart rate and the zone built on it say one person scatters about 10 beats/min
+  around the average (Tanaka, Monahan & Seals, J Am Coll Cardiol 2001;37:153-6). Where the asking does show the
+  formula past its range, there is no verdict, with the reason (`outside_range`): Clausius-Clapeyron where it gives
+  no temperature at all (was ERROR); Tanaka's maximum and the zone under 18, an equation for adults checked in a
+  laboratory study of ages 18 to 81; Bragg's law where n lambda / (2d) passes 1 (was ERROR); a grating order past
+  grazing (was a bare NOT_APPLICABLE whose reason the door dropped). Left as they are: `hydrology.bernoulli_head`
+  sums the terms that define total head; the p-value checks recompute the test the asking names; `energy.efficiency`
+  above 1 is an impossible input, not a range. Measured by asking the 17 checks a fixed grid of 5,314 askings before
+  and after: 4,639 keep their status and data exactly, with the sentence added; 225 are byte for byte as they were;
+  450 are new declines with reasons (230 heart-rate askings under 18 that had a verdict, 184 that were ERROR, 36 that
+  dropped their reason); none changed in any other way. The benchmark is as it was, 1,796 of 1,796, and
+  `benchmark.json` is unchanged. Tests: tests/test_where_it_holds.py; 37 defects planted one at a time in the new
+  code (the helper, each sentence, each guard at its edge) all fail it.
 - A formula's verdict only inside the range where the formula holds. A check recomputes a claim with a formula, and a
   formula holds over a range: the classical kinetic energy while a body is slow beside light, a small-angle form
   while the angle is small, a fit over the people it was fit to. Outside that range a check answered as surely as

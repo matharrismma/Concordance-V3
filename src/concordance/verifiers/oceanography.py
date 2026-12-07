@@ -35,7 +35,7 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
-from .base import outside_range  # a formula's verdict only inside its range
+from .base import outside_range, where_it_holds  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 
 # Physical constants
@@ -155,7 +155,9 @@ def verify_deep_water_wave_speed(spec: Dict[str, Any]) -> VerifierResult:
             "wavelength_m": lamf, "g_m_s2": _G,
             "diff": diff,
             "note": "valid for deep water only (depth > λ/2)"}
-    return band(name, actual, c, threshold, "wave_speed_m_per_s", data, unit="m/s")
+    return where_it_holds(band(name, actual, c, threshold, "wave_speed_m_per_s", data, unit="m/s"),
+                          "By the deep-water formula, which holds only where the water is deeper than about half the "
+                          "wavelength.")
 
 
 def verify_tidal_range_classification(spec: Dict[str, Any]) -> VerifierResult:

@@ -47,6 +47,18 @@ from typing import Any, Dict, List, Optional
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
 from .base import dispatch  # declarative run() driver
+from .base import outside_range, where_it_holds  # a formula's verdict only inside its range
+
+# Tanaka, Monahan & Seals, J Am Coll Cardiol 2001;37:153-6: 208 - 0.7 x age, from a meta-analysis of studies of
+# adults, cross-checked in a laboratory study of 514 healthy subjects aged 18 to 81, with individual values scattered
+# about the line by an SD of about 10 beats/min.
+_TANAKA = "Tanaka 2001 (208 - 0.7·age)"
+_TANAKA_ADULTS = ("it is an equation for adults, checked in a laboratory study of ages 18 to 81, and the age {age:g} "
+                  "is under 18")
+_TANAKA_SCATTER = ("Tanaka's equation gives the average maximum for healthy adults; one person's maximum scatters "
+                   "around it with a standard deviation of about 10 beats/min.")
+_TANAKA_ZONE = ("The zone is built on Tanaka's average maximum for healthy adults; one person's maximum scatters "
+                "around it with a standard deviation of about 10 beats/min.")
 
 
 # Public-domain reference MET values for common activities.
@@ -123,12 +135,15 @@ def verify_max_heart_rate(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, f"age and claimed_max_hr must be numeric")
     if a < 0 or a > 130:
         return error(name, f"age out of plausible range [0, 130], got {a}")
+    if a < 18:                          # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, _TANAKA_ADULTS.format(age=a), {"age_years": a, "claimed_max_hr": c},
+                             formula=_TANAKA)
     actual = 208.0 - 0.7 * a
     tol = clamp_tol(spec, "tolerance_bpm", 2.0)
     diff = abs(actual - c)
     data = {"diff_bpm": diff,
             "age_years": a, "formula": "Tanaka 2001 (208 - 0.7·age)"}
-    return band(name, actual, c, tol, "bpm", data, fmt="{:.1f}", unit="bpm")
+    return where_it_holds(band(name, actual, c, tol, "bpm", data, fmt="{:.1f}", unit="bpm"), _TANAKA_SCATTER)
 
 
 def verify_target_heart_rate_zone(spec: Dict[str, Any]) -> VerifierResult:
@@ -161,6 +176,10 @@ def verify_target_heart_rate_zone(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, f"intensity must be a fraction in [0, 1], got {il}, {ih}")
     if il > ih:
         return error(name, f"intensity_low ({il}) > intensity_high ({ih})")
+    if a < 18:                          # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, _TANAKA_ADULTS.format(age=a), {"age_years": a, "resting_hr": rest_v,
+                                                                  "claimed_zone_low_bpm": cl,
+                                                                  "claimed_zone_high_bpm": ch}, formula=_TANAKA)
     hrmax = 208.0 - 0.7 * a
     hrr = hrmax - rest_v
     actual_low = (hrr * il) + rest_v
@@ -170,7 +189,7 @@ def verify_target_heart_rate_zone(spec: Dict[str, Any]) -> VerifierResult:
             "intensity_low": il, "intensity_high": ih, "tolerance_bpm": tol}
     results = [band(name, actual_low, cl, tol, "low_bpm", data, fmt="{:.0f}", unit="bpm"),
                band(name, actual_high, ch, tol, "high_bpm", data, fmt="{:.0f}", unit="bpm")]
-    return merge_checks(name, results, data)
+    return where_it_holds(merge_checks(name, results, data), _TANAKA_ZONE)
 
 
 def verify_met_lookup(spec: Dict[str, Any]) -> VerifierResult:

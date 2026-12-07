@@ -46,6 +46,7 @@ from typing import Any, Dict, List
 
 from .base import VerifierResult, na, error, clamp_tol, band
 from .base import dispatch  # declarative run() driver
+from .base import outside_range, where_it_holds  # a formula's verdict only inside its range
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference)
 from . import thermal_scale as _thermal  # k_B-anchored Boltzmann entropy
 from . import molar_scale as _molar  # N_A-anchored gas constant R = N_A k_B
@@ -155,8 +156,10 @@ def verify_ideal_gas_law(spec: Dict[str, Any]) -> VerifierResult:
         "formula": formula,
         "PV_equals_nRT": True,
     }
-    return band(name, actual, claimed_f, threshold, mode, data,
-                unit={"pressure": "Pa", "volume": "m3", "temperature": "K"}[mode])
+    return where_it_holds(band(name, actual, claimed_f, threshold, mode, data,
+                               unit={"pressure": "Pa", "volume": "m3", "temperature": "K"}[mode]),
+                          "By the ideal gas law, which a real gas follows closely only at low pressure, well away from "
+                          "condensing.")
 
 
 def verify_specific_heat(spec: Dict[str, Any]) -> VerifierResult:
@@ -188,7 +191,9 @@ def verify_specific_heat(spec: Dict[str, Any]) -> VerifierResult:
         "diff": diff,
         "formula": "Q = m × c × ΔT",
     }
-    return band(name, actual, cl, threshold, "heat_J", data, unit="J")
+    return where_it_holds(band(name, actual, cl, threshold, "heat_J", data, unit="J"),
+                          "With the specific heat held constant, which holds over a span of temperature with no change "
+                          "of phase in it.")
 
 
 def verify_entropy_change(spec: Dict[str, Any]) -> VerifierResult:
@@ -219,7 +224,8 @@ def verify_entropy_change(spec: Dict[str, Any]) -> VerifierResult:
         "formula": "ΔS = Q / T",
         "process": "reversible",
     }
-    return band(name, actual, cl, threshold, "entropy_change_J_per_K", data, unit="J/K")
+    return where_it_holds(band(name, actual, cl, threshold, "entropy_change_J_per_K", data, unit="J/K"),
+                          "For heat taken in reversibly at one constant temperature.")
 
 
 def verify_clausius_clapeyron(spec: Dict[str, Any]) -> VerifierResult:
@@ -249,8 +255,12 @@ def verify_clausius_clapeyron(spec: Dict[str, Any]) -> VerifierResult:
     if Lf <= 0 or T1f <= 0 or P1f <= 0 or P2f <= 0:
         return error(name, "latent heat, temperatures, and pressures must be positive")
     inv_T2 = 1.0 / T1f - LS.level(P2f, P1f, k=_R / Lf, base=LS.E)
-    if inv_T2 <= 0:
-        return error(name, "inputs imply a non-physical (≤0 K) boiling point; check L / reference / pressure")
+    if inv_T2 <= 0:                     # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"at {P2f:,.6g} against {P1f:,.6g} at {T1f:g} K, with L = {Lf:,.6g} J/mol, it gives "
+                                   f"1/T = {inv_T2:.6g} 1/K, so no temperature: the pressure is past every boiling point "
+                                   f"the relation can describe", {"latent_heat_J_per_mol": Lf, "t_ref_K": T1f,
+                                                                  "p_ref": P1f, "pressure": P2f},
+                             formula="ln(P2/P1) = (L/R)(1/T1 − 1/T2)")
     T2_pred = 1.0 / inv_T2
     rel_tol = clamp_tol(spec, "tolerance_relative", 0.02)   # constant-L approximation
     abs_tol = clamp_tol(spec, "tolerance_absolute", 0.5)    # 0.5 K floor
@@ -264,7 +274,10 @@ def verify_clausius_clapeyron(spec: Dict[str, Any]) -> VerifierResult:
         "formula": "ln(P2/P1) = (L/R)(1/T1 − 1/T2)",
         "shared_law": LS.law(k=_R / Lf, base=LS.E, reference=P1f),
     }
-    return band(name, T2_pred, cT2, threshold, "boiling_point_K", data, fmt="{:.2f}", unit="K")
+    return where_it_holds(band(name, T2_pred, cT2, threshold, "boiling_point_K", data, fmt="{:.2f}", unit="K"),
+                          "By the Clausius-Clapeyron relation with a constant latent heat and an ideal vapour: a liquid "
+                          "boils only between its triple point and its critical point, and above its critical pressure "
+                          "there is no boiling point at all.")
 
 
 def verify_boltzmann_entropy(spec: Dict[str, Any]) -> VerifierResult:

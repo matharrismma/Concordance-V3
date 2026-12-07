@@ -210,8 +210,10 @@ def verify_grating_angle(spec: Dict[str, Any]) -> VerifierResult:
     if d <= 0:
         return error(name, "grating_period_m must be > 0")
     s = m * lam / d
-    if abs(s) > 1:
-        return na(name, f"|m*lambda/d| = {abs(s):.3g} > 1: this diffracted order is evanescent (no real angle)")
+    if abs(s) > 1:                      # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"|m·λ/d| is {abs(s):,.6g}, more than 1, so this order is evanescent: no angle has a "
+                                   f"sine above 1", {"grating_period_m": d, "order": m, "wavelength_m": lam,
+                                                     "claimed": c}, formula="d sin θ = m λ")
     theta = math.degrees(math.asin(s))
     return _band(name, theta, c, "angle_deg", {"angle_deg": theta, "claimed": c, "formula": "d*sin(theta) = m*lambda"},
                  clamp_tol(spec, "tolerance", 1e-2), abs_=1e-3, unit="deg")

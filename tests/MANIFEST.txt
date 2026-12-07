@@ -79,6 +79,7 @@ test_finance.py
 test_floor_connected.py
 test_formal_logic.py
 test_formula_range.py
+test_where_it_holds.py
 test_fp_gate.py
 test_game_theory.py
 test_game_theory_iterated.py

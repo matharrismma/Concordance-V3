@@ -498,6 +498,19 @@ def held_in_range(first: VerifierResult, holds_at: Sequence[float], *, formula: 
                                      f"the verdict", data, formula=formula)
 
 
+def where_it_holds(first: VerifierResult, scope: str) -> VerifierResult:
+    """A VERDICT SAYS WHERE ITS LAW HOLDS WHEN THE ASKING CANNOT SHOW IT. Some formulas hold only under a condition the
+    packet does not carry: the ideal gas law for a gas far from condensing, F = m a far below the speed of light, Hooke's
+    law below the elastic limit. The check cannot tell whether the asking is inside, so it does not decline: it says what
+    its verdict is by and where that holds, as the dosage check says it judges arithmetic only. `scope` is that sentence;
+    it follows a confirmation's or a refutation's detail and is kept in data["scope"]. The status, and every other
+    field of the data, are returned as they were. Any other status is returned as it is. Pure."""
+    if first.status not in ("CONFIRMED", "MISMATCH"):
+        return first
+    return VerifierResult(first.name, first.status, f"{first.detail.rstrip('. ')}. {scope}",
+                          dict(first.data or {}, scope=scope))
+
+
 def stated_threshold(literal: Any, default: float, exact: float, *, claimed: Any, hedged: bool = False,
                      unit_factor: float = 1.0, literal_factor: float = 1.0, actual: Any = None,
                      judged: Any = None, rounding: Optional[float] = None) -> Tuple[float, Dict[str, Any]]:

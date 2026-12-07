@@ -31,6 +31,7 @@ from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
 from .base import dispatch  # declarative run() driver
+from .base import where_it_holds  # a verdict says where its law holds
 
 
 _G = 9.80665  # standard gravity m/s²
@@ -56,7 +57,8 @@ def verify_manning_velocity(spec: Dict[str, Any]) -> VerifierResult:
     threshold = max(1e-6, rel_tol * actual) if actual > 0 else 1e-6
     data = {"n": nf, "R_m": Rf, "S": Sf,
             "formula": "V = (1/n)·R^(2/3)·S^(1/2)  [SI]"}
-    return band(name, actual, c, threshold, "v_m_s", data, fmt="{:.4f}", unit="m/s")
+    return where_it_holds(band(name, actual, c, threshold, "v_m_s", data, fmt="{:.4f}", unit="m/s"),
+                          "By Manning's formula, for steady, uniform, turbulent flow in an open channel.")
 
 
 def verify_darcy_velocity(spec: Dict[str, Any]) -> VerifierResult:
@@ -78,7 +80,8 @@ def verify_darcy_velocity(spec: Dict[str, Any]) -> VerifierResult:
     threshold = max(1e-15, rel_tol * abs(actual)) if actual != 0 else 1e-15
     data = {"K_m_s": Kf, "i": ig,
             "formula": "q = K · i  (Darcy's law, magnitude)"}
-    return band(name, actual, c, threshold, "q_m_s", data, fmt="{:.6e}", unit="m/s")
+    return where_it_holds(band(name, actual, c, threshold, "q_m_s", data, fmt="{:.6e}", unit="m/s"),
+                          "By Darcy's law, which holds for slow, laminar flow through a porous medium.")
 
 
 def verify_rational_runoff(spec: Dict[str, Any]) -> VerifierResult:
@@ -104,7 +107,9 @@ def verify_rational_runoff(spec: Dict[str, Any]) -> VerifierResult:
     threshold = max(1e-6, rel_tol * actual) if actual > 0 else 1e-6
     data = {"C": Cf, "i": If, "A": Af,
             "formula": "Q = C · i · A  (rational method)"}
-    return band(name, actual, c, threshold, "runoff", data, fmt="{:.4f}", unit="")
+    return where_it_holds(band(name, actual, c, threshold, "runoff", data, fmt="{:.4f}", unit=""),
+                          "By the rational method, made for small drainage areas, with rain of steady intensity over "
+                          "the whole area for at least its time of concentration.")
 
 
 def verify_bernoulli_head(spec: Dict[str, Any]) -> VerifierResult:

@@ -28,7 +28,7 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, error, clamp_tol, band
-from .base import held_in_range  # a formula's verdict only inside its range
+from .base import held_in_range, outside_range, where_it_holds  # a formula's verdict only inside its range
 from .base import dispatch
 from . import physical_constants as _pc
 
@@ -101,8 +101,10 @@ def verify_bragg(spec: Dict[str, Any]) -> VerifierResult:
     if df <= 0 or lamf <= 0 or nf <= 0:
         return error(name, "order, wavelength and spacing must be positive")
     s = nf * lamf / (2.0 * df)
-    if not -1.0 <= s <= 1.0:
-        return error(name, f"no diffraction: n·lambda/(2d) = {s:.3f} is outside [-1, 1]")
+    if not -1.0 <= s <= 1.0:            # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"n·λ/(2d) is {s:,.6g}, more than 1, so this order has no reflection: no angle has "
+                                   f"a sine above 1", {"n": nf, "lambda": lamf, "d": df, "claimed_deg": cl},
+                             formula="n λ = 2 d sin θ")
     actual = math.degrees(math.asin(s))
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-2)
     data = {"n": nf, "lambda": lamf, "d": df, "theta_deg": actual, "claimed_deg": cl,
@@ -249,7 +251,11 @@ def verify_dulong_petit(spec: Dict[str, Any]) -> VerifierResult:
     actual = 3.0 * _C["gas_constant"]
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-2)
     data = {"molar_heat_capacity_J_per_mol_K": actual, "claimed": cl, "formula": "C = 3R"}
-    return _band(name, actual, cl, "molar_heat_capacity", data, rel_tol=rel_tol, fmt="{:.4f}", unit="J/(mol*K)")
+    return where_it_holds(_band(name, actual, cl, "molar_heat_capacity", data, rel_tol=rel_tol, fmt="{:.4f}",
+                                unit="J/(mol*K)"),
+                          "3R is the limit a solid's molar heat capacity approaches at high temperature: it falls "
+                          "below it as the solid is cooled, and a solid of light atoms, such as diamond, is far below "
+                          "it even at room temperature.")
 
 
 _RULES = [

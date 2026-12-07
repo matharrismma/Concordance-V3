@@ -46,8 +46,12 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import where_it_holds  # a verdict says where its law holds
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from . import thermal_scale as _thermal  # k_B-anchored thermal energy scale
+
+
+_HOOKE = "By Hooke's law, which holds only below the material's elastic limit."
 
 
 def verify_stress_strain(spec: Dict[str, Any]) -> VerifierResult:
@@ -97,7 +101,7 @@ def verify_stress_strain(spec: Dict[str, Any]) -> VerifierResult:
         threshold = max(abs_tol, rel_tol * abs(actual) if actual else abs_tol)
         data = {"formula": "σ = E · ε", "youngs_modulus_Pa": Ef, "strain": epsf,
                 "diff": diff}
-        return band(name, actual, c, threshold, "stress_Pa", data, unit="Pa")
+        return where_it_holds(band(name, actual, c, threshold, "stress_Pa", data, unit="Pa"), _HOOKE)
 
     # Case 2: E + σ → ε
     if (spec.get("youngs_modulus_Pa") is not None and spec.get("stress_Pa") is not None
@@ -116,7 +120,7 @@ def verify_stress_strain(spec: Dict[str, Any]) -> VerifierResult:
         threshold = max(abs_tol, rel_tol * abs(actual) if actual else abs_tol)
         data = {"formula": "ε = σ / E", "youngs_modulus_Pa": Ef, "stress_Pa": sf,
                 "diff": diff}
-        return band(name, actual, c, threshold, "strain", data, unit="")
+        return where_it_holds(band(name, actual, c, threshold, "strain", data, unit=""), _HOOKE)
 
     return na(name)
 
@@ -145,7 +149,9 @@ def verify_thermal_expansion(spec: Dict[str, Any]) -> VerifierResult:
     data = {"formula": "ΔL = α · L₀ · ΔT",
             "thermal_expansion_coeff": af, "original_length_m": L0f,
             "delta_T_K": dTf, "diff": diff}
-    return band(name, actual, c, threshold, "delta_length_m", data, unit="m")
+    return where_it_holds(band(name, actual, c, threshold, "delta_length_m", data, unit="m"),
+                          "With the expansion coefficient held constant, which holds over a span of temperature small "
+                          "enough that the coefficient barely changes, with no change of phase in it.")
 
 
 def verify_density(spec: Dict[str, Any]) -> VerifierResult:
