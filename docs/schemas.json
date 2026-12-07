@@ -6359,6 +6359,29 @@
     "orbit_central_mass_kg",
     "orbit_semi_major_m"
    ],
+   "sky_coincidence": [
+    "_",
+    "_moon",
+    "actual_share",
+    "claimed_literal",
+    "claimed_share",
+    "days_in_span",
+    "days_near_event",
+    "framing_question",
+    "g",
+    "in_words",
+    "need",
+    "reading",
+    "s",
+    "share",
+    "share_exact",
+    "sky_event",
+    "span_from_iso",
+    "span_to_iso",
+    "specificity_for_predictive_value",
+    "tolerance_relative",
+    "within_days"
+   ],
    "sunrise_sunset": [
     "CONFIRMED",
     "actual_sunrise_local_hour",
@@ -6384,7 +6407,8 @@
    "ephemeris.julian_day",
    "ephemeris.moon_phase",
    "ephemeris.equinox_solstice",
-   "ephemeris.sunrise_sunset"
+   "ephemeris.sunrise_sunset",
+   "ephemeris.sky_coincidence"
   ],
   "packet": {
    "properties": {
@@ -6419,6 +6443,15 @@
        ]
       },
       "claimed_orbital_period_s": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_share": {
        "type": [
         "number",
         "string",
@@ -6499,7 +6532,43 @@
         "object"
        ]
       },
+      "sky_event": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "span_from_iso": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "span_to_iso": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "tz_offset_hours": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "within_days": {
        "type": [
         "number",
         "string",

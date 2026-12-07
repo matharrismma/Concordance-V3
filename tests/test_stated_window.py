@@ -588,6 +588,7 @@ ALLOWED: Dict[Tuple[str, str], Tuple[Set[str], str]] = {
                                          "counted; the exact forms then settle the doubles' verdict, either way"),
     ("verifiers/photonics.py", "_stated_band"): ({LIT}, "window_for, against the claim each fiber and OTDR check compares"),
     ("verifiers/probability.py", "verify_predictive_value"): ({LIT}, "window_for, against the claimed share"),
+    ("verifiers/ephemeris.py", "verify_sky_coincidence"): ({LIT}, "window_for, against the claimed share"),
     ("verifiers/probability.py", "_band"): ({LIT}, "window_for, against the claim each check there compares"),
     ("verifiers/music_theory.py", "verify_note_in_keys_of_notes"): ({LIT}, "window_for, against the claimed bits"),
     ("verifiers/electrical.py", "_radio_band"): ({LIT}, "window_for, against the claim each superheterodyne check compares"),

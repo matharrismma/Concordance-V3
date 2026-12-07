@@ -17,6 +17,7 @@ Checks:
   * ephemeris.moon_phase          — angular age of the moon for a date
   * ephemeris.equinox_solstice    — UT date of equinox/solstice
   * ephemeris.sunrise_sunset      — local clock time of sunrise/sunset
+  * ephemeris.sky_coincidence     — moon phase or equinox/solstice coincidence
 
 EPH_VERIFY shape (any subset):
     {
@@ -40,9 +41,12 @@ from __future__ import annotations
 
 import math
 from datetime import datetime, timedelta
+from bisect import bisect_left
+from fractions import Fraction
 from typing import Any, Dict, List, Optional, Tuple
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks, window_for
+from .probability import _share as _a_share  # one rule for a share from 0 to 1
 from .base import dispatch  # declarative run() driver
 from . import grav_scale as _grav  # G-anchored orbital period (Kepler's third law)
 from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
@@ -264,6 +268,140 @@ def verify_equinox_solstice(spec: Dict[str, Any]) -> VerifierResult:
     )
 
 
+# ── How often the sky lines up by chance ───────────────────────────────
+# A claimed coincidence ("it happened at a full moon") is a test, and a test has a false-alarm rate: the share of days
+# that would have matched anyway. The sky supplies that rate exactly. Count the days of a span on which the event is
+# within `within_days`, by the same mean moon and the same season dates the two checks above judge one date by.
+
+_SKY_MOON = {"new": "new moon", "first_quarter": "first quarter moon", "full": "full moon",
+             "last_quarter": "last quarter moon"}
+_SKY_SEASON = {e: e.replace("_", " ") for e in _EQUINOX_TABLES}
+_SKY_SPAN_DAYS_CAP = 146097          # one Gregorian cycle of 400 years
+_SKY_WITHIN_CAP = 183                # half a year: from there every day is near a season event
+
+
+def _noon_jd(iso: str, field: str) -> Tuple[int, int]:
+    """The Julian Day at noon UT of one date of the span, a whole number, and the date's year. Raises ValueError with
+    the words to send."""
+    parsed = _parse_iso_date(iso) if isinstance(iso, str) else None
+    if not parsed:
+        raise ValueError(f"could not parse {field}: {iso!r} (send a date as YYYY-MM-DD)")
+    y, m, d = parsed
+    if y < 1000 or y > 3000:
+        raise ValueError(f"{field} {iso} is outside the supported years 1000 to 3000")
+    return _exact_integer(_julian_day(y, m, d + 0.5)), y        # noon of a date is a whole Julian Day
+
+
+def _season_noon(year: int, event: str) -> int:
+    """The noon Julian Day of the UT date ephemeris.equinox_solstice gives the event in `year`."""
+    ey, em, ed = (_exact_integer(x) for x in _jd_to_iso_date(_equinox_jd(year, event)).split("-"))
+    return _exact_integer(_julian_day(ey, em, ed + 0.5))
+
+
+def _sky_days_near(event: str, first: int, last: int, years: Tuple[int, int], within: float) -> int:
+    """How many of the noon-UT Julian Days first..last (inclusive), dated in `years`, are within `within` days of
+    `event`."""
+    if event in _SKY_MOON:
+        center = _PHASE_CENTERS[event]
+        count = 0
+        for jd in range(first, last + 1):
+            raw = abs(_moon_phase_age_days(jd) - center)
+            if min(raw, _SYNODIC_MONTH - raw) <= within:
+                count += 1
+        return count
+    # A season event falls on one UT date, so the distance is in whole days; the year on either side is counted too
+    days = [_season_noon(y, event) for y in range(years[0] - 1, years[1] + 2)]
+    count = 0
+    for jd in range(first, last + 1):
+        i = bisect_left(days, jd)
+        near = min(abs(jd - days[j]) for j in (i - 1, i) if 0 <= j < len(days))
+        if near <= within:
+            count += 1
+    return count
+
+
+def verify_sky_coincidence(spec: Dict[str, Any]) -> VerifierResult:
+    """How often a sun or moon event lands near a date by chance, counted over a span of days.
+
+    {"sky_event": "full"|"new"|"first_quarter"|"last_quarter"|"vernal_equinox"|"summer_solstice"|
+                  "autumnal_equinox"|"winter_solstice",
+     "span_from_iso": "2000-01-01", "span_to_iso": "2024-12-31", "within_days": 1,
+     "claimed_share": 0.1}
+
+    Each day of the span is read at noon UT. A moon phase is near when the mean moon's age is within `within_days` of
+    the phase (as ephemeris.moon_phase reads a date); a season event is near when its UT date is within `within_days`
+    whole days (as ephemeris.equinox_solstice reads a date, Meeus Table 27.B). The share is counted, not estimated:
+    days near over days in the span. One minus it is the specificity a coincidence carries into
+    probability.predictive_value."""
+    name = "ephemeris.sky_coincidence"
+    raw_event = spec.get("sky_event")
+    event = raw_event.strip().lower().replace(" ", "_").replace("-", "_") if isinstance(raw_event, str) else ""
+    if event.endswith("_moon"):
+        event = event[:-len("_moon")]
+    if event not in _SKY_MOON and event not in _SKY_SEASON:
+        return error(name, f"unknown sky_event {raw_event!r}: send one of "
+                           f"{', '.join(list(_SKY_MOON) + list(_SKY_SEASON))}")
+    try:
+        first, first_year = _noon_jd(spec.get("span_from_iso"), "span_from_iso")
+        last, last_year = _noon_jd(spec.get("span_to_iso"), "span_to_iso")
+    except ValueError as e:
+        return error(name, str(e))
+    if last < first:
+        return error(name, "span_to_iso is before span_from_iso")
+    total = last - first + 1
+    if total > _SKY_SPAN_DAYS_CAP:
+        return error(name, f"the span is {total:,} days; this check counts at most {_SKY_SPAN_DAYS_CAP:,} "
+                           f"(400 years) at a time")
+    label = _SKY_MOON.get(event) or _SKY_SEASON[event]
+    w = spec.get("within_days")
+    if w is None:
+        return na(name, "no within_days was sent, so no day of the span was counted",
+                  {"sky_event": event, "need": "within_days",
+                   "framing_question": f"How near the {label} counts as a match: within how many days?"})
+    try:
+        if isinstance(w, bool):
+            raise ValueError
+        within = float(w)
+    except (TypeError, ValueError, OverflowError):
+        return error(name, "within_days must be a number of days from 0 to 183")
+    if not math.isfinite(within) or not 0.0 <= within <= _SKY_WITHIN_CAP:
+        return error(name, "within_days must be a number of days from 0 to 183")
+
+    near = _sky_days_near(event, first, last, (first_year, last_year), within)
+    exact = Fraction(near, total)
+    actual = float(exact)
+    once = f", about 1 day in {total / near:.3g}" if near else ""
+    words = (f"{near:,} of {total:,} days from {spec.get('span_from_iso')} to "
+             f"{spec.get('span_to_iso')} fall within {within:g} day{'' if within == 1 else 's'} of a {label} (noon UT): a share of "
+             f"{actual:.4g}{once}. A date chosen with no link to the sky lands that near by chance that often.")
+    data = {
+        "sky_event": event, "span_from_iso": spec.get("span_from_iso"), "span_to_iso": spec.get("span_to_iso"),
+        "within_days": within, "days_in_span": total, "days_near_event": near,
+        "share_exact": f"{exact.numerator}/{exact.denominator}", "actual_share": actual,
+        "specificity_for_predictive_value": float(1 - exact),
+        "in_words": words,
+        "reading": ("noon UT each day; the mean moon of ephemeris.moon_phase (Meeus ch. 49 epoch, mean synodic "
+                    "month, so a true phase can sit some hours off it) or the season dates of "
+                    "ephemeris.equinox_solstice (Meeus Table 27.B, mean terms)"),
+    }
+    said = spec.get("claimed_share")
+    if said is None:
+        return na(name, f"no claimed_share was sent, so nothing was judged. {words}",
+                  dict(data, need="claimed_share",
+                       framing_question=f"What share of the days is claimed to fall that near a {label}?"))
+    try:
+        claimed = float(_a_share(said, "claimed_share"))
+    except ValueError as e:
+        return error(name, str(e))
+    # the scale of the value, never a flat floor: at a share of nought only a claim of nought is inside
+    try:
+        tol, info = window_for(spec, "claimed_literal", clamp_tol(spec, "tolerance_relative", 1e-3) * actual, 1.0,
+                               actual, claimed=claimed)
+    except TypeError as e:                                            # a `hedged` that is no true or false
+        return error(name, str(e))
+    return band(name, actual, claimed, tol, "share", dict(data, **info))
+
+
 # ── Sunrise / Sunset (NOAA simplified) ─────────────────────────────────
 # This is a low-precision formula sufficient for date-level claims about
 # local sunrise / sunset within ±1-2 minutes.
@@ -387,6 +525,7 @@ _RULES = [
     (lambda ev: (ev.get("iso_date") and ev.get("claimed_moon_phase")), verify_moon_phase),
     (lambda ev: (ev.get("year") is not None and ev.get("event") and ev.get("claimed_event_iso")), verify_equinox_solstice),
     (lambda ev: (ev.get("iso_date") and ev.get("lat") is not None and ev.get("lon") is not None and ev.get("tz_offset_hours") is not None), verify_sunrise_sunset),
+    (lambda ev: (ev.get("sky_event") and ev.get("span_from_iso") and ev.get("span_to_iso")), verify_sky_coincidence),
 ]
 
 

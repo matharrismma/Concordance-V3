@@ -27,8 +27,12 @@ _NOTES_AND_KEYS = ("added after benchmark v2.2.0 froze (2026-12-06): tests/test_
 _RADIO = ("added after benchmark v2.2.0 froze (2026-12-02): tests/test_radio_checks.py runs it in the suite; a "
           "golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins at the "
           "next benchmark version")
+_SKY = ("added after benchmark v2.2.0 froze (2026-12-07): tests/test_sky_coincidence.py runs it in the suite; a "
+        "golden case grows the cited 1,796 and the measurements MEASURED.md takes over them, so it joins at the "
+        "next benchmark version")
 ALLOWED = {
     "geometry.quadrilateral_area": _OPEN,
+    "ephemeris.sky_coincidence": _SKY,
     "probability.predictive_value": _SCREEN,
     "music_theory.chord_of_notes": _CHORD, "music_theory.notes_in_two_chords": _CHORD,
     "music_theory.number_of_notes_in_two_chords": _CHORD, "music_theory.chord_plr": _CHORD,

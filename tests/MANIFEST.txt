@@ -205,6 +205,7 @@ test_schema_inputs.py
 test_scribe.py
 test_seal_portability.py
 test_si_units.py
+test_sky_coincidence.py
 test_slotfill.py
 test_smith_chart.py
 test_soil_science.py

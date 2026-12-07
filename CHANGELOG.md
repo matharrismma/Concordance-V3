@@ -4,6 +4,18 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- How often the sky lines up by chance: `ephemeris.sky_coincidence`. A claimed coincidence ("it happened at a full
+  moon") is a test, and a test has a false-alarm rate: the share of days that would have matched anyway. Given a
+  `sky_event` (a moon phase, an equinox or a solstice), a span of dates (`span_from_iso`, `span_to_iso`, years 1000 to
+  3000, at most 400 years) and `within_days`, the check counts the days of the span near the event, read at noon UT
+  by the same mean moon and season dates `ephemeris.moon_phase` and `ephemeris.equinox_solstice` judge one date by,
+  and judges a `claimed_share` against the count (a thousandth of the share, no flat floor; `claimed_literal` reads
+  the claim's own precision). With no claim it answers the count and judges nothing. One minus the share is handed on
+  as the specificity `probability.predictive_value` reads. Measured: over 1900 to 2099 (73,049 days) all 24 counts
+  (eight events, three windows each) equal the days the two date checks confirm, one day at a time; 7,572 generated
+  claims, 0 judged wrongly. Routing: 7,972 held texts, 0 sent to another domain (2 now list ephemeris as a low
+  runner-up, from the word "sky"). Not in the frozen benchmark: `tools/unreached.py` gives the reason.
+  `tests/test_sky_coincidence.py` (61).
 - The music module's docstring lists its nine chord and key checks (`chord_of_notes` to `notes_to_chord_in_key`)
   with the fields each reads, and every example packet there holds. `docs/schemas.json` is regenerated from the code
   (`tools/schema_gen.py`). Last made on 2026-10-23, it listed names the checks use inside themselves as packet
