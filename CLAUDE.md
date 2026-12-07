@@ -102,7 +102,8 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
 
 ## State (keep this section current)
 
-- v3.0.0a0 tagged. CI green. 790 tests. Benchmark v2.3.0: 1,858 / 0 FP. Closure 54 modules.
+- v3.0.0a2 tagged 2026-12-07 (a GitHub pre-release, on the owner's yes). CI green. 14,420 tests. Benchmark v2.3.0: 1,858 / 0 FP.
+  Closure 60 modules.
 - Inverted reading landed: band()/bound(), refutations manifest, counterexamples, scribe narrow_way. Band
   coverage 49.2% of attempted refutations (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
 - Transparency layer live-proven against the public Rekor log (index 3428399704); production has no issuer

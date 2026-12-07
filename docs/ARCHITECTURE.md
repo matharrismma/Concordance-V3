@@ -1,4 +1,4 @@
-# Architecture (generated — `python tools/architecture_gen.py`, version 3.0.0a1)
+# Architecture (generated — `python tools/architecture_gen.py`, version 3.0.0a2)
 
 ## The floor — seven primitives
 
@@ -19,7 +19,7 @@
 |---|---|---|
 | core modules reached from the 8 tools | 60 (22,901 lines) | lazy import closure, `tools/closure.py` |
 | verifier modules | 78 | distinct verifier modules registered (a module is one domain) |
-| named checks | 408 | named checks across modules (from each module's docstring list, else its verify_* functions) |
+| named checks | 424 | named checks across modules (from each module's docstring list, else its verify_* functions) |
 | domain names accepted | 196 | domain names the dispatcher accepts, aliases included |
 | MCP tools | 8 | verify, discern, find_verifier, seal_fetch, audit, scribe, capabilities, ledger_verify |
 | benchmark v2.3.0 | 1858 cases, 0 FP, 0 FN | `tools/benchmark.py --json` |

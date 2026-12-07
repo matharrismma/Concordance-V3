@@ -4,6 +4,8 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+
+## 3.0.0a2 — 2026-12-07
 - The conversion check carries angle (2026-12-07, plan D3). An angle and a rate of turning are dimensions of their
   own, A and A/T, and their units go into `compute._UNITS` from one table, `compute._PI_FACTORS`: the radian, the
   degree, the arcminute, the arcsecond, the gradian and the turn (revolution, cycle), and the radian per second, the
