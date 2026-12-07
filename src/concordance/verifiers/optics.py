@@ -30,6 +30,7 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
+from .base import held_in_range, outside_range  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference)
@@ -157,7 +158,13 @@ def verify_rayleigh_diffraction(spec: Dict[str, Any]) -> VerifierResult:
     data = {"wavelength_m": lf, "aperture_m": Df,
             "actual_diffraction_rad": actual, "claimed_diffraction_rad": c,
             "diff": diff, "formula": "θ_min = 1.22·λ/D"}
-    return band(name, actual, c, threshold, "diffraction_rad", data, fmt="{:.3e}", unit="rad")
+    # THE FORMULA'S RANGE (verifiers.base): 1.22·λ/D is the small-angle form of sin θ = 1.22·λ/D
+    if actual > 1.0:
+        return outside_range(name, f"1.22·λ/D is {actual:,.6g}, more than 1, so there is no first dark ring: no angle "
+                                   f"has a sine above 1", data, formula="θ_min = 1.22·λ/D")
+    return held_in_range(band(name, actual, c, threshold, "diffraction_rad", data, fmt="{:.3e}", unit="rad"),
+                         [math.asin(actual)], formula="θ_min = 1.22·λ/D",
+                         fuller="the angle of the first dark ring, asin(1.22·λ/D)")
 
 
 # Exact SI-defined constants (2019 redefinition).
@@ -182,7 +189,15 @@ def verify_double_slit(spec: Dict[str, Any]) -> VerifierResult:
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-3)
     data = {"wavelength_m": lf, "slit_separation_m": df, "screen_distance_m": Lf,
             "actual_fringe_spacing_m": actual, "claimed_fringe_spacing_m": c, "formula": "Δy = λ·L/d"}
-    return band(name, actual, c, max(1e-12, rel_tol * abs(actual)), "fringe_spacing_m", data, fmt="{:.3e}", unit="m")
+    # THE FORMULA'S RANGE (verifiers.base): λ·L/d is the small-angle form of L·tan θ with sin θ = λ/d
+    x = lf / df
+    if x >= 1.0:
+        return outside_range(name, f"λ/d is {x:,.6g}, 1 or more, so there is no first bright fringe beside the central "
+                                   f"one: it would need sin θ = λ/d", data, formula="Δy = λ·L/d")
+    return held_in_range(band(name, actual, c, max(1e-12, rel_tol * abs(actual)), "fringe_spacing_m", data,
+                              fmt="{:.3e}", unit="m"),
+                         [Lf * x / math.sqrt(1.0 - x * x)], formula="Δy = λ·L/d",
+                         fuller="the distance from the central bright fringe to the first, L·tan(asin(λ/d))")
 
 
 def verify_photon_energy(spec: Dict[str, Any]) -> VerifierResult:
@@ -219,12 +234,14 @@ def verify_de_broglie(spec: Dict[str, Any]) -> VerifierResult:
     claimed = spec.get("claimed_de_broglie_m")
     if claimed is None:
         return na(name)
+    moving = None                       # the speed, when the momentum is made here from a mass and a speed
     try:
         c = float(claimed)
         if p is not None:
             pf = float(p)
         elif mass is not None and vel is not None:
-            pf = float(mass) * float(vel)
+            moving = float(vel)
+            pf = float(mass) * moving
         else:
             return na(name)
         if pf <= 0:
@@ -235,7 +252,15 @@ def verify_de_broglie(spec: Dict[str, Any]) -> VerifierResult:
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-3)
     data = {"momentum_kg_m_s": pf, "actual_de_broglie_m": actual,
             "claimed_de_broglie_m": c, "formula": "λ = h/p"}
-    return band(name, actual, c, max(1e-30, rel_tol * abs(actual)), "de_broglie_m", data, fmt="{:.3e}", unit="m")
+    first = band(name, actual, c, max(1e-30, rel_tol * abs(actual)), "de_broglie_m", data, fmt="{:.3e}", unit="m")
+    if moving is None:                  # a momentum given is the momentum: λ = h/p holds at every speed
+        return first
+    # THE FORMULA'S RANGE (verifiers.base): m·v is the slow form of the momentum γ·m·v
+    if abs(moving) >= _C:
+        return outside_range(name, f"the speed {moving:,.6g} m/s is at or past the speed of light, which no body with "
+                                   f"mass reaches", data, formula="λ = h/(m v)")
+    return held_in_range(first, [actual * math.sqrt(1.0 - (moving / _C) ** 2)], formula="λ = h/(m v)",
+                         fuller="λ = h/(γ m v), with the relativistic momentum")
 
 
 def verify_critical_angle(spec: Dict[str, Any]) -> VerifierResult:

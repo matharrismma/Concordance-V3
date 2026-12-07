@@ -71,6 +71,7 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, error, mismatch, clamp_tol, band, window_for
+from .base import outside_range  # a formula's verdict only inside its range
 from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
 from .base import dispatch  # declarative run() driver
 from . import alpha_scale as _ascale  # alpha-anchored Compton scale
@@ -171,6 +172,12 @@ def verify_second_harmonic(spec: Dict[str, Any]) -> VerifierResult:
     if p_ref <= 0:
         return error(name, "reference_fundamental_w must be > 0")
     pred = shg_ref * (p_test / p_ref) ** 2  # P_2w proportional to P_w^2
+    # THE FORMULA'S RANGE (verifiers.base.outside_range): P² holds while a small part of the fundamental is converted
+    if shg_ref >= p_ref or 0 < p_test <= pred:
+        into, out = (p_ref, shg_ref) if shg_ref >= p_ref else (p_test, pred)
+        return outside_range(name, f"it would take {out:,.6g} W of second harmonic out of {into:,.6g} W in, and no more "
+                                   f"power comes out than goes in: the scaling holds only while a small part of the "
+                                   f"fundamental is converted", {"shg_w": pred, "claimed": c}, formula="P_2w ~ P_w^2")
     return _band(name, pred, c, "shg_w", {"shg_w": pred, "claimed": c, "formula": "P_2w ~ P_w^2"},
                  clamp_tol(spec, "tolerance", 1e-2), unit="W")
 

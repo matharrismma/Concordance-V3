@@ -236,9 +236,11 @@ def _reduce_domain_results(results: List[Any]) -> Dict[str, str]:
     A check that READ a claim and could not settle it declines with the limit it proved (`data.limit`). That is not
     "nothing to say": beside another check's confirmation it keeps the step from CONFIRMED, since one claim of the
     packet is still open, and the step reads NOT_APPLICABLE with that check's reason, its `need` and its `limit`.
-    A refutation or an error beside it outranks it, as each outranks a confirmation."""
+    A refutation or an error beside it outranks it, as each outranks a confirmation. A check that read a claim outside
+    its formula's range (`data.outside_range`, verifiers.base.outside_range) leaves it open the same way, with no limit."""
     applicable = [r for r in results if r.applicable]
-    open_claims = [r for r in results if not r.applicable and isinstance((getattr(r, "data", None) or {}).get("limit"), dict)]
+    open_claims = [r for r in results if not r.applicable and any(
+        isinstance((getattr(r, "data", None) or {}).get(k), dict) for k in ("limit", "outside_range"))]
     if not applicable:
         if not results:
             return {"status": "NOT_APPLICABLE",

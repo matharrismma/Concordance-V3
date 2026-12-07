@@ -432,6 +432,72 @@ def judged_again(first: VerifierResult, again: Callable[[], Optional[VerifierRes
     return second
 
 
+# THE FORMULA'S RANGE (2026-12-06). A check recomputes a claim with a formula, and a formula holds over a range: the
+# classical kinetic energy while a body is slow beside light, a doubling rule near the rates it was made for, a fit over
+# the people it was fit to. Outside that range a formula answers as surely as inside, and it was wrong there: of 43
+# checks read on 2026-12-02, 15 confirmed what the formula gave where it does not hold, or refuted the true value (the
+# classical energy of a body at 0.9 c held; at a rate of 1% the true doubling time was refused). The guards that
+# existed answered ERROR, which a reader takes for a failure of the engine, and it is not one. So outside a formula's
+# range no verdict is given, and the reason is said, in the asking's own figures.
+
+
+def outside_range(name: str, why: str, data: Optional[Dict[str, Any]] = None, *, formula: str = "") -> VerifierResult:
+    """NO VERDICT WHERE THE FORMULA DOES NOT HOLD, AND THE REASON SAID. `why` says what puts this asking outside the
+    range of `formula`. The result is NOT_APPLICABLE and its data carries `outside_range` ({"formula", "why"}), which
+    derivation._reduce_domain_results reads as a claim that was read and not settled: beside another check's
+    confirmation the step stays open. No band is kept, since none was judged. Pure."""
+    d = {k: v for k, v in (data or {}).items() if k not in ("band", "bands", "counterexample")}
+    d["outside_range"] = {"formula": formula, "why": why}
+    where = f"outside the range of {formula}" if formula else "outside the range of its formula"
+    return na(name, f"neither confirmed nor refuted, {where}: {why}", d)
+
+
+def held_in_range(first: VerifierResult, holds_at: Sequence[float], *, formula: str, fuller: str) -> VerifierResult:
+    """A FORMULA'S VERDICT STANDS ONLY WHERE A FULLER LAW GIVES THE SAME ONE. `first` is a check's band() on its formula;
+    `holds_at` are the values a fuller law, named by `fuller`, gives for the same quantity: one, or several where the
+    packet leaves the law more than one (the levels of a shell). A confirmation stands when the claim is inside first's
+    own window around every one of them; a refutation stands when the claim is outside that window around the whole
+    span from the least of them to the greatest. Each test allows the engine's own rounding
+    (rounding_allowance), so the fuller law takes back a verdict only where it disagrees by more than the arithmetic
+    can see. Where it takes one back, the formula's approximation was deciding the verdict, and no verdict is given
+    (outside_range), with what each gave. Otherwise `first` is returned untouched: where the formula and the law agree,
+    nothing is recorded differently. A first that is neither a confirmation nor a refutation, or that carries no band,
+    is returned as it is. Pure."""
+    if first.status not in ("CONFIRMED", "MISMATCH"):
+        return first
+    bd = (first.data or {}).get("band")
+    if not isinstance(bd, dict):
+        return first
+    try:
+        claimed, tol, got = float(bd["claimed"]), abs(float(bd["tolerance"])), float(bd["actual"])
+        values = [float(v) for v in holds_at]
+        lo, hi = min(values), max(values)
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return first
+    unit = f" {bd['unit']}" if bd.get("unit") else ""
+    data = dict(first.data or {}, formula_value=got, fuller_law=fuller, fuller_values=values, window=tol)
+    if not all(math.isfinite(v) for v in (lo, hi, *values)):
+        return outside_range(first.name, f"it gives {got:,.6g}{unit} and {fuller} gives no finite value here",
+                             data, formula=formula)
+    if first.status == "CONFIRMED":
+        if all(abs(claimed - v) <= tol + rounding_allowance(v) for v in values):
+            return first
+        held, other, ends = "inside", "outside", (lo, hi)
+    else:
+        allow = max(rounding_allowance(lo), rounding_allowance(hi))
+        if not (math.isfinite(claimed) and lo - tol + allow <= claimed <= hi + tol - allow):
+            return first
+        held, other, ends = "outside", "inside", (lo, hi)
+    # as many figures as tell the numbers apart, from six: at 30 m/s the two energies part only in the twelfth
+    told = {got, lo, hi, claimed}
+    p = next((p for p in range(6, 18) if len({f"{x:.{p}g}" for x in told}) == len(told)), 17)
+    span = f"{ends[0]:,.{p}g}" if ends[0] == ends[1] else f"from {ends[0]:,.{p}g} to {ends[1]:,.{p}g}"
+    return outside_range(first.name, f"it gives {got:,.{p}g}{unit} and {fuller} gives {span}{unit}; the claim "
+                                     f"{claimed:,.{p}g} is {held} the window of ±{tol:,.6g} around the first and "
+                                     f"{other} it around the second, so here the formula's approximation would decide "
+                                     f"the verdict", data, formula=formula)
+
+
 def stated_threshold(literal: Any, default: float, exact: float, *, claimed: Any, hedged: bool = False,
                      unit_factor: float = 1.0, literal_factor: float = 1.0, actual: Any = None,
                      judged: Any = None, rounding: Optional[float] = None) -> Tuple[float, Dict[str, Any]]:

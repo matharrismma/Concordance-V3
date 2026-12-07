@@ -35,6 +35,7 @@ MADE_BY = frozenset({"band", "bound", "merge_checks"})
 CONSUMERS: Set[str] = {
     "approximation.py:verify_get_close:b",
     "approximation.py:verify_get_close:m",
+    "atomic.py:_bohr_in_range:first",      # a verdict Dirac's levels take back declines (base.held_in_range); else as it came
     "biology.py:verify_primer:merged",
     "biology.py:verify_primer:r",
     "calendar_time.py:verify_utc_offset:r",       # status passed through; the tz release added to the detail
@@ -73,6 +74,7 @@ CONSUMERS: Set[str] = {
     "music_theory.py:verify_number_of_keys_of_notes:r",
     "music_theory.py:verify_interval_semitones:r",
     "periodic_table.py:verify_molar_mass:first",       # the same: an ERROR is handed back as it came
+    "optics.py:verify_de_broglie:first",   # the same: a verdict past what h/(m v) holds declines; an ERROR as it came
     "physical_constants.py:verify_constant_relation:r",
     "physical_constants.py:verify_physical_constant:r",
     "physics.py:run:r",
@@ -429,7 +431,8 @@ def test_merge_checks_lets_a_mismatch_govern_and_keeps_an_error():
 APPROX = "APPROX_VERIFY"
 OVERFLOWED_ESTIMATE = {"anchor": 0, "target": 10, "anchor_value": 1e308, "slope": 1e308, "second_bound": 0}
 ROWS_BROKEN = [
-    ("physics", {"PHYS_VERIFY": {"v0": TOP, "a": 0, "t": 1, "claimed_displacement": INF}}),
+    # the top of the range by the time, not the speed: a speed past light has no verdict (2026-12-06, outside_range)
+    ("physics", {"PHYS_VERIFY": {"v0": 1, "a": 0, "t": TOP, "claimed_displacement": INF}}),
     ("physics", {"PHYS_VERIFY": {"before": {"p": TOP}, "after": {"p": INF}}}),
     ("physics", {"PHYS_VERIFY": {"mass_kg": 2, "velocity_m_per_s": 3, "claimed_kinetic_energy_J": INF}}),
     ("economics", {"ECON_VERIFY": {"rate_percent": 8, "claimed_doubling_years": INF}}),
@@ -469,5 +472,5 @@ def test_the_two_consumers_the_plan_names_keep_an_error_an_error(consume, make):
 
 
 def test_the_reading_is_the_same_on_a_true_claim_at_the_top_of_the_range():
-    spec = {"PHYS_VERIFY": {"v0": TOP, "a": 0, "t": 1, "claimed_displacement": TOP}}
+    spec = {"PHYS_VERIFY": {"v0": 1, "a": 0, "t": TOP, "claimed_displacement": TOP}}
     assert math.isfinite(TOP) and benchmark.verify(spec, "physics")["verdict"] == "HOLDS"

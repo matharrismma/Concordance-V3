@@ -47,6 +47,7 @@ import math
 from typing import Any, Dict, List, Optional
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
+from .base import held_in_range  # a formula's verdict only inside its range
 from . import product_law as _law  # one law behind every value that is a product of powers
 
 
@@ -158,6 +159,8 @@ def verify_rule_of_72(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, f"rate_percent must be > 0, got {rp}")
     inputs = {"rate_percent": rate_pct}
     actual = _RULE_OF_72.value(**inputs)
+    step = math.log1p(rp / 100.0)       # 0 where the rate is too small to leave a trace on 1 (rp below ~1e-321)
+    doubling = math.log(2.0) / step if step > 0 else math.inf     # what the rule stands for (held_in_range, below)
     flat = clamp_tol(spec, "tolerance", 0.5)
     written = spec.get("claimed_doubling_years_as_written")
 
@@ -183,7 +186,11 @@ def verify_rule_of_72(spec: Dict[str, Any]) -> VerifierResult:
             return band(name, actual, c, tol, "doubling_years", data, fmt="{:.2f}", unit="years")
 
         # THE DOUBLES' VERDICT ON A STATED CLAIM IS OPENED AGAIN ON THE EXACT FORMS (verifiers/product_law.py)
-        return _law.opened_again(judged(), _RULE_OF_72, inputs, written, of.get("hedged"), c, lambda: judged(0.0, True))
+        first = _law.opened_again(judged(), _RULE_OF_72, inputs, written, of.get("hedged"), c, lambda: judged(0.0, True))
+        # THE FORMULA'S RANGE (verifiers.base.held_in_range): the rule stands for ln 2 / ln(1 + r/100), the doubling
+        # time compounding once a period at the rate, and its verdict stands where that value gives the same one
+        return held_in_range(first, [doubling], formula=(first.data or {}).get("formula", "the rule"),
+                             fuller="the doubling time ln 2 / ln(1 + r/100) compounding once a period")
 
     r = reading(c, spec)
     got = r.data or {}

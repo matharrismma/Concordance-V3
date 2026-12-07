@@ -322,7 +322,7 @@ READ = {
         "fringe_spacing_m gap_m grating_period_m grav_separation_m head_m height_m hydraulic_radius_m "
         "image_distance_m length_m light_distance_m membrane_thickness_m object_distance_m orbit_semi_major_m "
         "original_length_m path_length_m perimeter_m photon_wavelength_m plane_spacing_m radius_m range_m "
-        "rebar_length_m resolution_m resonance_wavelength_m ring_length_m screen_distance_m semi_major_m separation_m "
+        "rebar_length_m resolution_m resonance_wavelength_m ring_length_m schwarzschild_radius_m screen_distance_m semi_major_m separation_m "
         "slit_separation_m span_m surface_gravity_radius_m tidal_range_m wall_height_m wavelength_m width_m z_m "
     ),
     "m/s": (
@@ -394,7 +394,8 @@ def test_every_name_a_unit_is_read_from_is_one_that_was_reviewed():
     assert sorted(found) == sorted(reviewed)
     for unit in sorted(found):
         assert found[unit] == reviewed[unit], unit
-    assert sum(len(v) for v in found.values()) == 468
+    # 469 since 2026-12-06: schwarzschild_radius_m, the horizon an escape speed is asked outside of (astronomy)
+    assert sum(len(v) for v in found.values()) == 469
 
 
 def test_the_names_set_aside_are_still_in_the_checks():

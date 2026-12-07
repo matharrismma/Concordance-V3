@@ -101,6 +101,20 @@ FAMILIES = [
 CONVERSION = _of(value={"k": "1", "powers": {"from_value": 1, "from_unit": 1, "to_unit": -1}})
 
 
+@pytest.fixture
+def the_formula_alone(monkeypatch):
+    """THE FORMULA'S RANGE (2026-12-06, verifiers.base.held_in_range) set aside. The tests that take it pin the product
+    law's own arithmetic: the formula's value, at any depth, judged on the exact forms. Two of the checks now hold a
+    verdict only where a fuller law gives the same one, the relativistic kinetic energy and the doubling time
+    compounding once a period, and those part from the formula in the twelfth figure at 30 m/s and in the second at a
+    few percent. That the range is in force is pinned by test_the_formula_s_range_is_in_force_where_a_fuller_law_is."""
+    def alone(first, *args, **kwargs):
+        return first
+
+    monkeypatch.setattr(physics, "held_in_range", alone)
+    monkeypatch.setattr(economics, "held_in_range", alone)
+
+
 def _inputs(rng, fields):
     return [Decimal(str(round(rng.uniform(0.5, 60), rng.choice((1, 2, 3))))) for _ in fields]
 
@@ -160,6 +174,24 @@ def test_the_form_gives_the_double_the_old_formula_gave_bit_for_bit(call, fields
         assert form.value(**dict(zip(fields, xs))).hex() == old(*xs).hex()
 
 
+def test_the_formula_s_range_is_in_force_where_a_fuller_law_is():
+    """Without the fixture above. The classical energy of 2 kg at 30 m/s, written to fifteen figures, is the formula's
+    value and not the energy: the relativistic one is larger by 6.75e-12 J, beyond the half unit of 5e-13 the claim
+    states, so no verdict, and why; to ten figures the two agree and it holds. At 3% the rule's value, judged to within
+    the flat half year, is not the doubling time compounding once a period (23.45 years); at 8% the two agree."""
+    def energy(text):
+        return physics.verify_kinetic_energy_basic({"mass_kg": 2.0, "velocity_m_per_s": 30.0,
+                                                    "claimed_kinetic_energy_J": float(text),
+                                                    "claimed_kinetic_energy_as_written": text})
+    deep = energy("900.000000000000")
+    assert deep.status == "NOT_APPLICABLE" and deep.data["outside_range"]["formula"] == "KE = ½ m v²"
+    assert "gives 900.00000000001 J" in deep.detail and energy("900.0000000").status == "CONFIRMED"
+    rule = economics.verify_rule_of_72({"rate_percent": 3, "claimed_doubling_years": 24.0})
+    assert rule.status == "NOT_APPLICABLE" and "compounding once a period gives 23.4498 years" in rule.detail
+    assert economics.verify_rule_of_72({"rate_percent": 8, "claimed_doubling_years": 9.0,
+                                        "claimed_doubling_years_as_written": "9.0"}).status == "CONFIRMED"
+
+
 def test_the_conversion_form_is_the_arithmetic_it_was_bit_for_bit():
     rng = random.Random(7)
     factors = sorted({row[1] for row in _UNITS.values()})
@@ -213,7 +245,7 @@ def test_a_factor_that_is_no_finite_number_has_no_exact_text(bad):
 # ---------------------------------------------------------------- every check names the law
 @pytest.mark.parametrize("call, fields, claim, written, truth, old, form, record, what", FAMILIES)
 def test_each_check_names_the_law_and_computes_what_its_old_formula_did(call, fields, claim, written, truth, old,
-                                                                        form, record, what):
+                                                                        form, record, what, the_formula_alone):
     rng = random.Random(3)
     for _ in range(25):
         xs = [float(v) for v in _inputs(rng, fields)]
@@ -300,7 +332,8 @@ def test_a_result_that_is_no_verdict_is_never_asked(monkeypatch):
 # ---------------------------------------------------------------- the mirror, both ways, at any number of figures
 @pytest.mark.parametrize("call, fields, claim, written, truth, old, form, record, what", FAMILIES)
 def test_a_true_value_holds_and_one_wrong_in_its_last_figure_is_refuted_at_any_depth(call, fields, claim, written,
-                                                                                     truth, old, form, record, what):
+                                                                                     truth, old, form, record, what,
+                                                                                     the_formula_alone):
     rng = random.Random(11)
     for _ in range(6):
         values = _inputs(rng, fields)
@@ -322,7 +355,7 @@ def test_a_true_value_holds_and_one_wrong_in_its_last_figure_is_refuted_at_any_d
 
 @pytest.mark.parametrize("call, fields, claim, written, truth, old, form, record, what", FAMILIES)
 def test_the_doubles_own_value_written_back_is_judged_by_the_truth(call, fields, claim, written, truth, old, form,
-                                                                   record, what):
+                                                                   record, what, the_formula_alone):
     rng, false, true = random.Random(13), 0, 0
     for _ in range(40):
         values = _inputs(rng, fields)

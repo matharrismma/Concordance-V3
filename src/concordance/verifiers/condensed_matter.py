@@ -28,6 +28,7 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, error, clamp_tol, band
+from .base import held_in_range  # a formula's verdict only inside its range
 from .base import dispatch
 from . import physical_constants as _pc
 
@@ -35,6 +36,7 @@ _HBAR = 1.054571817e-34   # J·s
 _ME = 9.1093837015e-31    # kg
 # alpha-anchored checks read from the ONE constant source, so h, e, alpha match the rest of the engine
 _C = {c["constant"]: c["value"] for c in _pc.list_constants()}
+_LIGHT = _C["speed_of_light"]
 
 
 def _band(name: str, actual: float, claimed: float, what: str, data: Dict[str, Any],
@@ -78,7 +80,12 @@ def verify_fermi_energy(spec: Dict[str, Any]) -> VerifierResult:
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-2)
     data = {"n": nf, "E_F_J": actual, "E_F_eV": actual / 1.602176634e-19, "claimed_J": cl,
             "formula": "E_F = (hbar^2/2m)(3 pi^2 n)^(2/3)"}
-    return _band(name, actual, cl, "fermi_J", data, rel_tol=rel_tol, unit="J")
+    # THE FORMULA'S RANGE (verifiers.base.held_in_range): p²/2m is the slow form of √((p c)² + (m c²)²) − m c², written
+    # as (p c)² / (√((p c)² + (m c²)²) + m c²) so that nothing is taken from its near equal
+    pc, rest = _HBAR * (3.0 * math.pi ** 2 * nf) ** (1.0 / 3.0) * _LIGHT, _ME * _LIGHT * _LIGHT
+    return held_in_range(_band(name, actual, cl, "fermi_J", data, rel_tol=rel_tol, unit="J"),
+                         [pc * pc / (math.hypot(pc, rest) + rest)], formula="E_F = (ħ²/2m)(3π² n)^(2/3)",
+                         fuller="the relativistic Fermi energy √((p_F c)² + (m c²)²) − m c²")
 
 
 def verify_bragg(spec: Dict[str, Any]) -> VerifierResult:

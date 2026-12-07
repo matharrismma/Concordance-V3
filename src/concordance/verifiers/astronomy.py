@@ -44,6 +44,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
+from .base import outside_range  # a formula's verdict only inside its range
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from . import grav_scale as _gscale  # G-anchored escape velocity / Schwarzschild radius
 from . import rela_scale as _rela  # c-anchored light-travel time
@@ -194,6 +195,13 @@ def verify_gravitational_scale(spec: Dict[str, Any]) -> VerifierResult:
             return error(name, "escape_mass_kg / escape_radius_m must be numeric")
         if M <= 0 or r <= 0:
             return error(name, "mass and radius must be positive")
+        horizon = _gscale.schwarzschild_radius_m(M)     # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        if r <= horizon:
+            return outside_range(name, f"the radius {r:,.6g} m is at or inside this mass's Schwarzschild radius "
+                                       f"{horizon:,.6g} m, from where nothing escapes: the formula would give "
+                                       f"{_gscale.escape_velocity_m_s(M, r):,.6g} m/s, the speed of light or more",
+                                 {"escape_mass_kg": M, "escape_radius_m": r, "schwarzschild_radius_m": horizon},
+                                 formula="v = sqrt(2 G M / r)")
         # The claim AS WRITTEN ("11.2 km/s"), when the front plain-text form hands it over, lets the check honour the
         # precision the person stated (scale_base.compare / base.stated_tolerance_abs, 2026-10-07): 11186 m/s
         # IS 11.2 km/s to three figures. The structured form sends none and keeps the strict 1e-3.

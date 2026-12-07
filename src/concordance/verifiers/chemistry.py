@@ -21,6 +21,7 @@ import re
 from fractions import Fraction
 from typing import Dict, List, Tuple, Any
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, literal_is_claim, merge_checks
+from .base import outside_range  # a formula's verdict only inside its range
 from . import alpha_scale as _ascale  # alpha-anchored atomic energy scale
 from . import thermal_scale as _thermal  # k_B-anchored Boltzmann factor
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference), and back
@@ -383,9 +384,10 @@ def verify_ph_classification(spec: Dict[str, Any]) -> VerifierResult:
         pH_f = float(pH)
     except (TypeError, ValueError):
         return error(name, f"pH must be numeric, got {pH!r}")
-    if not (0.0 <= pH_f <= 14.0):
-        return mismatch(name, f"pH {pH_f} out of valid range [0, 14]",
-                        {"pH": pH_f})
+    if not (0.0 <= pH_f <= 14.0):       # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"pH {pH_f:g} lies outside 0 to 14, the scale this check classifies; a pH below 0 "
+                                   f"or above 14 is met only in very concentrated solutions",
+                             {"pH": pH_f, "claimed": str(claimed)}, formula="acid below pH 7, base above it")
     tol = clamp_tol(spec, "neutral_tolerance", 0.5)
     if abs(pH_f - 7.0) <= tol:
         actual = "neutral"

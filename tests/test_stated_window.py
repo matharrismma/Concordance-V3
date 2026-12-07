@@ -53,6 +53,13 @@ def rule72(c, **x):
     return "economics", {"ECON_VERIFY": {"rate_percent": 7, "claimed_doubling_years": c, **x}}
 
 
+def rule72_at_8(c, **x):
+    """At 8% the rule (9.00) and the doubling time compounding once a period (9.006) agree to three figures; at 7% they
+    part in the third (10.29 and 10.24), so since 2026-12-06 no stated '10.3' holds there (verifiers.base.held_in_range)
+    and the row below asks at 8%."""
+    return "economics", {"ECON_VERIFY": {"rate_percent": 8, "claimed_doubling_years": c, **x}}
+
+
 def compound(c, **x):
     return "finance", {"FIN_VERIFY": {"principal": 1000000, "rate": 0.05, "compounding_per_year": 1, "years": 10,
                                       "claimed_future_value": c, **x}}
@@ -112,7 +119,7 @@ LIT = "claimed_literal"
 CALLERS = [
     ("numeric", numeric, LIT, (1.41, "1.41"), (1.42, "1.42"), WIDE),
     ("equality", equality, LIT, (1.41, "1.41"), (1.42, "1.42"), WIDE),
-    ("economics", rule72, "claimed_doubling_years_as_written", (10.3, "10.3"), (11.0, "11.0"), WIDE),
+    ("economics", rule72_at_8, "claimed_doubling_years_as_written", (9.0, "9.0"), (10.0, "10.0"), WIDE),
     ("finance", compound, "claimed_future_value_as_written", (1630000.0, "$1.63 million"), (1700000.0, "$1.70 million"), "$5.0 billion"),
     ("labor-hourly", hourly, "claimed_hourly_as_written", (480.0, "$480"), (470.0, "$470"), "$5.0 million"),
     ("labor-annual", annual, "claimed_annual_as_written", (42000.0, "$42,000"), (43000.0, "$43,000"), "$5.0 million"),

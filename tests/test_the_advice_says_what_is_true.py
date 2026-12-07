@@ -7,9 +7,16 @@ of that sentence was checked against the check itself, on the grid below. 1,365 
 
 Now the figures, the hedge and the window are the ones the claim's own band recorded, and a wording is offered only
 once the check, asked that wording, confirms it. The verdict, the band and the data are as they were.
+
+THE FORMULA'S RANGE (2026-12-06, verifiers.base.held_in_range): the rule stands for the doubling time compounding once
+a period, ln 2 / ln(1 + r/100), and its verdict now stands only where that value gives the same one. At 7% the rule
+gives 10.29 and the doubling time is 10.24, so '10.3 years', stated to three figures, does not hold and is no longer
+offered; 'about 10 years' still is. A plain value is offered only where the two agree to its figures (8%, 9%, 7.2% on
+this grid), so most refusals are now given no wording, and each of those is one where none would hold.
 """
 from __future__ import annotations
 
+import math
 import re
 
 import pytest
@@ -56,7 +63,8 @@ def test_the_grid_refuses_enough_claims_to_say_anything():
     assert len(ADVISED) >= 1300
     assert sum(1 for *_, hedged, _r, _a in ADVISED if hedged) >= 500
     assert sum(1 for _rate, written, *_ in ADVISED if stated_precision(written)[0] == 1) >= 60
-    assert sum(1 for *_, advice in ADVISED if "'about " in advice) >= 50
+    assert sum(1 for *_, advice in ADVISED if "'about " in advice) >= 5
+    assert sum(1 for *_, advice in ADVISED if re.search(r"'[0-9.]+ years'", advice)) >= 150
 
 
 def test_the_figures_it_names_are_the_claims():
@@ -92,11 +100,19 @@ def test_every_wording_it_offers_holds_when_the_check_is_asked_it():
         for wording in plain:
             assert ask(rate, wording).status == "CONFIRMED", advice
         offered += len(about) + len(plain)
-    assert offered >= len(ADVISED)
+    assert offered >= 150
 
 
-def test_every_refusal_on_the_grid_is_offered_a_wording():
-    assert all(advice.endswith(" would hold") for *_, advice in ADVISED)
+def test_a_refusal_given_no_value_is_one_where_no_value_would_hold():
+    """Neither the rule's value nor the doubling time it stands for, to one, two or three decimals, holds where no
+    value is offered: the two disagree there beyond the window a plain value earns."""
+    for rate, _written, _hedged, _r, advice in ADVISED:
+        if re.search(r"'[0-9.]+ years'", advice):
+            continue
+        period = math.log(2.0) / math.log1p(rate / 100.0)
+        for value in {f"{v:.{places}f}" for v in (E._RULE_OF_72.value(rate_percent=rate), period)
+                      for places in (1, 2, 3)}:
+            assert ask(rate, value).status != "CONFIRMED", (rate, value, advice)
 
 
 def test_a_hedge_is_offered_wherever_it_would_hold_and_nowhere_else():
@@ -108,6 +124,8 @@ def test_a_hedge_is_offered_wherever_it_would_hold_and_nowhere_else():
 
 def test_the_value_is_offered_to_the_fewest_decimals_that_hold():
     for rate, _written, _hedged, _r, advice in ADVISED:
+        if not re.search(r"'([0-9.]+) years'", advice):
+            continue                                        # none would hold: the test above
         value = re.search(r"'([0-9.]+) years'", advice).group(1)
         places = len(value.partition(".")[2])
         assert value == f"{72.0 / rate:.{places}f}" and 1 <= places <= 3, advice
@@ -116,17 +134,21 @@ def test_the_value_is_offered_to_the_fewest_decimals_that_hold():
 
 
 SENTENCES = (
-    (7, "10", False, "'10' states one figure and no hedge, so it is judged exactly; 'about 10 years' or '10.3 years' would hold"),
-    (7, "7", False, "'7' states one figure and no hedge, so it is judged exactly; '10.3 years' would hold"),
-    (7, "10.0", False, "'10.0' states 3 figures and no hedge, so it is judged to within 0.05; '10.3 years' would hold"),
-    (7, "10.30", False, "'10.30' states 4 figures and no hedge, so it is judged to within 0.005; '10.3 years' would hold"),
-    (7, "10.5", True, "'10.5' states 3 figures and a hedge, so it is judged to within 0.1; '10.3 years' would hold"),
-    (1, "71.4", False, "'71.4' states 3 figures and no hedge, so it is judged to within 0.05; '72.0 years' would hold"),
-    (100, "0.7", False, "'0.7' states one figure and no hedge, so it is judged exactly; 'about 0.7 years' or '0.72 years' would hold"),
-    (100, "0.70", True, "'0.70' states 2 figures and a hedge, so it is judged to within 0.01; '0.72 years' would hold"),
-    (1000, "0.1", False, "'0.1' states one figure and no hedge, so it is judged exactly; 'about 0.1 years' or '0.072 years' would hold"),
-    # the hedged wording is the claim as it was written, zeros and all: 'about 10 years' would be another claim
-    (7.15, "10.0", False, "'10.0' states 3 figures and no hedge, so it is judged to within 0.05; 'about 10.0 years' or '10.1 years' would hold"),
+    # 2026-12-06: at 7% the doubling time compounding once a period is 10.24, so '10.3 years' is no longer offered
+    (7, "10", False, "'10' states one figure and no hedge, so it is judged exactly; 'about 10 years' would hold"),
+    (7, "7", False, "'7' states one figure and no hedge, so it is judged exactly"),
+    (7, "10.0", False, "'10.0' states 3 figures and no hedge, so it is judged to within 0.05"),
+    (7, "10.30", False, "'10.30' states 4 figures and no hedge, so it is judged to within 0.005"),
+    (7, "10.5", True, "'10.5' states 3 figures and a hedge, so it is judged to within 0.1"),
+    # at 1% the doubling time is 69.66: neither 71.4 nor the rule's own value holds
+    (1, "71.4", False, "'71.4' states 3 figures and no hedge, so it is judged to within 0.05"),
+    # at 100% and 1000% a period doubles the sum or more: one period, and 0.29 of one
+    (100, "0.7", False, "'0.7' states one figure and no hedge, so it is judged exactly"),
+    (100, "0.70", True, "'0.70' states 2 figures and a hedge, so it is judged to within 0.01"),
+    (1000, "0.1", False, "'0.1' states one figure and no hedge, so it is judged exactly"),
+    # where the rule and the doubling time agree to its figures, the plain value is offered
+    (8, "10", False, "'10' states one figure and no hedge, so it is judged exactly; 'about 10 years' or '9.0 years' would hold"),
+    (7.2, "7.0", False, "'7.0' states 2 figures and no hedge, so it is judged to within 0.05; '10.0 years' would hold"),
 )
 
 
@@ -151,8 +173,19 @@ def test_a_wording_is_asked_at_its_own_window_where_the_exact_forms_are_silent(m
     for rate, written, hedged, sentence in SENTENCES:
         r = ask(rate, written, hedged)
         assert r.status == "MISMATCH" and r.detail.endswith(" — " + sentence), r.detail
-    r = ask(1000, "0.3")                                    # '0.1 years' holds at the claim's window and not at its own
-    assert r.detail.endswith("so it is judged exactly; '0.072 years' would hold"), r.detail
+    r = ask(1000, "0.3")                                    # no wording: the doubling time is 0.29 periods
+    assert r.detail.endswith("so it is judged exactly"), r.detail
+    # '10.3 years' at 7% holds at the window of 0.1 that '10.5', hedged, earns, and not at the 0.05 of its own figures
+    assert ask(7, "10.3", hedged=True).status == "CONFIRMED" and ask(7, "10.3").status != "CONFIRMED"
+
+
+def test_a_claim_the_doubling_time_holds_and_the_rule_refutes_is_given_no_verdict():
+    """At 7.15% the rule gives 10.07 and the doubling time compounding once a period is 10.04: '10.0', to within 0.05,
+    is refused by the first and held by the second, so the rule's approximation would decide it. No verdict and no
+    advice; the detail gives both figures."""
+    r = ask(7.15, "10.0")
+    assert r.status == "NOT_APPLICABLE" and MARK not in r.detail and "would hold" not in r.detail
+    assert "compounding once a period gives 10.037 years" in r.detail and r.data["outside_range"]["why"] in r.detail
 
 
 @pytest.mark.parametrize("spec", (

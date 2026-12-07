@@ -29,6 +29,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import outside_range  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference)
@@ -37,6 +38,10 @@ from . import thermal_scale as _thermal  # k_B-anchored barometric scale height
 
 _MAGNUS_A = 17.625
 _MAGNUS_B = 243.04
+# THE FORMULA'S RANGE (verifiers.base.outside_range): these two constants were chosen for the least greatest error over
+# -40 °C to +50 °C, and outside that span the form is not answered for
+_MAGNUS_LOW, _MAGNUS_HIGH = -40.0, 50.0
+_MAGNUS_SPAN = "the constants a = 17.625, b = 243.04 °C were fit over -40 °C to +50 °C"
 
 
 def _saturation_vapor_pressure_hpa(T_c: float) -> float:
@@ -57,8 +62,16 @@ def verify_dew_point(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "T, RH, and claim must be numeric")
     if Rf <= 0 or Rf > 100:
         return error(name, f"RH must be in (0, 100], got {Rf}")
+    if not _MAGNUS_LOW <= Tf <= _MAGNUS_HIGH:
+        return outside_range(name, f"{_MAGNUS_SPAN}, and the temperature {Tf:g} °C is outside it",
+                             {"temperature_c": Tf, "relative_humidity_pct": Rf, "claimed_dew_point_c": c},
+                             formula="Magnus")
     gamma = (_MAGNUS_A * Tf) / (_MAGNUS_B + Tf) + LS.level(Rf, 100.0, base=LS.E)
     actual = (_MAGNUS_B * gamma) / (_MAGNUS_A - gamma)
+    if not actual >= _MAGNUS_LOW:
+        return outside_range(name, f"{_MAGNUS_SPAN}, and the dew point it gives, {actual:.2f} °C, is below it",
+                             {"temperature_c": Tf, "relative_humidity_pct": Rf, "claimed_dew_point_c": c},
+                             formula="Magnus")
     tol = clamp_tol(spec, "tolerance_c", 0.5)
     diff = abs(actual - c)
     data = {"temperature_c": Tf, "relative_humidity_pct": Rf,
@@ -84,9 +97,10 @@ def verify_heat_index(spec: Dict[str, Any]) -> VerifierResult:
         Tf, Rf, c = float(T), float(RH), float(claimed)
     except (TypeError, ValueError):
         return error(name, "T, RH, and claim must be numeric")
-    if Tf < 80 or Rf < 40:
-        return error(name,
-                     f"Rothfusz HI valid only for T ≥ 80°F and RH ≥ 40%; got T={Tf}, RH={Rf}")
+    if Tf < 80 or Rf < 40:              # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"it holds only for T ≥ 80°F and RH ≥ 40%; got T={Tf}, RH={Rf}",
+                             {"temperature_f": Tf, "relative_humidity_pct": Rf, "claimed_heat_index_f": c},
+                             formula="the Rothfusz regression")
     actual = (
         -42.379
         + 2.04901523 * Tf
@@ -120,9 +134,10 @@ def verify_wind_chill(spec: Dict[str, Any]) -> VerifierResult:
         Tf, Vf, c = float(T), float(V), float(claimed)
     except (TypeError, ValueError):
         return error(name, "T, V, and claim must be numeric")
-    if Tf > 50 or Vf <= 3:
-        return error(name,
-                     f"NWS WC valid only for T ≤ 50°F and V > 3 mph; got T={Tf}, V={Vf}")
+    if Tf > 50 or Vf <= 3:              # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"it holds only for T ≤ 50°F and V > 3 mph; got T={Tf}, V={Vf}",
+                             {"temperature_f": Tf, "wind_speed_mph": Vf, "claimed_wind_chill_f": c},
+                             formula="the NWS 2001 wind chill")
     v_pow = Vf ** 0.16
     actual = 35.74 + 0.6215 * Tf - 35.75 * v_pow + 0.4275 * Tf * v_pow
     tol = clamp_tol(spec, "tolerance_f", 1.0)
@@ -148,9 +163,9 @@ def verify_wind_chill_metric(spec: Dict[str, Any]) -> VerifierResult:
         Tc, Vc = float(T), float(V)
     except (TypeError, ValueError):
         return error(name, "temp_c and wind_kmh must be numeric")
-    if Tc >= 10 or Vc < 5:
-        return error(name,
-                     f"metric WC valid for T < 10°C and V ≥ 5 km/h; got T={Tc}, V={Vc}")
+    if Tc >= 10 or Vc < 5:              # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"it holds only for T < 10°C and V ≥ 5 km/h; got T={Tc}, V={Vc}",
+                             {"temp_c": Tc, "wind_kmh": Vc}, formula="the metric wind chill")
     v_pow = Vc ** 0.16
     wc = 13.12 + 0.6215 * Tc - 11.37 * v_pow + 0.3965 * Tc * v_pow
     data = {"temp_c": Tc, "wind_kmh": Vc, "wind_chill_c": round(wc, 2),
@@ -193,6 +208,9 @@ def verify_saturation_vapor_pressure(spec: Dict[str, Any]) -> VerifierResult:
         Tf, c = float(T), float(claimed)
     except (TypeError, ValueError):
         return error(name, "T and claim must be numeric")
+    if not _MAGNUS_LOW <= Tf <= _MAGNUS_HIGH:   # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"{_MAGNUS_SPAN}, and the temperature {Tf:g} °C is outside it",
+                             {"temperature_c": Tf, "claimed_saturation_vapor_pressure_hpa": c}, formula="Magnus")
     actual = _saturation_vapor_pressure_hpa(Tf)
     rel_tol = clamp_tol(spec, "tolerance_relative", 0.02)  # 2%
     diff = abs(actual - c)

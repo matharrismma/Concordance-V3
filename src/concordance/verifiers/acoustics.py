@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, error, clamp_tol, band
+from .base import outside_range  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference)
 from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
@@ -111,9 +112,18 @@ def verify_doppler_shift(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "all inputs must be numeric")
     if fs <= 0 or c <= 0:
         return error(name, "source frequency and medium speed must be positive")
+    # THE FORMULA'S RANGE (verifiers.base.outside_range): each party slower than the wave it sends or hears
+    if c + vo <= 0:
+        return outside_range(name, f"the observer moves away at {-vo:,.6g} m/s, at or above the wave speed "
+                                   f"{c:,.6g} m/s, so the wave never reaches it",
+                             {"f_source": fs, "v_observer": vo, "v_source": vs, "speed_medium": c},
+                             formula="f_obs = f_src · (c + v_obs) / (c − v_src)")
     denom = c - vs
     if denom <= 0:
-        return error(name, "source closing at or above the wave speed is unphysical (denominator zero or negative)")
+        return outside_range(name, f"the source closes at {vs:,.6g} m/s, at or above the wave speed {c:,.6g} m/s, "
+                                   f"so it outruns its own waves and no steady pitch reaches the observer ahead of it",
+                             {"f_source": fs, "v_observer": vo, "v_source": vs, "speed_medium": c},
+                             formula="f_obs = f_src · (c + v_obs) / (c − v_src)")
     actual = fs * (c + vo) / denom
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-3)
     diff = abs(actual - fo_c)

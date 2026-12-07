@@ -114,7 +114,10 @@ def test_every_reader_takes_it_as_it_takes_a_literal_that_is_not_read(name, make
 def test_and_through_the_engine_the_verdict_is_the_one_that_literal_gets(name, make, key, good, false, foreign):
     for more in ({}, {"hedged": True}):
         want = verdict(*make(good[0], **{key: NOT_READ, **more}))
-        assert want in ("HOLDS", "BROKEN")                   # never SYSTEM_ERROR, which is what a raise became
+        # never SYSTEM_ERROR, which is what a raise became. The rule's row is at 8% (test_stated_window.rule72_at_8):
+        # judged exactly, 9.0 is the rule's value and not the doubling time compounding once a period, 9.006, so since
+        # 2026-12-06 there is no verdict (verifiers.base.held_in_range)
+        assert want in ("HOLDS", "BROKEN") or (name == "economics" and want == "INCOMPLETE"), want
         for lit in ("1e309", "0e400"):
             assert verdict(*make(good[0], **{key: lit, **more})) == want, lit
 

@@ -4,6 +4,42 @@ This project versions three surfaces together under semver — the Python librar
 and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
+- A formula's verdict only inside the range where the formula holds. A check recomputes a claim with a formula, and a
+  formula holds over a range: the classical kinetic energy while a body is slow beside light, a small-angle form
+  while the angle is small, a fit over the people it was fit to. Outside that range a check answered as surely as
+  inside. The read-only audit of 2026-12-02 found 15 checks that confirmed the formula's value where it does not hold
+  or refuted the true one: the classical energy of a body at 0.9 c held, an escape speed past light held from inside
+  a horizon, a glucose of -18 mg/dL held, and at a rate of 1% `economics.rule_of_72` refused the true doubling time
+  and confirmed its own. The guards that existed answered ERROR, which reads as a failure of the engine, and it is
+  not one. Now there is one way to answer there, in `verifiers/base.py`. `outside_range`: no verdict, and the reason
+  in the asking's own figures, where an input is past what the formula is for. `held_in_range`: where a fuller law
+  exists, the formula's verdict stands only where that law gives the same one, a confirmation inside the law's
+  window too and a refutation outside it, each allowing the engine's own rounding; where the law takes a verdict
+  back, the formula's approximation was deciding it, and there is no verdict, with what each gave, to as many
+  figures as tell them apart. A decline carries `outside_range` in its data, and a step reads it as a claim left
+  open, so it is never confirmed beside another check's confirmation. Fuller laws: the relativistic kinetic energy,
+  momentum (de Broglie) and Fermi energy; the Dirac levels of a hydrogen-like ion, the lowest and highest level of a
+  shell and the shortest and longest line between two shells, every other lying between (Bohr's value stands where
+  Dirac's agrees across them); asin and tan for the Rayleigh angle and the first fringe; for the rule, the doubling
+  time compounding once a period, ln 2 / ln(1 + r/100). Ranges: a speed below light (kinematics, kinetic energy, de
+  Broglie); each party slower than the wave (Doppler, whose source guard was ERROR); a radius outside the horizon
+  (escape speed); no more second harmonic out than fundamental in; λ/d and 1.22 λ/D below 1; a glucose and a
+  clearance above zero, a height of five feet or more (Devine), an adult age (Cockcroft-Gault, made from patients
+  aged 18 to 92); pH 0 to 14 (outside it was BROKEN); -40 °C to +50 °C for the Magnus constants 17.625 and 243.04 °C,
+  the span they were fit over (temperature and dew point); a depth no greater than any ocean's; the heat index and
+  both wind chills keep their stated ranges and now say why instead of ERROR. Measured by asking the 21 checks a
+  fixed grid of 12,583 askings before and after, each verdict judged against a reference worked apart at 50 digits:
+  4,965 verdicts were wrong before (3,613 given outside the range, 1,029 confirmations and 323 refutations the
+  reference does not give), and none after; 7,416 replies are as they were; 5,118 are now declines, none of them
+  where the reference gives the formula's verdict; 49 refusals by the rule keep their verdict and data and no longer
+  offer a value the doubling time contradicts. The benchmark is as it was, 1,796 of 1,796, no verdict moved. What
+  changes at ordinary inputs, and is meant to: a claim stated more finely than the formula is right. At 7% the rule
+  gives 10.29 years and the doubling time is 10.24, so "doubles in 10.3 years" (to within 0.05) has no verdict
+  where it held, and "about 10 years" still holds; where the two agree to the claim's figures (9.0 years at 8%) it
+  holds as before. A classical kinetic energy written to fifteen figures has no verdict where relativity moves the
+  figures it states (2 kg at 30 m/s: 6.75e-12 J). Tests: tests/test_formula_range.py; nine files that pinned a
+  formula's value as the truth at such inputs now say why, and the product-law and rounding tests ask the formula
+  alone where what they pin is its arithmetic.
 - Six faults fixed in the code every check shares and in the probability checks, and a limit set on two counts.
   A verdict with no seal. `band()` and `bound()` recorded `inside` as the comparison's own yes or no. A check
   that works in numpy (statistics, through scipy) hands in numpy's numbers, numpy's yes or no is not one JSON

@@ -56,6 +56,33 @@ def rydberg_line_m(Z: float, n_lower: int, n_upper: int) -> float:
     return 1.0 / inv
 
 
+def dirac_levels_eV(Z: float, n: int):
+    """The energies of the lowest and the highest level of shell n (j = 1/2 and j = n - 1/2), from the Dirac equation for
+    one electron about a point nucleus of charge Z (infinite nuclear mass, as hydrogen_energy_eV): with k = j + 1/2 and
+    N = n - k + sqrt(k^2 - (Z alpha)^2), E = m_e c^2 ((1 + (Z alpha / N)^2)^(-1/2) - 1), worked as expm1 of a log1p so
+    that nothing near 1 is taken from 1. N grows with k, so E does, and every other level of the shell lies between
+    these two: two values whatever n is (one for n = 1). Bohr's -Z^2 Ry / n^2 is the leading term of each. None where Z
+    alpha reaches 1: there the equation gives no level j = 1/2. Pure."""
+    za, rest = Z * _ALPHA, _me * _c * _c / _e
+    if not za < 1:
+        return None
+    out = []
+    for k in sorted({1, n}):
+        big_n = n - k + math.sqrt(k * k - za * za)
+        out.append(rest * math.expm1(-0.5 * math.log1p((za / big_n) ** 2)))
+    return out
+
+
+def dirac_lines_m(Z: float, n_lower: int, n_upper: int):
+    """The shortest and the longest wavelength between a level of shell n_upper and a level of shell n_lower, from the
+    lowest and highest levels of each (dirac_levels_eV): every line between the two shells lies between them. None
+    where either shell has no such level. Pure."""
+    low, high = dirac_levels_eV(Z, n_lower), dirac_levels_eV(Z, n_upper)
+    if low is None or high is None:
+        return None
+    return [_h * _c / ((high[-1] - low[0]) * _e), _h * _c / ((high[0] - low[-1]) * _e)]
+
+
 def moseley_k_alpha_eV(Z: float) -> float:
     """E(K-alpha) ~ (3/4) Ry (Z-1)^2 — Moseley's law (approximate; single-electron screening)."""
     return 0.75 * rydberg_energy_eV() * (Z - 1.0) ** 2

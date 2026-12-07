@@ -33,6 +33,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from .base import VerifierResult, na, confirm, mismatch, error, band
+from .base import held_in_range, outside_range  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 from . import alpha_scale as _ascale  # alpha-anchored energy levels / spectral lines
 from ._integer import _claimed_integer, _exact_integer, _valid_integer, _exact_bool  # THE RULE (verifiers/_integer.py)
@@ -231,9 +232,11 @@ def verify_energy_level(spec: Dict[str, Any]) -> VerifierResult:
             return error(name, "level_Z must be numeric")
         if n < 1 or Z <= 0:
             return error(name, "need n >= 1 and Z > 0")
-        return _ascale.compare(name, _ascale.hydrogen_energy_eV(Z, n),
-                               spec["claimed_energy_level_eV"], 2e-3,
-                               {"formula": f"E_{n} = -Z^2 Ry / n^2 (Z={Z:g})"})
+        return _bohr_in_range(_ascale.compare(name, _ascale.hydrogen_energy_eV(Z, n),
+                                              spec["claimed_energy_level_eV"], 2e-3,
+                                              {"formula": f"E_{n} = -Z^2 Ry / n^2 (Z={Z:g})"}),
+                              _ascale.dirac_levels_eV(Z, n), Z, "E_n = -Z² Ry / n²",
+                              f"the Dirac equation over the levels j of shell {n}")
     if all(k in spec for k in ("line_lower", "line_upper", "claimed_line_nm")):
         try:                               # the two levels are inputs (THE RULE); Z is a real number
             n1 = _exact_integer(spec["line_lower"], "line_lower")
@@ -246,10 +249,26 @@ def verify_energy_level(spec: Dict[str, Any]) -> VerifierResult:
             return error(name, "line_Z must be numeric")
         if not (1 <= n1 < n2) or Z <= 0:
             return error(name, "need 1 <= n_lower < n_upper and Z > 0")
-        return _ascale.compare(name, _ascale.rydberg_line_m(Z, n1, n2) * 1e9,
-                               spec["claimed_line_nm"], 2e-3,
-                               {"formula": f"1/lambda = R_inf Z^2 (1/{n1}^2 - 1/{n2}^2) (Z={Z:g})"})
+        lines = _ascale.dirac_lines_m(Z, n1, n2)
+        return _bohr_in_range(_ascale.compare(name, _ascale.rydberg_line_m(Z, n1, n2) * 1e9,
+                                              spec["claimed_line_nm"], 2e-3,
+                                              {"formula": f"1/lambda = R_inf Z^2 (1/{n1}^2 - 1/{n2}^2) (Z={Z:g})"}),
+                              None if lines is None else [x * 1e9 for x in lines], Z,
+                              "1/λ = R∞ Z² (1/n_lower² − 1/n_upper²)",
+                              f"the Dirac equation, between the levels j of shell {n2} and those of shell {n1}")
     return na(name)
+
+
+def _bohr_in_range(first: VerifierResult, dirac, Z: float, formula: str, fuller: str) -> VerifierResult:
+    """THE FORMULA'S RANGE (verifiers.base.held_in_range): Bohr's value is the leading term of Dirac's, and a shell
+    of more than one level is one value only to Bohr, so his verdict stands where Dirac's gives the same at every level
+    (a confirmation) or at none (a refutation). `dirac` is the lowest and highest of those values; the rest lie between."""
+    if dirac is None:
+        if first.status not in ("CONFIRMED", "MISMATCH"):
+            return first
+        return outside_range(first.name, f"Z α is {Z * _ascale.alpha():.4g}, and for a point nucleus of charge Z = {Z:g} "
+                                         f"the Dirac equation gives no such level", first.data, formula=formula)
+    return held_in_range(first, dirac, formula=formula, fuller=fuller)
 
 
 def verify_fine_structure(spec: Dict[str, Any]) -> VerifierResult:

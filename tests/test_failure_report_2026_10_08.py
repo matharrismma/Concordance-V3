@@ -145,7 +145,11 @@ def test_h6_one_rule_the_stated_figures_set_the_window_and_only_a_hedge_widens_i
     assert _verdict("at 7% money doubles in about 10 years") == "HOLDS"
     r = _run("at 7% money doubles in 10 years")
     assert r["verdict"] == "BROKEN" and "about 10 years" in r["results"][0]["detail"]
-    assert _verdict("at 7% money doubles in 10.3 years") == "HOLDS"
+    # "10.3", three figures, held by the rule's 10.29 until 2026-12-06; the doubling time compounding once a period
+    # at 7% is 10.24, so the rule's approximation was deciding it, and now there is no verdict (base.held_in_range).
+    # At 8% the rule and the doubling time agree to the claim's figures, and the same sentence holds
+    assert _verdict("at 7% money doubles in 10.3 years") == "INCOMPLETE"
+    assert _verdict("at 8% money doubles in 9.0 years") == "HOLDS"
     # value-first constant: a one-figure claim granted its window by the hedge, and only by the hedge
     assert _verdict("approximately 300,000 km/s is the speed of light") == "HOLDS"
     assert _verdict("300,000 km/s is the speed of light") == "BROKEN"

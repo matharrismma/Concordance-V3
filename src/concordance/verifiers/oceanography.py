@@ -35,6 +35,7 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import outside_range  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 
 # Physical constants
@@ -60,6 +61,10 @@ def verify_pressure_at_depth(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "depth_m must be numeric")
     if df < 0:
         return error(name, f"depth_m must be non-negative, got {df}")
+    if df > 11000.0:                    # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"the depth {df:,.6g} m is deeper than any ocean: the deepest point, the "
+                                   f"Challenger Deep, is under 11,000 m", {"depth_m": df},
+                             formula="P = P_atm + ρ·g·d")
     actual_pa = _P_ATM + _RHO_SEAWATER * _G * df
     actual_atm = actual_pa / _P_ATM
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-3)

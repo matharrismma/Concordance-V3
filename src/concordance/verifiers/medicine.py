@@ -40,6 +40,7 @@ import math
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import outside_range  # a formula's verdict only inside its range
 
 # ── BMI ──────────────────────────────────────────────────────────────────────
 
@@ -191,6 +192,10 @@ def verify_a1c_to_eag(spec: Dict[str, Any]) -> VerifierResult:
     except (TypeError, ValueError):
         return error(name, "a1c_pct and claimed_eag_mg_dl must be numeric")
     actual = 28.7 * af - 46.7
+    if not actual > 0:                  # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"it gives {actual:,.1f} mg/dL at an A1C of {af:g}%, and no blood glucose is zero "
+                                   f"or below: a fit to measured patients does not reach there",
+                             {"a1c_pct": af, "claimed_eag_mg_dl": c}, formula="eAG = 28.7 * A1C - 46.7")
     tol = clamp_tol(spec, "tolerance_mg_dl", 3.0)
     diff = abs(actual - c)
     data = {"a1c_pct": af, "diff_mg_dl": diff,
@@ -220,6 +225,14 @@ def verify_egfr_cockcroft(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, f"serum_creatinine must be > 0, got {cr}")
     sex_factor = 0.85 if sex == "female" else 1.0
     actual = ((140 - af) * wf * sex_factor) / (72 * cr)
+    rng = {"age_years": af, "weight_kg": wf, "serum_creatinine": cr, "sex": sex, "claimed_egfr": c}
+    if af < 18:                         # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"it is a formula for adults, made from patients aged 18 to 92, and the age "
+                                   f"{af:g} is under 18", rng, formula="Cockcroft-Gault")
+    if not actual > 0:
+        return outside_range(name, f"it gives {actual:,.1f} mL/min, and no clearance is zero or below: an age of 140 "
+                                   f"or more, or a weight of zero or below, is past what it was made from",
+                             rng, formula="Cockcroft-Gault")
     tol = clamp_tol(spec, "tolerance_egfr", 5.0)  # ±5 mL/min
     diff = abs(actual - c)
     data = {"age_years": af, "weight_kg": wf, "serum_creatinine": cr,
@@ -246,6 +259,10 @@ def verify_ibw_devine(spec: Dict[str, Any]) -> VerifierResult:
     except (TypeError, ValueError):
         return error(name, "height_in and claimed_ibw_kg must be numeric")
     base = 50.0 if sex == "male" else 45.5
+    if hf < 60:                         # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"it adds 2.3 kg for each inch over five feet, so it says nothing of a height of "
+                                   f"{hf:g} inches, under 60", {"height_in": hf, "sex": sex, "claimed_ibw_kg": c},
+                             formula="Devine")
     actual = base + 2.3 * (hf - 60)
     tol = clamp_tol(spec, "tolerance_ibw_kg", 1.0)
     diff = abs(actual - c)

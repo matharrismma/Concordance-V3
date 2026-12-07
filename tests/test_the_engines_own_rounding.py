@@ -653,13 +653,32 @@ def test_a_constant_claimed_in_another_unit_is_judged_as_it_is_compared():
         assert on.detail.endswith("to the 6 significant figure(s) stated") is (want == "CONFIRMED")
 
 
-def test_kinetic_energy_and_a_conversion_hold_their_true_values_in_full():
+def _formula_alone(first, *args, **kwargs):
+    """THE FORMULA'S RANGE set aside (2026-12-06, verifiers.base.held_in_range): the kinetic energy check now holds a
+    verdict only where the relativistic energy gives the same one, and that parts from ½ m v² within the figures these
+    tests write. What they pin is the arithmetic of ½ m v², so they ask it alone; the range is pinned in
+    test_product_law.py and test_formula_range.py, and below for the same claims."""
+    return first
+
+
+def test_kinetic_energy_and_a_conversion_hold_their_true_values_in_full(monkeypatch):
     ke = Decimal("2.37") * Decimal("31.4") ** 2 / 2                           # 1168.3626, exactly
     assert ke == Decimal("1168.3626")
-    for lit in ("1168.3626", "1168.36260000000", "1168.3626000000000"):
-        r = physics.verify_kinetic_energy_basic({"mass_kg": 2.37, "velocity_m_per_s": 31.4,
-                                                 "claimed_kinetic_energy_J": float(lit), "claimed_kinetic_energy_as_written": lit})
-        assert r.status == "CONFIRMED", lit
+
+    def energy(lit):
+        return physics.verify_kinetic_energy_basic({"mass_kg": 2.37, "velocity_m_per_s": 31.4,
+                                                    "claimed_kinetic_energy_J": float(lit),
+                                                    "claimed_kinetic_energy_as_written": lit})
+    with monkeypatch.context() as mp:
+        mp.setattr(physics, "held_in_range", _formula_alone)
+        for lit in ("1168.3626", "1168.36260000000", "1168.3626000000000"):
+            assert energy(lit).status == "CONFIRMED", lit
+    # with the range in force: the relativistic energy is larger by 9.6e-12 J, inside the half unit eight figures state
+    # and outside the one fifteen state, so those get no verdict, and the reason
+    assert energy("1168.3626").status == "CONFIRMED"
+    for lit in ("1168.36260000000", "1168.3626000000000"):
+        r = energy(lit)
+        assert r.status == "NOT_APPLICABLE" and r.data["outside_range"]["formula"] == "KE = ½ m v²", lit
     wrong = physics.verify_kinetic_energy_basic({"mass_kg": 2.37, "velocity_m_per_s": 31.4, "claimed_kinetic_energy_J": 1168.3627,
                                                  "claimed_kinetic_energy_as_written": "1168.3627"})
     assert wrong.status == "MISMATCH"
@@ -734,12 +753,14 @@ def _family():
             {"numeric_expr": f"sqrt({a})", "claimed_value": c, "claimed_literal": lit}))
 
 
-def test_no_true_value_is_refuted_no_false_one_is_newly_confirmed_and_nothing_else_moves():
+def test_no_true_value_is_refuted_no_false_one_is_newly_confirmed_and_nothing_else_moves(monkeypatch):
     """480 generated cases over twelve checks, truth from 50-digit decimals. Each gives six TRUE claims (the truth to
     6, 12, 15, 16, 17 and 20 figures) and up to four FALSE ones (the truth to 3, 6, 9 and 12 figures, moved a whole
     unit in its last stated place, away from the truth). Every true claim holds; every false one is refuted, and
     is recorded as it was with the rule off; and a result differs from the rule off only where that refuted a
-    true claim, which then says what held it, on the one band that was held."""
+    true claim, which then says what held it, on the one band that was held. The kinetic energy is ½ m v² alone
+    here (_formula_alone): the truth these cases are written from is that formula's."""
+    monkeypatch.setattr(physics, "held_in_range", _formula_alone)
     true_n = false_n = 0
     moved = dict.fromkeys(DOUBLES + EXACT, 0)
     refuted_before = dict(moved)

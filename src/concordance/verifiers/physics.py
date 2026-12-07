@@ -26,6 +26,7 @@ from fractions import Fraction
 from keyword import iskeyword
 from typing import Any, Dict, List, Optional
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks
+from .base import held_in_range, outside_range  # a formula's verdict only inside its range
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from .mathematics import ExpressionRefused, parse_expression  # the one way a text reaches sympy
 from . import product_law as _law  # one law behind every value that is a product of powers
@@ -217,6 +218,12 @@ def verify_kinematic_motion(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, f"non-numeric input: v0={v0!r}, a={a!r}, t={t!r}, claimed={claimed!r}")
     if t_f < 0:
         return mismatch(name, f"time must be non-negative, got {t_f}")
+    # THE FORMULA'S RANGE (verifiers.base.outside_range): steady acceleration holds only while the speed stays below light
+    fastest = max(abs(v0_f), abs(v0_f + a_f * t_f))
+    if fastest > _SPEED_OF_LIGHT_M_PER_S or (fastest == _SPEED_OF_LIGHT_M_PER_S and a_f != 0):
+        return outside_range(name, f"the speed would reach {fastest:,.6g} m/s, and nothing moves faster than light, "
+                                   f"or speeds up or slows down at its speed",
+                             {"v0": v0_f, "a": a_f, "t": t_f, "claimed": c_f}, formula="d = v0·t + ½·a·t²")
     actual = v0_f * t_f + 0.5 * a_f * t_f * t_f
     rel_tol = clamp_tol(spec, "tolerance_relative", 1e-6)
     abs_tol = clamp_tol(spec, "tolerance_absolute", 1e-9)
@@ -324,6 +331,10 @@ def verify_kinetic_energy_basic(spec: Dict[str, Any]) -> VerifierResult:
         mf, vf, Kf = float(m), float(v), float(KE_claimed)
     except (TypeError, ValueError):
         return error(name, "mass_kg, velocity_m_per_s, claimed_kinetic_energy_J must be numeric")
+    if abs(vf) >= _SPEED_OF_LIGHT_M_PER_S:            # THE FORMULA'S RANGE (verifiers.base.outside_range)
+        return outside_range(name, f"the speed {vf:,.6g} m/s is at or past the speed of light, which no body with "
+                                   f"mass reaches", {"mass_kg": mf, "velocity_m_per_s": vf,
+                                                     "claimed_kinetic_energy_J": Kf}, formula="KE = ½ m v²")
     inputs = {"mass_kg": m, "velocity_m_per_s": v}
     actual = _KINETIC_ENERGY.value(**inputs)
     rel_tol = clamp_tol(spec, "rel_tol", 1e-3)
@@ -350,8 +361,13 @@ def verify_kinetic_energy_basic(spec: Dict[str, Any]) -> VerifierResult:
         return band(name, actual, Kf, threshold, "kinetic_energy_J", data, unit="J")
 
     # THE DOUBLES' VERDICT ON A STATED CLAIM IS OPENED AGAIN ON THE EXACT FORMS (verifiers/product_law.py)
-    return _law.opened_again(judged(), _KINETIC_ENERGY, inputs, written, spec.get("hedged"), Kf,
-                             lambda: judged(0.0, True))
+    first = _law.opened_again(judged(), _KINETIC_ENERGY, inputs, written, spec.get("hedged"), Kf,
+                              lambda: judged(0.0, True))
+    # THE FORMULA'S RANGE: ½ m v² is the slow form of (γ − 1) m c² = m v² / (s (1 + s)), s = √(1 − v²/c²), written so
+    # that nothing near 1 is taken from 1. Its verdict stands where that one gives the same.
+    s = (1.0 - (vf / _SPEED_OF_LIGHT_M_PER_S) ** 2) ** 0.5
+    return held_in_range(first, [mf * vf * vf / (s * (1.0 + s))], formula="KE = ½ m v²",
+                         fuller="the relativistic kinetic energy (γ − 1) m c²")
 
 
 def verify_mass_energy(spec: Dict[str, Any]) -> VerifierResult:

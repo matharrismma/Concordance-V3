@@ -31,9 +31,12 @@ def test_doppler_receding_source_is_heard_lower():
     assert _dop(0, -10, 440 * 343 / 353).status == "CONFIRMED"
 
 
-def test_doppler_observer_term_unchanged_and_mach_one_source_is_an_error():
+def test_doppler_observer_term_unchanged_and_mach_one_source_is_outside_the_range():
     assert _dop(+10, 0, 440 * 353 / 343).status == "CONFIRMED"  # the module docstring example
-    assert _dop(0, 343, 1.0).status == "ERROR"  # source closing at the wave speed: no finite pitch
+    # source closing at the wave speed: no finite pitch. It was an ERROR, which reads as the engine failing; since
+    # 2026-12-06 it is outside the formula's range (verifiers.base.outside_range): no verdict, and the reason
+    r = _dop(0, 343, 1.0)
+    assert r.status == "NOT_APPLICABLE" and "at or above the wave speed" in r.detail and r.data["outside_range"]
 
 
 # ── WRONG 2: energy.wire_voltage_drop — a %-only claim fell through to CONFIRM ───────────
