@@ -952,8 +952,9 @@ def test_the_record_says_what_was_found_what_the_rule_does_and_names_its_miss():
 
 
 def test_the_changelog_says_which_claims_moved():
-    unreleased = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## Unreleased", 1)[1].split("\n## ", 1)[0]
-    flat = re.sub(r"\s+", " ", unreleased)
+    # The entry stands under Unreleased until a release cuts it, then under that release: read the whole file.
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    flat = re.sub(r"\s+", " ", changelog)
     for words in ("1/(y + x) = 1/(x + y)", "read HOLDS where they read BROKEN", "x/x = 1", "only on proof",
                   "keeps its BROKEN", "every confirm reads this answer", "0.1*x/x + 0.2 = 0.3 reads BROKEN where it read HOLDS",
                   "x/x*3.14159 = 3.14"):

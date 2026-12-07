@@ -2413,6 +2413,7 @@ CHANGELOG_WORDS = ("A limit is read from both sides", "sign(3*x - 0.3) at 0.1 = 
 
 
 def test_the_changelog_says_which_claims_moved():
-    unreleased = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## Unreleased", 1)[1].split("\n## ", 1)[0]
-    flat = re.sub(r"\s+", " ", unreleased)
+    # The entry stands under Unreleased until a release cuts it, then under that release: read the whole file.
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    flat = re.sub(r"\s+", " ", changelog)
     assert all(words in flat for words in CHANGELOG_WORDS), [words for words in CHANGELOG_WORDS if words not in flat]

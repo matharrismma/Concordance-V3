@@ -587,8 +587,9 @@ CHANGELOG_WORDS = ("a value the claim never bound", "gcd(12, 18, 5) = 1 and lcm(
 
 
 def test_the_changelog_says_which_claims_moved():
-    unreleased = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8").split("## Unreleased", 1)[1].split("\n## ", 1)[0]
-    assert all(w in re.sub(r"\s+", " ", unreleased) for w in CHANGELOG_WORDS)
+    # The entry stands under Unreleased until a release cuts it, then under that release: read the whole file.
+    changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert all(w in re.sub(r"\s+", " ", changelog) for w in CHANGELOG_WORDS)
 
 
 # ── the allowlist ────────────────────────────────────────────────────────────────────────────────────────────────────
