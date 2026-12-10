@@ -98,7 +98,7 @@ def every_start(text, want):
             if (r is not None and r[2] and r[0] + 1 < len(toks) and toks[r[0]][0] == "eq"
                     and A._adjacent(text, toks[r[0] - 1][3], toks[r[0]][2])):
                 j, parts, _n_ops, kinds = r
-                side = A._right_side(toks, j + 1, text, ends[j + 1])
+                side = A._right_side(toks, j + 1, text, ends[j + 1], parts)
                 if side is not None:
                     k, right, reading = side
                     step = (j + 1 if reading == "chain" else k) - i

@@ -85,8 +85,43 @@ def _f(s: str) -> float:
     return float(lit.replace(",", "").replace("$", "").strip()) * factor
 
 
+# A PIECE OF A NUMBER IS NOT THE NUMBER (2026-12-10). "√16 + 2 = 18" was read as 16 + 2 = 18, ".5 + 4 = 9" as
+# 5 + 4 = 9, "1,022 hours at $10/hr = $220" as 22 hours, and each came back HOLDS. A number may open a claim only
+# where a number can open: after a blank, or after one of _OPENS. A word that does something to the number it
+# stands before ("half of 8 + 1", "the square root of 16 * 2") leaves two readings, and neither is taken.
+_OPENS = frozenset("$€£¥\"'“”‘’«([{:;=|>#~≈—•·")
+_MARKS = frozenset("*_+`")                                            # emphasis and list marks, where one opens its word
+_AFTER_AN_OPERATOR = re.compile(                                      # "3 + 5% of 100 = 8"; "Tip - 5% of 100 = 5" is a label
+    r"(?:[\w)%]\s*[+*/×÷^]|[\d)%]\s*[-−–x]|\b(?:plus|times|multiplied\s+by|divided\s+by|over))\s*$", re.I)
+_ACTS_ON_WHAT_FOLLOWS = re.compile(
+    r"(?:%|\b(?:(?:square|cube|\w+th)\s+)?roots?|\b(?:squares?|cubes?|logs?|logarithm|ln|log10|log2|sine?|cosine|cos|"
+    r"tangent|tan|exp|exponential|factorial|half|double|twice|triple|thrice|quadruple|(?:third|quarter|fifth|tenth)s?|"
+    r"average|mean|median|absolute\s+value|magnitude|reciprocal|inverse|opposite|negative|minus|percent|pct))"
+    r"(?:\s+of)?\s+(?:the\s+)?$", re.I)
+_GOES_ON = re.compile(r"[\^⁰¹²³⁴-⁹]|\*\*\d|[eE][+-]?\d|[.,]\d|\s*\(?\s*(?:mod(?:ulo)?\b|in\s+(?:binary|octal|hex\w*|base)\b)")
+
+
+def _opens_mid_number(text: str, at: int) -> bool:
+    """Does the number at text[at] belong to something longer that began before it?"""
+    while at < len(text) and text[at].isspace():
+        at += 1
+    if not (text[at:at + 1].isdigit() or text[at:at + 1] == "$"):
+        return False
+    before = text[at - 1:at]
+    if before in _MARKS and before:                                   # "_5 + 4 = 9_" is emphasis, "x_5" a name
+        if at >= 2 and not (text[at - 2].isspace() or text[at - 2] in _MARKS):
+            return True
+    elif before and not before.isspace() and before not in _OPENS and text[max(0, at - 2):at] != "..":
+        return True                                                   # ".5" is a half; "so...5 + 4 = 9" trails off
+    lead = text[max(0, at - 48):at].rpartition("\n")[2]                # its own line only: "= 9\n- 2 + 2" is a list
+    return bool(_ACTS_ON_WHAT_FOLLOWS.search(lead) or _AFTER_AN_OPERATOR.search(lead))
+
+
 def _q(text: str, m: re.Match) -> str:
-    """The source quote for a match — the matched span, trimmed, capped."""
+    """The source quote for a match — the matched span, trimmed, capped. Empty where the match is a piece of a longer
+    number at either end; `_extract_run` takes no claim without its quote."""
+    if _opens_mid_number(text, m.start()) or (text[m.end() - 1:m.end()].isdigit() and _GOES_ON.match(text, m.end())):
+        return ""
     return re.sub(r"\s+", " ", m.group(0)).strip()[:160]
 
 
@@ -134,14 +169,15 @@ _TOKEN = re.compile(
     r"|(?P<wop>" + _T_WORD_OP + r")"
     r"|(?P<eq>" + _T_EQ + r")"
     r"|(?P<x>(?<=[\d\s])[xX×*](?=\s*\$?\d|\s*\())"
-    r"|(?P<bminus>(?<=\s)-(?=\s))"
-    r"|(?P<uminus>-(?=\s*\$?\d|\s*\())"
+    r"|(?P<bminus>(?<=\s)[-−](?=\s))"
+    r"|(?P<uminus>[-−](?=\s*\$?\d|\s*\())"
     r"|(?P<op>[+/÷])"
     r"|(?P<lp>\()|(?P<rp>\))"
     r"|(?P<junk>[^\s])"
 )
+_GROUPED = re.compile(r"\d+(?:\.\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d+)?")   # 1,234,567 or 12,34,567
 _WORD_TO_OP = {"plus": "+", "minus": "-", "times": "*", "multipliedby": "*", "dividedby": "/", "mod": "%", "modulo": "%"}
-_SYM_TO_OP = {"+": "+", "-": "-", "*": "*", "x": "*", "X": "*", "×": "*", "/": "/", "÷": "/"}
+_SYM_TO_OP = {"+": "+", "-": "-", "−": "-", "*": "*", "x": "*", "X": "*", "×": "*", "/": "/", "÷": "/"}
 
 
 def _tokens(text: str):
@@ -151,7 +187,10 @@ def _tokens(text: str):
         kind = m.lastgroup
         v = m.group(0)
         if kind == "num":
-            out.append(("num", v.replace("$", "").replace(",", "").strip(), m.start(), m.end()))
+            v = v.replace("$", "").rstrip(",").strip()                # the comma of "= 9, which" is the sentence's
+            # "1,5 + 1,5 = 3" writes a decimal with a comma, and "1,2,3" is a list: 15 and 123 are neither
+            kind = "num" if _GROUPED.fullmatch(v) else "junk"
+            out.append((kind, v.replace(",", ""), m.start(), m.end()))
         elif kind == "wop":
             out.append(("op", _WORD_TO_OP[re.sub(r"\s+", "", v.lower())], m.start(), m.end(), "word"))
         elif kind in ("x", "op", "bminus"):
@@ -265,6 +304,7 @@ def _label(parts, kinds) -> str:
 
 
 _E_NOTATION = re.compile(r"[eE][+-]?\d")
+_SCALE_WORD = re.compile(r"\s*(?i:hundred|thousand|million|billion|trillion|dozen)\b")
 _PERCENT_WORD = re.compile(r"(?i:percent|pct)(?![A-Za-z])")
 _RATE_UNIT = re.compile(r"[A-Za-z]{2}")
 
@@ -305,7 +345,7 @@ def _tail_of_longer(toks, i, text) -> bool:
         # "1e3" is one too.
         if before == "^" or (before == "*" and st >= 2 and text[st - 2] == "*"):
             return True
-        if before in ("e", "E") and st >= 2 and text[st - 2].isdigit():
+        if _opens_mid_number(text, st):
             return True
     elif kind == "lp":
         if before.isalnum() or after_value:
@@ -315,8 +355,10 @@ def _tail_of_longer(toks, i, text) -> bool:
     if i >= 1 and toks[i - 1][0] == "op" and toks[i - 1][1] != "-":
         if toks[i - 1][4] == "word":
             return True                                               # "five times 2 + 2": its left side was not read
-        p = toks[i - 1][2] - 1                                        # so with a sign, "x + 2 + 2", unless the sign
-        while p >= 0 and text[p] in " \t":                            # opens its line: a list mark
+        if text[toks[i - 1][2]] not in "+*":
+            return True                                               # so with a sign, "x + 2 + 2", "x5 + 4", unless
+        p = toks[i - 1][2] - 1                                        # it is a list mark: a + or * that opens its line
+        while p >= 0 and text[p] in " \t":
             p -= 1
         return p >= 0 and text[p] != "\n"
     return False
@@ -336,6 +378,8 @@ def _carries_on(toks, k, end, text) -> bool:
     if k >= end:
         return False
     kind, v, st, en = toks[k][0], toks[k][1], toks[k][2], toks[k][3]
+    if _GOES_ON.match(text, toks[k - 1][3]) or _SCALE_WORD.match(text, toks[k - 1][3]):
+        return True                                                   # "9²", "2 (mod 12)", "10 in binary", "9 million"
     tight = st == toks[k - 1][3]                                      # nothing between the side and this
     if kind == "op":                                                  # an operator whose operand was not read
         if toks[k][4] == "word":
@@ -384,7 +428,7 @@ def _spaced_dash(toks, a, b) -> bool:
     return False
 
 
-def _right_side(toks, s, text, end):
+def _right_side(toks, s, text, end, left):
     """What stands right of the claim verb, from toks[s] to the end of its line (toks[end]): (next_index, parts,
     reading), or None when nothing there is read. The reading is
       "number"  one signed number, and nothing carries it on: the claimed value;
@@ -399,6 +443,8 @@ def _right_side(toks, s, text, end):
         return k + 1, parts, "gap"
     if len(parts) <= 2:                                               # a number, or a sign and a number
         return k, parts, "number"
+    if "%" in parts and "%" not in left:
+        return k, parts, "gap"                                        # "10 + 4 = 2 mod 12" is a congruence to most
     m = k
     while m < end and toks[m][0] == "junk" and toks[m][1].isalpha():
         m += 1                                                        # a label on the value: "$0.56 tax = $7.56"
@@ -447,7 +493,7 @@ def _x_grammar(text: str, want: str):
         if n_ops == 0 or j + 1 >= len(toks) or toks[j][0] != "eq" or not _adjacent(text, toks[j - 1][3], toks[j][2]):
             i = j
             continue
-        side = _right_side(toks, j + 1, text, ends[j + 1])
+        side = _right_side(toks, j + 1, text, ends[j + 1], parts)
         if side is None:
             i = j
             continue
@@ -530,10 +576,15 @@ def _x_each(text: str):
     return out
 
 
+_PERCENT_SIGN = re.compile(r"\s*(?:%|percent\b|pct\b)", re.I)
+
+
 def _x_percent(text: str):
     out = []
     for m in re.finditer(r"(\d+(?:\.\d+)?)\s*(?:%|percent|pct)\s*(?:of|tip on|tax on|discount on|off(?: of)?|on)\s*"
                          + _NUM + r"\s*" + _EQ + r"\s*" + _HEDGE + _NUM, text, re.I):
+        if _PERCENT_SIGN.match(text, m.end()):
+            continue                                                  # "20% of 50 = 10%": 10% is not 10
         pct, base, claimed = _f(m.group(1)), _f(m.group(2)), _f(m.group(3))
         out.append((_q(text, m), "mathematics",
                     {"mode": "equality", "params": {"expr_a": f"({pct}/100)*{base}",
@@ -3653,7 +3704,7 @@ def _extract_run(text: str) -> List[Dict[str, Any]]:
         for quote, domain, spec in fn(text):
             _mark_hedge(quote, spec)
             key = (domain, repr(sorted(spec.items())))
-            if key in seen:
+            if key in seen or not quote:
                 continue
             seen.add(key)
             steps.append({"id": f"a{len(steps) + 1}", "domain": domain, "spec": spec,
