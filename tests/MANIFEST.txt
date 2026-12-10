@@ -94,6 +94,7 @@ test_governance_moral.py
 test_halt_telemetry.py
 test_heavy_libraries_loaded_first.py
 test_history_chronology.py
+test_http_requests.py
 test_hydrology.py
 test_inequality.py
 test_install_rollback.py
@@ -118,6 +119,10 @@ test_past_a_bound.py
 test_whole_lines.py
 test_every_line.py
 test_what_a_chain_read.py
+test_a_piece_of_a_number.py
+test_receipt_page_holds.py
+test_store_whole.py
+test_mcp_messages.py
 test_a_chain_read_in_part.py
 test_what_stands_beside_a_step.py
 test_manufacturing.py
@@ -246,3 +251,4 @@ test_wordcraft.py
 test_log_scale.py
 test_certificate.py
 test_near_zero_window.py
+test_one_request.py

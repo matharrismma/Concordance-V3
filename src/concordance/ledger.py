@@ -69,6 +69,24 @@ def list_precedents(ledger_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
     return _load_precedents(ledger_dir)
 
 
+def newest_precedents(limit: int, ledger_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """The last `limit` entries that name a sealed record, newest first, reading no more files than it must."""
+    d = ledger_dir or _default_ledger_dir()
+    try:
+        with os.scandir(d) as it:
+            names = sorted(((e.stat().st_mtime_ns, e.name) for e in it if e.name.endswith(".json")), reverse=True)
+    except OSError:
+        return []
+    out: List[Dict[str, Any]] = []
+    for _, name in names:
+        p = _read_precedent_file(d / name)
+        if p and len(str(p.get("record_hash") or "")) == 64:
+            out.append(p)
+            if len(out) >= limit:
+                break
+    return sorted(out, key=lambda p: p.get("sealed_at") or 0, reverse=True)
+
+
 def precedent_for_record(record_hash: str, ledger_dir: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     """The precedent that chained a given sealed record (its `record_hash`), or None when the record
     was never ledgered (only a PASS is chained; a sealed non-PASS record exists in the CAS but has no
@@ -178,11 +196,15 @@ def verify_chain(ledger_dir: Optional[Path] = None, *,
     content_hash, confirm each prev_hash links to the prior file's hash, and (for
     precedents bound to a CAS record) confirm that sealed record still exists and
     re-verifies in the store. A broken link, a tampered file, or a missing/altered
-    bound record all set ok=False."""
+    bound record all set ok=False.
+
+    A chain cannot show that its own end was cut off: what is left still links. `.chain.head` remembers the last entry, so
+    a tip that is gone is reported (`cut`), and `head` names the last hash, for anyone to keep somewhere else. Whoever
+    can delete the entries can delete that pointer too; only a copy of `head` and `total` held elsewhere settles it."""
     files = _ledger_chain_files(ledger_dir)
     report: Dict[str, Any] = {
         "ok": True, "total": len(files), "verified": 0,
-        "unsigned": [], "tampered": [], "broken_links": [], "missing_records": [],
+        "unsigned": [], "tampered": [], "broken_links": [], "missing_records": [], "cut": None, "head": None,
     }
     expected_prev = GENESIS_HASH
     for f in files:
@@ -227,6 +249,12 @@ def verify_chain(ledger_dir: Optional[Path] = None, *,
             continue
         report["verified"] += 1
         expected_prev = stored_hash
+    report["head"] = expected_prev if files else None
+    tip = _read_precedent_file((ledger_dir or _default_ledger_dir()) / _HEAD_NAME) or {}
+    if tip.get("tip_file") and tip["tip_file"] not in {f.name for f in files}:
+        report["cut"] = {"file": tip["tip_file"], "content_hash": tip.get("content_hash"),
+                         "error": "the last entry written is not in the ledger"}
+        report["ok"] = False
     return report
 
 
@@ -373,9 +401,7 @@ def seal_to_ledger(record: WitnessRecord, *, summary: str,
         precedent_payload["prev_hash"] = prev_hash
         precedent_payload["content_hash"] = compute_content_hash(precedent_payload)
 
-        with open(target, "w", encoding="utf-8") as f:
-            json.dump(precedent_payload, f, indent=2)
-            f.write("\n")
+        cas.write_whole(target, (json.dumps(precedent_payload, indent=2) + "\n").encode("utf-8"))
         # Advance the O(1) tip pointer — inside the lock, so it cannot fork. Only when this write is at
         # least as late as the prior tip; an explicit earlier timestamp leaves the pointer and the next
         # append self-heals by scan.

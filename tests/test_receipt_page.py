@@ -28,7 +28,7 @@ def test_spec_sidecar_matches_the_trail_spec_hash_and_is_not_returned():
 def test_receipt_page_shows_inputs_and_recheck_form():
     r = _call_tool("verify", {"steps": [STEP]}, C)
     rec = _call_tool("seal_fetch", {"hash": r["seal"]["content_hash"]}, C)
-    html = http_api._receipt_html(rec, r["seal"]["content_hash"]).decode()
+    html = http_api._receipt_html(rec, r["seal"]["content_hash"])[2].decode()
     assert 'name="annual_rate" value="0.045"' in html and "Re-check" in html
     assert "/verify?seal=0" in html                      # re-checks never mint
 
@@ -41,7 +41,7 @@ def test_receipt_page_stands_on_matches_the_trace_for_a_reverse_listed_chain():
     assert r["verdict"] == "HOLDS" and r.get("seal") is None
     floor = {e["id"]: e["stands_on"] for e in r["trace"]["events"]}
     assert floor == {"c": ["b", "a"], "b": ["a"], "a": []}
-    html = http_api._receipt_html(receipts.record_from_derivation(r, domain="real_estate").to_dict(), "0" * 64).decode()
+    html = http_api._receipt_html(receipts.record_from_derivation(r, domain="real_estate").to_dict(), "0" * 64)[2].decode()
     for sid, under in floor.items():
         assert f"<h2>Step {sid} " in html
         head = html.split(f"<h2>Step {sid} ")[1].split("</h2>")[0]
@@ -70,7 +70,7 @@ def _unsealed_page(chain):
     r = _call_tool("verify", {"steps": chain, "seal": False}, C)
     assert r.get("seal") is None
     rec = receipts.record_from_derivation(r, domain="real_estate").to_dict()
-    html = http_api._receipt_html(rec, "0" * 64).decode()
+    html = http_api._receipt_html(rec, "0" * 64)[2].decode()
     listed = [{"id": vr.get("name"), "uses": list((vr.get("data") or {}).get("uses") or [])}
               for vr in rec["verifier_results"]]
     return r, listed, [h.split("</h2>")[0] for h in html.split("<h2>Step ")[1:]]
