@@ -31,7 +31,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
 from . import alpha_scale as _ascale  # alpha-anchored Moseley K-alpha
 from ._integer import _claimed_integer, _exact_integer  # THE RULE (verifiers/_integer.py)
 

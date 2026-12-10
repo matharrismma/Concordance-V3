@@ -34,7 +34,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
 from .base import outside_range, where_it_holds  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 

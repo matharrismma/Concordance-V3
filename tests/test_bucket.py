@@ -128,7 +128,7 @@ def test_the_reply_names_the_bucket_and_the_sealed_record_does_not(tmp_path, mon
     assert "bucket" not in rec["verifier_results"][0]["data"]
     assert "bucket_hits" not in rec["gate_results"][0]["details"]["budget"]
     from concordance import http_api
-    assert "Served from the bucket" not in http_api._receipt_html(rec, r["seal"]["content_hash"]).decode()
+    assert "Served from the bucket" not in http_api._receipt_html(rec, r["seal"]["content_hash"])[2].decode()
     # the memo record itself is plain JSON a reader can open
     k = r["trail"][0]["memo"]["key"]
     m = json.loads((bucket._dir() / (k + ".json")).read_text())

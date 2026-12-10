@@ -39,7 +39,7 @@ import dataclasses
 import math
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks
 from .base import outside_range  # a formula's verdict only inside its range
 
 # ── BMI ──────────────────────────────────────────────────────────────────────
@@ -234,7 +234,6 @@ def verify_egfr_cockcroft(spec: Dict[str, Any]) -> VerifierResult:
                                    f"or more, or a weight of zero or below, is past what it was made from",
                              rng, formula="Cockcroft-Gault")
     tol = clamp_tol(spec, "tolerance_egfr", 5.0)  # ±5 mL/min
-    diff = abs(actual - c)
     data = {"age_years": af, "weight_kg": wf, "serum_creatinine": cr,
             "sex": sex, "sex_factor": sex_factor,
             "formula": "((140-age)*weight*sex_factor) / (72*Cr)"}
@@ -265,7 +264,6 @@ def verify_ibw_devine(spec: Dict[str, Any]) -> VerifierResult:
                              formula="Devine")
     actual = base + 2.3 * (hf - 60)
     tol = clamp_tol(spec, "tolerance_ibw_kg", 1.0)
-    diff = abs(actual - c)
     data = {"height_in": hf, "sex": sex, "base_kg": base,
             "formula": f"{base} + 2.3 * (height_in - 60) (Devine)"}
     return band(name, actual, c, tol, "ibw_kg", data, fmt="{:.1f}", unit="kg")
@@ -287,7 +285,6 @@ def verify_map(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "systolic, diastolic, claimed_map_mmhg must be numeric")
     actual = df + (sf - df) / 3.0
     tol = clamp_tol(spec, "tolerance_map_mmhg", 1.0)
-    diff = abs(actual - c)
     data = {"systolic": sf, "diastolic": df,
             "formula": "MAP = DBP + (SBP - DBP) / 3"}
     return band(name, actual, c, tol, "map_mmhg", data, fmt="{:.1f}", unit="mmHg")

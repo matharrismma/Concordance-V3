@@ -40,7 +40,7 @@ from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
 from .base import dispatch  # declarative run() driver
-from ._integer import _claimed_integer, _exact_integer, _exact_bool  # THE RULE (verifiers/_integer.py)
+from ._integer import _claimed_integer, _exact_bool  # THE RULE (verifiers/_integer.py)
 
 
 def verify_floor_area_ratio(spec: Dict[str, Any]) -> VerifierResult:

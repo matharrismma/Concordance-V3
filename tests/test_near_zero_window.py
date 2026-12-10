@@ -22,7 +22,6 @@ every golden the benchmark keeps still reads as it did (measured: domains and mo
 """
 from __future__ import annotations
 
-import json
 import math
 import sys
 from pathlib import Path

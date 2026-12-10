@@ -196,27 +196,6 @@ def _lighthouse_cases():
 
 
 def _check_cases():
-    """(label, steps, desc) from data/goldens/<module>.json — per-CHECK pairs (one golden per verify_* function),
-    the tier that makes the mutation gate load-bearing. Format:
-      {"domain": "biology", "packet_key": "BIO_VERIFY", "cases": [{"check": "hardy_weinberg", "true": {...}, "false": {...}}]}"""
-    import glob as _g, json as _j, os as _os
-    here = _os.path.dirname(_os.path.abspath(__file__))
-    out = []
-    for path in sorted(_g.glob(_os.path.join(here, "..", "data", "goldens", "*.json"))):
-        g = _j.load(open(path, encoding="utf-8"))
-        dom, key = g["domain"], g.get("packet_key")
-        for c in g.get("cases", []):
-            for label in ("true", "false"):
-                art = c.get(label)
-                if not isinstance(art, dict):
-                    continue
-                spec = {key: art} if key else art
-                out.append((label == "true", [{"id": "c", "domain": dom, "spec": spec}],
-                            f"check:{dom}.{c.get('check')}:{label}"))
-    return out
-
-
-def _check_cases():
     """(label, steps, desc) per CHECK, harvested from the suite by tools/harvest_goldens.py."""
     import json as _j, os as _os
     path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "data", "check_goldens.jsonl")
@@ -309,7 +288,7 @@ def run(verbose: bool = True, as_json: bool = False, want_bands: bool = False):
         emit_json(rows, false_pos, false_neg, banded)
         return 1 if false_pos else 0
     if verbose:
-        print("LOCAL derivation-moat benchmark  (concordance 2.0)")
+        print("LOCAL derivation-moat benchmark")
         print(f"{'mode':12s} {'n':>3s} {'correct':>8s} {'acc':>7s} {'false-pos':>10s} {'false-neg':>10s}")
         for m, c in cats.items():
             acc = 100.0 * c[1] / c[0] if c[0] else 0

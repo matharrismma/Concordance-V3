@@ -119,7 +119,6 @@ def verify_born_rule(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "amplitudes are all zero (no state)")
     actual = abs(vals[i]) ** 2 / norm_sq
     tol = clamp_tol(spec, "tolerance", 1e-6)
-    diff = abs(actual - c)
     data = {"outcome_index": i, "n_amplitudes": len(vals), "norm_squared": norm_sq,
             "actual_probability": actual, "claimed_probability": c,
             "formula": "P_i = |a_i|² / Σ|a_j|²"}

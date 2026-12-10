@@ -29,7 +29,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from ..compute import _UNITS, _TEMP, _PI_FACTORS, _to_celsius, _from_celsius, _fmt
+from ..compute import _UNITS, _TEMP, _PI_FACTORS, _to_celsius, _from_celsius
 from .base import VerifierResult, na, band, clamp_tol, dispatch
 from . import product_law as _law  # one law behind every value that is a product of powers
 

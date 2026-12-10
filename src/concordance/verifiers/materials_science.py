@@ -42,10 +42,9 @@ MAT_VERIFY shape (any subset):
     }
 """
 from __future__ import annotations
-import math
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
 from .base import where_it_holds  # a verdict says where its law holds
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)
 from . import thermal_scale as _thermal  # k_B-anchored thermal energy scale

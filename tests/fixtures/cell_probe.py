@@ -83,7 +83,7 @@ def _health(port: int):
 
 
 def cells_mode() -> None:
-    D = _stand_ins()
+    _stand_ins()
     from concordance import cells, http_api
     pool = cells.enable(1, preload=("lock_holder",))
     srv = http_api.serve("127.0.0.1", 0, background=True)

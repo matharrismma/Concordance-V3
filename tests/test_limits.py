@@ -21,7 +21,6 @@ import inspect
 import json
 import random
 import re
-import sys
 from collections import Counter
 from fractions import Fraction
 from pathlib import Path
@@ -34,7 +33,7 @@ from concordance.audit import _x_limit, audit, extract
 from concordance.config import EngineConfig
 from concordance.derivation import verify
 from concordance.verifiers import mathematics as M
-from test_bound_values import Trials, _restate, every_mode, read as read_here, renamed, renamed_params, symbols
+from test_bound_values import Trials, _restate, every_mode, read as read_here, renamed_params, symbols
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 

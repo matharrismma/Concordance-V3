@@ -39,7 +39,7 @@ LIN_VERIFY shape (any subset; each check fires when its keys are present):
     {"matrix": [[1,2],[3,4]], "vec_b": [5,11], "claimed_solution": [1,2]}
 """
 from __future__ import annotations
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from .base import VerifierResult, na, confirm, mismatch, error, band, merge_checks
 from . import certificate as _cert  # independently checkable certificates (verifiers/certificate.py)
