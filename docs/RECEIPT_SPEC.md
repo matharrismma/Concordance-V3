@@ -261,7 +261,7 @@ The times that are in or beside a record, and who set each:
 | `memo.verified_at` | the reply's trail, on a memo hit (4b) | the host's clock, when the memo was filled |
 | `integrated_time` | the log entry | the transparency log |
 
-Every one the host sets is read in one place (`concordance/clock.py`). Only `integrated_time` is set by a party
+Every one the host sets is read in one place (`concordance_core/clock.py`). Only `integrated_time` is set by a party
 outside the host. None of them is inside a record. A record holds no reading of the clock, so the same packet has
 one hash whenever it is sealed, worked out or served from the memo. (A record sealed on a memo hit before
 2026-12-04 holds `data.bucket.verified_at`; see 4b.)

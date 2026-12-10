@@ -18,13 +18,13 @@ import random
 
 import pytest
 
-from concordance import audit as A
-from concordance import cas, compose, ledger, receipts, tool_registry
-from concordance import derivation as D
-from concordance.config import EngineConfig
-from concordance.derivation import verify_derivation
-from concordance.mcp import server as S
-from concordance.verifiers import mathematics as M
+from concordance_core import audit as A
+from concordance_core import cas, compose, ledger, receipts, tool_registry
+from concordance_core import derivation as D
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify_derivation
+from concordance_core.mcp import server as S
+from concordance_core.verifiers import mathematics as M
 
 from test_what_a_chain_read import STEPS, TEXTS, L, solution
 
@@ -373,7 +373,7 @@ def test_the_tools_words_name_the_verdict():
 
 
 def test_a_scribes_cell_over_a_chain_read_in_part_proves_nothing():
-    from concordance.scribe import core
+    from concordance_core.scribe import core
     part = [{"id": "c", "domain": "mathematics",
              "spec": {"mode": "calc_chain", "params": {"calc_steps": ["3+5=8", "then"], "claimed_answer": "<value>"}}}]
     whole = [{"id": "c", "domain": "mathematics",

@@ -1,6 +1,6 @@
 """THE TIME IS STATED (2026-12-04).
 
-A reply that gives a judgement says when it was given: `judged_at`, read from the one clock (concordance/clock.py)
+A reply that gives a judgement says when it was given: `judged_at`, read from the one clock (concordance_core/clock.py)
 as text and as a whole second, with whose clock it is. Before this no reply said when it was given (measured on
 main: 0 of 20 verify replies carried a time).
 
@@ -20,9 +20,9 @@ from pathlib import Path
 
 import pytest
 
-from concordance import cas, clock, http_api, ledger, tool_registry
-from concordance.config import EngineConfig
-from concordance.mcp import server as S
+from concordance_core import cas, clock, http_api, ledger, tool_registry
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import server as S
 
 C = EngineConfig()
 STEP = {"id": "a", "domain": "mathematics", "spec": {"mode": "equality", "params": {"expr_a": "2 + 2", "expr_b": "4"}}}

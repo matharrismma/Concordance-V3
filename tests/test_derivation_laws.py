@@ -21,7 +21,7 @@ from typing import Dict
 
 import pytest
 
-from concordance import derivation as D
+from concordance_core import derivation as D
 
 # the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home
 _FIXTURES = str(Path(__file__).resolve().parent / "fixtures")
@@ -374,8 +374,8 @@ def test_the_halting_record_rides_in_the_response_only(tmp_path, monkeypatch):
     """SEAL_SPEC and RECEIPT_SPEC are unchanged: the halting record is in the response and in no sealed record —
     not record_from_derivation's, and not compose's document root."""
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    from concordance import cas, compose, receipts
-    from concordance.config import EngineConfig
+    from concordance_core import cas, compose, receipts
+    from concordance_core.config import EngineConfig
     steps = HALTING
     r = D.verify_derivation(copy.deepcopy(steps))
     assert r["verdict"] == "HOLDS" and r["halt"] == {"passes": 3, "reason": "settled", "cap": 3}

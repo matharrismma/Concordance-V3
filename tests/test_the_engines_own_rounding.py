@@ -30,12 +30,12 @@ from decimal import ROUND_HALF_EVEN, Decimal, getcontext
 
 import pytest
 
-from concordance.config import EngineConfig
-from concordance.mcp import server
-from concordance.verifiers import base as B
-from concordance.verifiers import (finance, geometry, mathematics, periodic_table, physical_constants, physics,
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import server
+from concordance_core.verifiers import base as B
+from concordance_core.verifiers import (finance, geometry, mathematics, periodic_table, physical_constants, physics,
                                    product_law, scale_base, units)
-from concordance.verifiers.base import (ROUNDING_EPS, band, confirm, held_to_rounding, judged_again, mismatch, na,
+from concordance_core.verifiers.base import (ROUNDING_EPS, band, confirm, held_to_rounding, judged_again, mismatch, na,
                                         rounding_allowance, stated_place, stated_precision, stated_threshold,
                                         stated_window, window_for)
 

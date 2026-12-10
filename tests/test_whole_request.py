@@ -21,9 +21,9 @@ from pathlib import Path
 
 import pytest
 
-from concordance import compose, derivation, http_api, schema, tool_registry as REG
-from concordance.config import EngineConfig
-from concordance.mcp import server
+from concordance_core import compose, derivation, http_api, schema, tool_registry as REG
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import server
 
 C = EngineConfig()
 H = "0" * 64
@@ -332,7 +332,7 @@ class Engaged(BaseException):
 def _arm(monkeypatch):
     def armed(*_a, **_k):
         raise Engaged()
-    from concordance import audit, capabilities, cas, compose, discern, domain_resolver, ledger, scribe
+    from concordance_core import audit, capabilities, cas, compose, discern, domain_resolver, ledger, scribe
     monkeypatch.setattr(server, "verify_derivation", armed)
     for module, name in ((audit, "audit"), (discern, "discern"), (domain_resolver, "resolve_domain"),
                          (cas, "fetch"), (scribe, "score_pass"), (capabilities, "statement"),

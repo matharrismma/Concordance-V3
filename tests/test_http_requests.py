@@ -9,7 +9,7 @@ import threading
 
 import pytest
 
-from concordance import http_api
+from concordance_core import http_api
 
 
 @pytest.fixture(scope="module")

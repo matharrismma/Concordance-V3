@@ -13,10 +13,10 @@ from __future__ import annotations
 
 import math
 
-from concordance.derivation import _reduce_domain_results, verify_derivation
-from concordance.verifiers import (acoustics, astronomy, atomic, chemistry, condensed_matter, economics, medicine,
+from concordance_core.derivation import _reduce_domain_results, verify_derivation
+from concordance_core.verifiers import (acoustics, astronomy, atomic, chemistry, condensed_matter, economics, medicine,
                                    meteorology, oceanography, optics, photonics, physics)
-from concordance.verifiers.base import (band, confirm, error, held_in_range, outside_range, rounding_allowance,
+from concordance_core.verifiers.base import (band, confirm, error, held_in_range, outside_range, rounding_allowance,
                                         VerifierResult)
 
 C = 299792458.0
@@ -313,8 +313,8 @@ def test_the_plain_sentence_at_one_percent_is_no_longer_refuted():
     import os
     import tempfile
     os.environ.setdefault("CONCORDANCE_DATA_DIR", tempfile.mkdtemp(prefix="nh-range-"))
-    from concordance.audit import audit
-    from concordance.config import EngineConfig
+    from concordance_core.audit import audit
+    from concordance_core.config import EngineConfig
     out = audit("At 1% annual interest, money doubles in 69.7 years.", EngineConfig("secular"), seal=False,
                 index=False, card=False)
     assert out["verdict"] == "INCOMPLETE", out["verdict"]

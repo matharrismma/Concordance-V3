@@ -41,7 +41,7 @@ def _isolate_dirs():
 # ── cas: paths, corruption, inventory ───────────────────────────────────────────────────────────
 
 def test_cas_env_override_and_corrupt_records_return_none_not_garbage():
-    from concordance import cas
+    from concordance_core import cas
     override = tempfile.mkdtemp()
     prior = os.environ.get("CONCORDANCE_CAS_DIR")
     os.environ["CONCORDANCE_CAS_DIR"] = override
@@ -62,7 +62,7 @@ def test_cas_env_override_and_corrupt_records_return_none_not_garbage():
 
 
 def test_cas_inventory_walks_the_store_and_sizes_it():
-    from concordance import cas
+    from concordance_core import cas
     base = Path(tempfile.mkdtemp())
     h1 = cas.store({"record_type": "t", "claim": "a", "generated": False}, base_dir=base)
     h2 = cas.store({"record_type": "t", "claim": "b", "generated": False}, base_dir=base)
@@ -75,7 +75,7 @@ def test_cas_inventory_walks_the_store_and_sizes_it():
 # ── ledger: corruption reported, chains verified, closest case honest ───────────────────────────
 
 def _pass_record(packet_id, anchors=(), domain="chemistry"):
-    from concordance.record import Anchor, AxisCoordinates, WitnessRecord, axis_coords_for
+    from concordance_core.record import Anchor, AxisCoordinates, WitnessRecord, axis_coords_for
     ax = axis_coords_for(domain) or AxisCoordinates(axis=domain, dimensions=frozenset(["x"]))
     return WitnessRecord(overall="PASS", gate_results=(), verifier_results=(),
                          axis_coords=ax, packet_id=packet_id,
@@ -83,7 +83,7 @@ def _pass_record(packet_id, anchors=(), domain="chemistry"):
 
 
 def test_ledger_reports_a_corrupt_precedent_file_instead_of_skipping_it():
-    from concordance import ledger
+    from concordance_core import ledger
     ldir = Path(tempfile.mkdtemp())
     (ldir / "prec_bad.json").write_text("{broken", encoding="utf-8")
     # and one whose sealed_at is junk — the chain orderer falls back to file mtime, not a crash
@@ -96,7 +96,7 @@ def test_ledger_reports_a_corrupt_precedent_file_instead_of_skipping_it():
 
 
 def test_ledger_names_the_unsigned_and_still_walks_the_chain():
-    from concordance import ledger
+    from concordance_core import ledger
     ldir = Path(tempfile.mkdtemp())
     ledger.seal_to_ledger(_pass_record("p1"), summary="first precedent", ledger_dir=ldir)
     # strip the stored hash to simulate a legacy/unsigned entry
@@ -113,7 +113,7 @@ def test_ledger_names_the_unsigned_and_still_walks_the_chain():
 
 
 def test_ledger_chain_extends_from_the_previous_entry_and_from_genesis():
-    from concordance import ledger
+    from concordance_core import ledger
     ldir = Path(tempfile.mkdtemp())
     ledger.seal_to_ledger(_pass_record("g1"), summary="genesis-bound", ledger_dir=ldir)
     ledger.seal_to_ledger(_pass_record("g2"), summary="chained to g1", ledger_dir=ldir)
@@ -133,7 +133,7 @@ def test_ledger_chain_extends_from_the_previous_entry_and_from_genesis():
 def test_closest_case_blends_anchor_similarity_and_stays_honest():
     """The distance math with SHARED SCRIPTURE ANCHORS — and no false neighbors: an unknown
     domain returns None; an empty ledger says precedent_id=None rather than stretching."""
-    from concordance import ledger
+    from concordance_core import ledger
     ldir = Path(tempfile.mkdtemp())
     empty = ledger.find_closest({"domain": "chemistry", "dimensions": ["stoichiometry"]}, ledger_dir=ldir)
     assert empty is not None and empty.precedent_id is None, "an empty ledger is honest-novel"
@@ -151,7 +151,7 @@ def test_closest_case_blends_anchor_similarity_and_stays_honest():
 
 
 def test_anchor_extraction_takes_strings_and_dicts_and_rejects_junk():
-    from concordance.ledger import _anchor_to_ref
+    from concordance_core.ledger import _anchor_to_ref
     assert _anchor_to_ref("John 3:16") == "John 3:16"
     assert _anchor_to_ref({"ref": "Psalm 23:1"}) == "Psalm 23:1"
     assert _anchor_to_ref({"noref": 1}) is None
@@ -161,7 +161,7 @@ def test_anchor_extraction_takes_strings_and_dicts_and_rejects_junk():
 # ── record: round-trips carry everything they claim to ──────────────────────────────────────────
 
 def test_record_round_trips_preserve_umbrella_closest_case_and_bindings():
-    from concordance.record import (AxisCoordinates, ClosestCase, WitnessRecord,
+    from concordance_core.record import (AxisCoordinates, ClosestCase, WitnessRecord,
                                     bind_subject, embed_attestations, with_permanent_ref)
     ax = AxisCoordinates(axis="physics", dimensions=frozenset(["m", "s"]), umbrella="created_order")
     ax2 = AxisCoordinates.from_dict(ax.to_dict())
@@ -187,7 +187,7 @@ def test_record_round_trips_preserve_umbrella_closest_case_and_bindings():
 
 
 def test_axis_lookup_is_grid_safe():
-    from concordance.record import axis_coords_for
+    from concordance_core.record import axis_coords_for
     assert axis_coords_for("no_such_domain_anywhere") is None, \
         "an unregistered domain returns None, never a guess"
 
@@ -195,7 +195,7 @@ def test_axis_lookup_is_grid_safe():
 # ── signing: every refusal carries its reason ───────────────────────────────────────────────────
 
 def test_signing_refusals_name_what_is_wrong():
-    from concordance import signing
+    from concordance_core import signing
     ident_priv, ident_pub = signing.generate_keypair()
     with pytest.raises(TypeError):
         signing.sign_packet("not-a-dict", ident_priv)  # type: ignore[arg-type]
@@ -221,8 +221,8 @@ def test_signing_refusals_name_what_is_wrong():
 # ── receipts + derivation: sealing failure never breaks a verdict; guards say why ───────────────
 
 def test_a_seal_failure_never_breaks_the_verdict():
-    from concordance.config import EngineConfig
-    from concordance.receipts import attach
+    from concordance_core.config import EngineConfig
+    from concordance_core.receipts import attach
     prior = os.environ.get("CONCORDANCE_CAS_DIR")
     blocker = os.path.join(tempfile.mkdtemp(), "a-file-not-a-dir")
     open(blocker, "w").close()  # a FILE where a directory is needed -> mkdir must fail
@@ -241,7 +241,7 @@ def test_a_seal_failure_never_breaks_the_verdict():
 
 
 def test_derivation_guards_speak_their_reasons():
-    from concordance.derivation import verify, verify_step
+    from concordance_core.derivation import verify, verify_step
     r = verify({"mode": "no_such_mode", "params": {}})
     assert r["verdict"] == "SYSTEM_ERROR", "an unknown mode is OUR limit, never the claim's fault"
     s = verify_step("", {})

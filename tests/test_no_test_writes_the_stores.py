@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from concordance import cas, ledger, telemetry
+from concordance_core import cas, ledger, telemetry
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -112,7 +112,7 @@ def test_a_write_into_the_checkout_data_fails_hard_by_any_route():
 def test_verifiers_still_read_the_tracked_reference_data(monkeypatch):
     """The guard sets no CONCORDANCE_DATA_DIR, so a verifier that reads data/ through it still finds the
     tracked files (an empty temporary data dir would make these NOT_APPLICABLE and still pass elsewhere)."""
-    from concordance.verifiers import number_theory, pressure_fighting, statistics
+    from concordance_core.verifiers import number_theory, pressure_fighting, statistics
     monkeypatch.delenv("CONCORDANCE_DATA_DIR", raising=False)
     monkeypatch.chdir(ROOT)
     assert number_theory._load_zeta_gammas()

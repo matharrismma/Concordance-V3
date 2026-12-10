@@ -28,11 +28,11 @@ from pathlib import Path
 import pytest
 import sympy
 
-from concordance import audit as M_AUDIT
-from concordance.audit import _x_limit, audit, extract
-from concordance.config import EngineConfig
-from concordance.derivation import verify
-from concordance.verifiers import mathematics as M
+from concordance_core import audit as M_AUDIT
+from concordance_core.audit import _x_limit, audit, extract
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify
+from concordance_core.verifiers import mathematics as M
 from test_bound_values import Trials, _restate, every_mode, read as read_here, renamed_params, symbols
 
 pytestmark = pytest.mark.filterwarnings("ignore")
@@ -50,8 +50,8 @@ def _tables():
 READER = r"""
 import json, sys
 sys.path[:0] = sys.argv[1:3]
-from concordance.derivation import verify
-from concordance.verifiers import mathematics as M
+from concordance_core.derivation import verify
+from concordance_core.verifiers import mathematics as M
 M._ensure_sympy()
 print("ready", flush=True)
 for line in sys.stdin:
@@ -2280,7 +2280,7 @@ def test_the_rational_forms_are_fixed_and_reach_every_kind():
 RATIONAL_WORKER = r"""
 import json, sys
 sys.path[:0] = sys.argv[1:3]
-from concordance.verifiers import mathematics as M
+from concordance_core.verifiers import mathematics as M
 M._ensure_sympy()
 print("ready", flush=True)
 for line in sys.stdin:

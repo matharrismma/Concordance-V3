@@ -76,7 +76,7 @@ def _named_check(rep, verify):
 
 def test_each_incomplete_and_system_error_of_the_tier_is_named_with_its_causes(tmp_path, monkeypatch):
     tool = _tool()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(ROOT / "data"))
     rc, rep = _report(tool, tmp_path, "--only", "tier", "--tier-rows", "fast")
     steps = {r["name"]: r["steps"] for r in tool.tier_rows("fast")}
@@ -106,7 +106,7 @@ def test_a_step_the_cap_stopped_before_its_check_counts_no_verifier_status():
     """The engine's detail for a step the pass cap stopped before its check ran begins with the tool's NOT_RUN,
     so such a step counts only as cut off by the cap, never as a NOT_APPLICABLE verifier status."""
     tool = _tool()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     steps = {r["name"]: r["steps"] for r in tool.tier_rows("fast")}["TWO_STEP"]
     original = D._pass_cap
     D._pass_cap = lambda k: 0
@@ -133,7 +133,7 @@ def test_an_injected_smaller_cap_fires_the_gate(tmp_path, monkeypatch):
     """With a cap of k passes for k steps (one short of the closure's k + 1), the cap fires on exactly the rows
     whose closure needs all k + 1 passes, and the tool exits nonzero; with it firing on one row only, it still does."""
     tool = _tool()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     rc, real = _report(tool, tmp_path, "--only", "tier", "--tier-rows", "fast")
     assert rc == 0
     steps = {r["name"]: len(r["steps"]) for r in tool.tier_rows("fast")}
@@ -205,8 +205,8 @@ def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkey
     env.pop("CONCORDANCE_MEMO", None)
     env.update(CONCORDANCE_DATA_DIR=str(scratch / "data"), CONCORDANCE_CAS_DIR=str(scratch / "data" / "cas"),
                CONCORDANCE_LEDGER_DIR=str(scratch / "data" / "ledger"))
-    import concordance
-    src = str(Path(concordance.__file__).resolve().parent.parent)
+    import concordance_core
+    src = str(Path(concordance_core.__file__).resolve().parent.parent)
     env["PYTHONPATH"] = os.pathsep.join([src] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p])
     before, data_before = _tree(scratch), _tree(ROOT / "data")
     out = tmp_path / "report.json"
@@ -218,7 +218,7 @@ def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkey
     assert rep["benchmark"]["agrees_with_label"] == 31          # the reference data was there to read
     assert _tree(scratch) == before and _tree(ROOT / "data") == data_before
     # the control: the same stores, the memo on, no isolation -> the memo bucket is written
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     for k in ("CONCORDANCE_DATA_DIR", "CONCORDANCE_CAS_DIR", "CONCORDANCE_LEDGER_DIR"):
         monkeypatch.setenv(k, env[k])
     monkeypatch.setenv("CONCORDANCE_MEMO", "1")

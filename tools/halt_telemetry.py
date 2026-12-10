@@ -107,7 +107,7 @@ def benchmark_cases() -> List[Tuple[str, bool, Callable[[], Dict[str, Any]]]]:
     """(name, label, run) for every benchmark case, built and run as benchmark.run builds and runs them: the
     derivation-moat claims through its verify(), every other tier through verify_derivation."""
     B = _load_benchmark()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     out: List[Tuple[str, bool, Callable[[], Dict[str, Any]]]] = []
     for label, spec, desc in B.CLAIMS:
         out.append((f"{spec['mode']}:{desc}", bool(label), lambda s=spec: B.verify(copy.deepcopy(s))))
@@ -212,7 +212,7 @@ def run(only: Optional[str] = None, tier_which: str = "all", stride: int = 1) ->
                                         "INCOMPLETE and SYSTEM_ERROR once under every cause on the fixed list its "
                                         "trail shows")}
     with isolated():
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         D.warm()
         if only in (None, "benchmark"):
             t0 = time.monotonic()

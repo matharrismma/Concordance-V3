@@ -25,8 +25,8 @@ import random
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers import mathematics as M
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import mathematics as M
 
 NAME, OUTSIDE, BESIDE = M._WHY_NAME, M._WHY_OUTSIDE, M._WHY_BESIDE
 JOINED, CARRIED, NOTHING, ALGEBRA = M._WHY_JOINED, M._WHY_CARRIED, M._WHY_NOTHING, M._WHY_ALGEBRA

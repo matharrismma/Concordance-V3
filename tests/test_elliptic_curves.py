@@ -1,8 +1,8 @@
 """The elliptic-curve L-value door (tick stick, 2026-10-05): a_p by point counting, a_n multiplicatively, L(E,1)
 by the approximate functional equation whose cutoff-independence CHECKS the root number; the analytic rank and
 the theorem it rests on (Kolyvagin; Gross–Zagier). Four famous curves, two wrong claims, one honest decline."""
-from concordance import verifiers
-from concordance.verifiers import elliptic_curves as EC
+from concordance_core import verifiers
+from concordance_core.verifiers import elliptic_curves as EC
 
 
 def _run(spec):

@@ -7,11 +7,11 @@ For AI agents (MCP server, HTTP API, Python package) and for the people who have
 those agents produce.
 
 ```bash
-pip install "concordance[math,scribe,time] @ git+https://github.com/matharrismma/Concordance-V3"
-python -m concordance serve                 # http://127.0.0.1:8000  (MCP at /mcp)
+pip install "concordance-core[math,scribe,time] @ git+https://github.com/matharrismma/Concordance-V3"
+python -m concordance_core serve                 # http://127.0.0.1:8000  (MCP at /mcp)
 ```
 
-Install it from here: the package named `concordance` on PyPI is someone else's. The core is the standard
+Install it from here: it is not on PyPI yet, and the package named `concordance` there is someone else's. The core is the standard
 library alone; the extras bring sympy, numpy and tzdata. Python 3.10 or later.
 
 ## One call
@@ -34,7 +34,7 @@ curl -s localhost:8000/verify -d '{"steps":[{"id":"m","domain":"real_estate","sp
 ## MCP
 
 ```json
-{"mcpServers": {"concordance": {"command": "python", "args": ["-m", "concordance", "mcp"]}}}
+{"mcpServers": {"concordance": {"command": "python", "args": ["-m", "concordance_core", "mcp"]}}}
 ```
 
 Eight tools: `verify` · `discern` · `find_verifier` · `seal_fetch` · `audit` · `scribe` · `capabilities` ·
@@ -118,7 +118,7 @@ The scribe's writers only ever see the skeleton; `drafts_revealed` is the user's
 
 ## Receipts anyone can check, and an operator can sign
 
-With an issuer key configured (`python -m concordance keygen`), every record served at `/s/<hash>` carries,
+With an issuer key configured (`python -m concordance_core keygen`), every record served at `/s/<hash>` carries,
 beside it and never inside the hashed bytes, a **COSE_Sign1 statement** (Ed25519) over the record and — with
 `CONCORDANCE_PUBLISH=1` — a **Rekor transparency-log entry** holding that statement, the signature and the
 public key, with its Merkle inclusion proof. A stranger checks all of it with one file and two pip packages:
@@ -137,7 +137,7 @@ one digit and HASH fails; swap the key and SIGNATURE fails. Without an issuer ke
 ## scribe — many writers, one datum
 
 ```python
-from concordance import scribe
+from concordance_core import scribe
 report = scribe.score_pass(drafts, packets)      # drafts: [{writer, claims:[{id, value}]}]
 report["spectrum"]["top_axis"]                   # which claims the writers disagree on
 report["broken"]                                 # which claims the ENGINE broke, per writer

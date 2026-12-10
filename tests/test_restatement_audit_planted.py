@@ -49,7 +49,7 @@ def _only(rep):
 
 
 def _math(monkeypatch, mode, planted):
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     monkeypatch.setitem(D._MATH_MODES, mode, planted(D._MATH_MODES[mode]))
 
 
@@ -58,7 +58,7 @@ def test_a_verifier_that_flips_under_one_restatement_exits_one(monkeypatch):
     """Planted: the equality verifier reads BROKEN when its params are not listed expr_a first. Only R1 reorders
     them, so the audit reports one flip, under R1, and exits 1; KNOWN does not hold it, so the suite's KNOWN pin
     would fail on it."""
-    from concordance.verifiers.base import mismatch
+    from concordance_core.verifiers.base import mismatch
     _math(monkeypatch, "equality", lambda real: (
         lambda p: mismatch("mathematics.equality", "planted") if list(p)[:1] != ["expr_a"] else real(p)))
     tool = _tool()
@@ -75,7 +75,7 @@ def test_a_verifier_that_turns_incomplete_into_holds_on_a_false_case_exits_one(m
     """Planted: the equality verifier cannot check an expr_a without a space, and confirms one with a space. 2+2=5
     (labelled false) reads INCOMPLETE as given; R3 spaces it out and it reads HOLDS: a false positive reached by
     restating the claim, not a flip, and still exit 1."""
-    from concordance.verifiers.base import confirm, na
+    from concordance_core.verifiers.base import confirm, na
     _math(monkeypatch, "equality", lambda real: (
         lambda p: confirm("mathematics.equality", "planted") if " " in str(p.get("expr_a")) else
         na("mathematics.equality", "planted")))
@@ -91,7 +91,7 @@ def test_a_verifier_that_turns_incomplete_into_holds_on_a_false_case_exits_one(m
 def test_a_verifier_that_renames_its_check_while_its_status_holds_is_reported(monkeypatch):
     """Planted: with the sides swapped, the equality verifier confirms under another check name. The status, the
     verdict and the read all hold; only the refutation check names move, and the audit reports exactly that."""
-    from concordance.verifiers.base import confirm
+    from concordance_core.verifiers.base import confirm
     _math(monkeypatch, "equality", lambda real: (
         lambda p: (lambda r: confirm("mathematics.equality_swapped", r.detail) if r.status == "CONFIRMED"
                    and p.get("expr_a") == "1" else r)(real(p))))
@@ -110,7 +110,7 @@ def _renamed(steps):
 
 
 def _closure(monkeypatch, planted):
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     monkeypatch.setattr(D, "verify_derivation", planted(D.verify_derivation))
 
 
@@ -198,7 +198,7 @@ def test_a_path_that_raises_is_recorded_by_case_and_exits_three(monkeypatch):
     """Planted: compose raises on a renamed document. The audit records the error by case and restatement, keeps
     auditing the rest, and exits 3, a code no change can give. An exit-1 change found beside an error still exits
     1, and a run that raises before any case is measured exits 3 from main."""
-    from concordance import compose
+    from concordance_core import compose
     real = compose.seal_document
 
     def fragile(doc, *a, **kw):

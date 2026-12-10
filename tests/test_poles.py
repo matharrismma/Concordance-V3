@@ -29,8 +29,8 @@ import pytest
 import sympy
 from sympy.polys import polyclasses, polytools
 
-from concordance.derivation import verify
-from concordance.verifiers import mathematics as M
+from concordance_core.derivation import verify
+from concordance_core.verifiers import mathematics as M
 from test_bound_values import _restate, equality, read, renamed, symbols
 
 pytestmark = pytest.mark.filterwarnings("ignore")

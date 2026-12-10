@@ -7,8 +7,8 @@ the one failure the engine must never make. Now a stated unit that does not norm
 constant's own unit was DECLINED (unchecked). Since 2026-10-03 (R4) the SI normalizer CONVERTS a known unit of
 the right dimension and judges the value, MISMATCHES a wrong dimension, and still DECLINES an unknown unit —
 never a false HOLDS, never a false BROKEN. Run alone or with the suite."""
-from concordance.audit import audit
-from concordance.config import EngineConfig
+from concordance_core.audit import audit
+from concordance_core.config import EngineConfig
 
 CFG = EngineConfig("secular")
 
@@ -66,7 +66,7 @@ def test_the_exact_codata_value_is_never_eaten_by_the_airlock():
     """2026-10-03, the 137 slide: "the fine structure constant is 0.0072973525693" came back BROKEN through
     POST /verify — the airlock's card rule took the 13 digits after the point (they pass Luhn) for an
     account number and the claim became "… is 0". The decimal is a number, not an account."""
-    from concordance import redact
+    from concordance_core import redact
     clean, held = redact.redact("the fine structure constant is 0.0072973525693")
     assert clean == "the fine structure constant is 0.0072973525693" and held == {}
     clean, held = redact.redact("card 4532015112830366 on file")               # a real card still goes

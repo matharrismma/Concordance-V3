@@ -77,7 +77,7 @@ class Raised(Exception):
 # ── what crosses the wall ────────────────────────────────────────────────────────────────────────────
 _NUMPY_NAMES = frozenset({"scalar", "dtype", "ndarray", "_reconstruct", "_frombuffer"})
 _CROSSES = frozenset({("builtins", "complex"), ("fractions", "Fraction"), ("decimal", "Decimal"),
-                      ("concordance.verifiers.base", "VerifierResult")})
+                      ("concordance_core.verifiers.base", "VerifierResult")})
 
 
 def _plain(value: Any) -> Any:

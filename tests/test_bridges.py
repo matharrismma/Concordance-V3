@@ -8,7 +8,7 @@ import copy
 import sys
 from pathlib import Path
 
-from concordance.verifiers import bridges
+from concordance_core.verifiers import bridges
 
 # the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home
 _FIXTURES = str(Path(__file__).resolve().parent / "fixtures")
@@ -60,7 +60,7 @@ def test_domain_aliases_resolve():
 
 # ── end-to-end through the derivation moat ────────────────────────────────────────────────────────
 def test_derivation_breaks_at_the_seam_when_a_p_value_is_claimed_as_proof():
-    from concordance import derivation as d
+    from concordance_core import derivation as d
     # s1: observed p = 0.001 (statistics); s2 uses s1: "therefore the theorem is proven for all n"
     steps = copy.deepcopy(BRIDGE_PROOF)
     out = d.verify_derivation(steps)

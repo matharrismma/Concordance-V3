@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from concordance import derivation
+from concordance_core import derivation
 
 
 def step(a, b):

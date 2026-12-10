@@ -383,7 +383,7 @@ __all__ = ["strip", "reattach", "round_trips", "spans",
 def main(argv=None) -> int:  # pragma: no cover - a thin edge/node entry
     """Run the closed context loop from the command line, against the real verifier, entirely locally.
 
-        python -m concordance.context --run "my mom said 2 + 2 = 4"
+        python -m concordance_core.context --run "my mom said 2 + 2 = 4"
 
     Nothing leaves the machine: the claim is stripped to its necessity-only skeleton, verified
     in-process, and the verdict is reattached in context with the boundary declared."""

@@ -12,9 +12,9 @@ import math
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.schema import validate_steps
-from concordance.verifiers import optics, photonics as P
+from concordance_core.derivation import verify_derivation
+from concordance_core.schema import validate_steps
+from concordance_core.verifiers import optics, photonics as P
 
 C = 299_792_458.0
 

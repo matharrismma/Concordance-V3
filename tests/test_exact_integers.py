@@ -1,4 +1,4 @@
-"""Run 2026-11-11-exact-integers, step fix-a2: THE RULE (src/concordance/verifiers/_integer.py) closes every lossy
+"""Run 2026-11-11-exact-integers, step fix-a2: THE RULE (src/concordance_core/verifiers/_integer.py) closes every lossy
 integer read in combinatorics.py, periodic_table.py, atomic.py, number_theory.py, wordcraft.py and
 operations_research.py.
 
@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from concordance.derivation import verify_derivation
+from concordance_core.derivation import verify_derivation
 
 ROOT = Path(__file__).resolve().parent.parent
 H, B, E, I = "HOLDS", "BROKEN", "SYSTEM_ERROR", "INCOMPLETE"
@@ -47,7 +47,7 @@ def detail(domain, spec):
 
 # ── THE RULE's three readings ─────────────────────────────────────────────────────────────────────────────────
 def test_an_input_reads_whole_or_is_refused_naming_its_field():
-    from concordance.verifiers._integer import _exact_integer
+    from concordance_core.verifiers._integer import _exact_integer
     for value, want in ((20, 20), (20.0, 20), ("20", 20), (-3, -3), (" 7 ", 7)):
         got = _exact_integer(value, "n")
         assert got == want and type(got) is int
@@ -58,7 +58,7 @@ def test_an_input_reads_whole_or_is_refused_naming_its_field():
 
 
 def test_a_claimed_result_with_a_fraction_stands_as_written():
-    from concordance.verifiers._integer import _claimed_integer
+    from concordance_core.verifiers._integer import _claimed_integer
     assert _claimed_integer(20.9, "c") == 20.9 and _claimed_integer("20.9", "c") == "20.9"
     assert _claimed_integer("20.9", "c", as_number=True) == 20.9
     for value in (20, 20.0, "20"):
@@ -71,7 +71,7 @@ def test_a_claimed_result_with_a_fraction_stands_as_written():
 
 
 def test_a_value_whose_validity_is_the_question_reads_a_fraction_invalid():
-    from concordance.verifiers._integer import _valid_integer
+    from concordance_core.verifiers._integer import _valid_integer
     assert _valid_integer(2.7, "n") is None and _valid_integer(-0.5, "m_l") is None
     assert _valid_integer(2, "n") == 2 and _valid_integer("2", "n") == 2 and _valid_integer(2.0, "n") == 2
     for value in (True, None, "abc", "2.7", float("inf")):
@@ -81,7 +81,7 @@ def test_a_value_whose_validity_is_the_question_reads_a_fraction_invalid():
 
 
 def test_a_long_value_is_shown_cut():
-    from concordance.verifiers._integer import _exact_integer
+    from concordance_core.verifiers._integer import _exact_integer
     with pytest.raises(ValueError) as raised:
         _exact_integer("9" * 100 + ".5", "n")
     assert str(raised.value) == "n is not a whole number: '" + "9" * 56 + "..."
@@ -115,13 +115,13 @@ MATHEMATICS = [
 
 @pytest.mark.parametrize("spec,status,words", MATHEMATICS, ids=repr)
 def test_mathematics_reads_exactly_as_before(spec, status, words):
-    from concordance.verifiers.mathematics import verify_number_theory
+    from concordance_core.verifiers.mathematics import verify_number_theory
     r = verify_number_theory(spec)
     assert (str(r.status), r.detail) == (status, words)
 
 
 def test_mathematics_reads_through_the_shared_readers():
-    from concordance.verifiers import _integer, mathematics
+    from concordance_core.verifiers import _integer, mathematics
     assert mathematics._exact_integer is _integer._exact_integer
     assert mathematics._claimed_integer is _integer._claimed_integer
 
@@ -402,7 +402,7 @@ def test_each_walked_site_reads_by_the_rule(site, case, given, base, now):
 def test_the_li_criterion_reads_its_index_by_the_rule():
     """number_theory.py:verify_li_criterion:int(spec.get("li_to"))#1, which no domain routes a golden to: li_to 3.5
     was read as 3 and confirmed at the base."""
-    from concordance.verifiers import number_theory as NT
+    from concordance_core.verifiers import number_theory as NT
     r = NT.verify_li_criterion({"li_to": 3.5, "claimed_li_positive": True})
     assert (str(r.status), r.detail) == ("ERROR", "li_to is not a whole number: 3.5")
     assert str(NT.verify_li_criterion({"li_to": 3, "claimed_li_positive": True}).status) == "CONFIRMED"
@@ -514,22 +514,22 @@ def test_the_readings_the_rule_moves_beyond_the_plans_list(case, given, base, no
 
 def test_an_atomic_number_with_no_element_claim_is_not_read():
     assert verdict("periodic_table", {"PT_VERIFY": {"atomic_number": "abc"}}) == I
-    from concordance.verifiers import periodic_table as PT
+    from concordance_core.verifiers import periodic_table as PT
     assert PT.element(atomic_number=26.5) is None and PT.element(atomic_number=26)["symbol"] == "Fe"
 
 
 # ── the eight roundings named in tests/integer_fields.json ────────────────────────────────────────────────────
 def test_riemann_siegel_floors_a_real_height_by_its_own_formula():
     import mpmath as mp
-    from concordance.verifiers import number_theory as NT
+    from concordance_core.verifiers import number_theory as NT
     for t in (600.37, 1000.5, 2500.25, 7777.77):
         assert abs(NT._rs_z(t) - float(mp.siegelz(t))) < t ** -0.75, t
 
 
 def test_the_scan_grid_spans_a_real_interval_by_its_own_count():
     import mpmath as mp
-    from concordance.verifiers import number_theory as NT
-    from concordance.verifiers import riemann_accel
+    from concordance_core.verifiers import number_theory as NT
+    from concordance_core.verifiers import riemann_accel
     if riemann_accel._numpy() is False:
         pytest.skip("the vectorised scan needs numpy")
     start, end = 600.3, 640.7

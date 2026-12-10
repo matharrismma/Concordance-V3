@@ -18,8 +18,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from concordance.verifiers import VERIFIERS
-from concordance.verifiers import number_theory as NT
+from concordance_core.verifiers import VERIFIERS
+from concordance_core.verifiers import number_theory as NT
 
 ROOT = Path(__file__).resolve().parents[1]
 TABLE = ROOT / "data" / "zeta_zeros.jsonl"

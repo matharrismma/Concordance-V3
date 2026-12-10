@@ -499,7 +499,7 @@ def capability() -> Dict[str, Any]:
                      "a receipt is not a seal and is never published"}
 
 
-# ── registration (python -m concordance notary ...) ─────────────────────────────────────────────────
+# ── registration (python -m concordance_core notary ...) ─────────────────────────────────────────────────
 class Refused(Exception):
     """A command refused; nothing was written."""
 
@@ -638,10 +638,10 @@ def _receipt_problem(n, expected_n, seq, text, digest, store_sig, store, store_k
     return None
 
 
-USAGE = """python -m concordance notary register <store> <public_key> [--data-dir D]
-python -m concordance notary retire <store> [--data-dir D]
-python -m concordance notary list [--data-dir D]
-python -m concordance notary verify <store> [--key <V3 public key>] [--data-dir D]
+USAGE = """python -m concordance_core notary register <store> <public_key> [--data-dir D]
+python -m concordance_core notary retire <store> [--data-dir D]
+python -m concordance_core notary list [--data-dir D]
+python -m concordance_core notary verify <store> [--key <V3 public key>] [--data-dir D]
 --data-dir defaults to CONCORDANCE_DATA_DIR; verify's key defaults to the public half of CONCORDANCE_ISSUER_KEY.
 --env-file F, on any command and any number of times, loads a systemd environment file as the service's unit does.
 Exit 0 done, 1 refused (nothing was written), 2 a usage error."""

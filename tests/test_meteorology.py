@@ -1,7 +1,7 @@
 """Unit-pin the meteorology verifier (A2, 2026-10-06). Saturation vapor pressure at 20 C ~ 23.4 hPa
 (Magnus/Tetens). Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import meteorology as ME
+from concordance_core.verifiers import meteorology as ME
 
 
 def test_saturation_vapor_pressure():

@@ -1,5 +1,5 @@
 """THE WALK of run 2026-11-11-exact-integers, step measure: tools/integer_probe.py's walk parses each file under
-src/concordance/verifiers/ and finds each int(), one-argument round(), math.floor, math.ceil or math.trunc call whose
+src/concordance_core/verifiers/ and finds each int(), one-argument round(), math.floor, math.ceil or math.trunc call whose
 first argument it marks as coming from a function's parameters.
 
 These tests require: that its findings equal tests/integer_walk_known.json exactly, so a finding not in the list
@@ -48,7 +48,7 @@ def _walked(tool, tmp_path, source, name="m.py", fields=()):
 
 @pytest.fixture(scope="module")
 def walked_verifiers():
-    """THE WALK over src/concordance/verifiers/, once for the tests that read it."""
+    """THE WALK over src/concordance_core/verifiers/, once for the tests that read it."""
     return _tool().walk()
 
 

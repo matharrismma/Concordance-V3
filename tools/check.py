@@ -104,7 +104,7 @@ GATES: List[Gate] = [
     Gate("vocab_gate", [PY, "tools/vocab_gate.py"], "no .org application vocabulary in user-visible text"),
     Gate("unreached", [PY, "tools/unreached.py"], "every verify_* function reached or excused",
          judge=_measured_something),
-    Gate("closure", [PY, "tools/closure.py", *ENTRYPOINTS, "--lazy", "--src", "src/concordance"],
+    Gate("closure", [PY, "tools/closure.py", *ENTRYPOINTS, "--lazy", "--src", "src/concordance_core"],
          "the core's lazy import closure within CORE_MODULES.txt", judge=_within_core),
     Gate("ruff", [PY, "-m", "ruff", "check", "src", "tools", "tests"], "the lint rules pyproject.toml selects"),
 ]

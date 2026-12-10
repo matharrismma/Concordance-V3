@@ -99,8 +99,8 @@ def _edges(frame, k: int) -> List[List[int]]:
     step carrying each id step i uses or binds from), read from the frame that called _evaluation_order. It fails
     loudly if that caller, or the name, changes."""
     name, module = frame.f_code.co_name, frame.f_globals.get("__name__")
-    _require(name == "verify_derivation" and module == "concordance.derivation",
-             f"_evaluation_order was called by {module}.{name}, not by concordance.derivation.verify_derivation")
+    _require(name == "verify_derivation" and module == "concordance_core.derivation",
+             f"_evaluation_order was called by {module}.{name}, not by concordance_core.derivation.verify_derivation")
     loc = frame.f_locals
     _require("below" in loc and "steps" in loc, "verify_derivation has no local `below` and `steps` to read")
     below, steps = loc["below"], loc["steps"]
@@ -262,7 +262,7 @@ def measure_row(D, R, H, row: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict
 
 def _report(H, rows: List[Dict[str, Any]], selected: Any) -> Dict[str, Any]:
     R = _replica()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     summaries, failures, remeasured = [], [], []
     for row in rows:
         s, f, again = measure_row(D, R, H, row)
@@ -306,7 +306,7 @@ def run(which: str = "all", names: Optional[Sequence[str]] = None) -> Dict[str, 
     """The tier's rows (all, fast or slow; or those named), measured under halt_telemetry's isolation."""
     H = _telemetry()
     with H.isolated():
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         D.warm()
         # the rows are built inside the isolation too: building the audit rows runs audit.audit's verifiers
         rows = tier_rows("all" if names else which)
@@ -322,7 +322,7 @@ def run_rows(rows: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     """Rows given by the caller ({"name", "steps"[, "slow"]}), measured as tier rows are, under the same isolation."""
     H = _telemetry()
     with H.isolated():
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         D.warm()
         return _report(H, list(rows), "given")
 

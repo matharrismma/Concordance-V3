@@ -160,7 +160,7 @@ def test_the_cycle_and_the_benchmark_are_as_the_record_says():
     assert row["passes"] == {"listed": both, "topological": both} and row["leftovers"] == [0, 1]
     assert tool.exit_code(rep) == 0
     with H.isolated():
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         r, _ = R._run(D, steps, [1, 0])
     assert r["halt"]["passes"] == first_a < both
     B = H._load_benchmark()

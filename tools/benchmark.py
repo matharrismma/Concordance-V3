@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.derivation import verify  # noqa: E402
+from concordance_core.derivation import verify  # noqa: E402
 
 
 def eq(a, b):
@@ -122,7 +122,7 @@ def _domain_cases():
         goldens = _j.load(open(path, encoding="utf-8"))
     except FileNotFoundError:
         return []
-    from concordance import verifiers as V
+    from concordance_core import verifiers as V
     V._load_plugins()
     registered = {v.rsplit(".", 1)[-1] for v in V.VERIFIERS.values()}
     out = []
@@ -212,7 +212,7 @@ def _check_cases():
 
 def _missing_goldens():
     import json as _j, os as _os
-    from concordance import verifiers as V
+    from concordance_core import verifiers as V
     V._load_plugins()
     registered = {v.rsplit(".", 1)[-1] for v in V.VERIFIERS.values()} - {"mathematics"}
     path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "data", "domain_goldens.json")
@@ -245,7 +245,7 @@ def run(verbose: bool = True, as_json: bool = False, want_bands: bool = False):
             "lighthouse": [0, 0, 0, 0], "check": [0, 0, 0, 0]}
     false_pos, false_neg = [], []
     rows = []
-    from concordance.derivation import verify_derivation as _vd
+    from concordance_core.derivation import verify_derivation as _vd
     all_cases = ([(l, s_, d, s_["mode"]) for l, s_, d in CLAIMS] + [(l, s_, d, "domain") for l, s_, d in _domain_cases()]
                  + [(l, s_, d, "lighthouse") for l, s_, d in _lighthouse_cases()]
                  + [(l, s_, d, "check") for l, s_, d in _check_cases()])

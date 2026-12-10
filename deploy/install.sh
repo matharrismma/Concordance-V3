@@ -141,6 +141,9 @@ fi
 cd "$DEST"
 [ -d .venv ] || python3 -m venv .venv
 .venv/bin/pip install -q --upgrade pip
+# The distribution was named concordance until 2026-12-10. It goes first: both own bin/concordance, and an uninstall after
+# the install would take the new one away. A rollback past the rename reinstalls the old name (pyproject.toml differs).
+if .venv/bin/pip show -q concordance >/dev/null 2>&1; then .venv/bin/pip uninstall -q -y concordance; fi
 .venv/bin/pip install -q -e ".[math,scribe,signing,time,dev]"
 
 echo "== gates"
@@ -194,5 +197,5 @@ rm -rf "$RECORD"
 echo "== done. Next: paste deploy/Caddyfile.v3.snippet into api.narrowhighway.com's route block and"
 echo "   add Environment=NH_VERIFY_URL=http://127.0.0.1:$PORT to nh-org.service; then: sudo systemctl reload caddy && sudo systemctl restart nh-org"
 if ! grep -q CONCORDANCE_ISSUER_KEY .env 2>/dev/null; then
-  echo "   receipts are self-attested until you add an issuer key: .venv/bin/python -m concordance keygen >> .env && chmod 600 .env && echo CONCORDANCE_PUBLISH=1 >> .env && sudo systemctl restart nh-v3"
+  echo "   receipts are self-attested until you add an issuer key: .venv/bin/python -m concordance_core keygen >> .env && chmod 600 .env && echo CONCORDANCE_PUBLISH=1 >> .env && sudo systemctl restart nh-v3"
 fi

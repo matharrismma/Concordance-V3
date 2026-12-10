@@ -68,8 +68,8 @@ def fingerprint(steps: Any) -> Dict[str, str]:
     move the hash today, measured 2026-11-29: the airlock (record_from_derivation redacts the claim it would hold) and
     the domain (record.axis_coords_for returns None for every domain). They stay, so the fingerprint is still the
     seal's the day either one starts to count."""
-    from concordance import airlock, cas, receipts
-    from concordance.derivation import verify_derivation
+    from concordance_core import airlock, cas, receipts
+    from concordance_core.derivation import verify_derivation
     steps, _held = airlock.strip_fields(steps)
     res = verify_derivation(steps)
     dom = str(steps[0].get("domain") or "mathematics") if steps else "mathematics"

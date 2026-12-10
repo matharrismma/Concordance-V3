@@ -137,7 +137,7 @@ def test_a_real_row_keeps_its_pointer_under_r5_only_through_the_map():
     tool = _tool()
     H, R = tool._telemetry(), tool._restate()
     with H.isolated():
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         D.warm()
         (case,) = tool.tier_population(H, names=["ORDER_FREE['false dependency']"])
         o = R.restate("R5", case["subject"])
@@ -305,8 +305,8 @@ def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkey
     env.pop("CONCORDANCE_MEMO", None)
     env.update(CONCORDANCE_DATA_DIR=str(scratch / "data"), CONCORDANCE_CAS_DIR=str(scratch / "data" / "cas"),
                CONCORDANCE_LEDGER_DIR=str(scratch / "data" / "ledger"))
-    import concordance
-    src = str(Path(concordance.__file__).resolve().parent.parent)
+    import concordance_core
+    src = str(Path(concordance_core.__file__).resolve().parent.parent)
     env["PYTHONPATH"] = os.pathsep.join([src] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p])
     before, data_before = _tree(scratch), _tree(ROOT / "data")
     out = tmp_path / "report.json"
@@ -319,7 +319,7 @@ def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkey
     assert rep["populations"]["benchmark"]["cases"] == 2 and rep["populations"]["tier"]["cases"] == 3
     assert rep["compared"] > 0
     assert _tree(scratch) == before and _tree(ROOT / "data") == data_before
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     for k in ("CONCORDANCE_DATA_DIR", "CONCORDANCE_CAS_DIR", "CONCORDANCE_LEDGER_DIR"):
         monkeypatch.setenv(k, env[k])
     monkeypatch.setenv("CONCORDANCE_MEMO", "1")

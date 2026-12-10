@@ -26,12 +26,12 @@ from pathlib import Path
 
 import pytest
 
-from concordance import receipts
-from concordance.compute import _UNITS
-from concordance.derivation import verify_derivation
-from concordance.verifiers import economics, geometry, labor, mathematics, physics, units
-from concordance.verifiers import product_law as PL
-from concordance.verifiers.base import band, confirm, error, mismatch
+from concordance_core import receipts
+from concordance_core.compute import _UNITS
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import economics, geometry, labor, mathematics, physics, units
+from concordance_core.verifiers import product_law as PL
+from concordance_core.verifiers.base import band, confirm, error, mismatch
 
 ROOT = Path(__file__).resolve().parents[1]
 getcontext().prec = 60
@@ -382,7 +382,7 @@ def test_the_doubles_own_value_written_back_is_judged_by_the_truth(call, fields,
 def test_the_exact_forms_answer_in_a_process_that_has_loaded_nothing_else():
     """The math extra loads on first use, and the first check of a process may be one of these, with nothing parsed
     before it. Asked then, the exact forms answered nothing and the doubles' verdict stood (found 2026-12-04)."""
-    code = ("from concordance.verifiers import geometry\n"
+    code = ("from concordance_core.verifiers import geometry\n"
             "r = geometry.verify_rectangle_properties({'rect_length': 1.1, 'rect_width': 1.1, "
             "'claimed_rect_area': 1.2100000000000004, 'claimed_rect_area_as_written': '1.2100000000000004'})\n"
             "print(r.status, r.data.get('settled_exactly'))\n")
@@ -612,7 +612,7 @@ def test_every_factor_of_the_table_is_its_definition():
     were cut short until 2026-12-04 (an ounce, and the six US volumes from the gallon down), and a claim in one of
     them was left to the doubles and never opened again. The angle rows (2026-12-07) are q * pi**n, which no ratio
     writes: each is checked against its (q, n) in tests/test_angle.py, and opened again with pi itself."""
-    from concordance.compute import _PI_FACTORS
+    from concordance_core.compute import _PI_FACTORS
     rows = {}
     for spelling, row in _UNITS.items():
         if spelling not in _PI_FACTORS:

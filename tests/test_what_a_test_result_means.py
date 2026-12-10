@@ -20,11 +20,11 @@ from fractions import Fraction
 
 import pytest
 
-from concordance import domain_resolver, schema
-from concordance.config import EngineConfig
-from concordance.derivation import _reduce_domain_results, verify_derivation
-from concordance.mcp.server import _call_tool
-from concordance.verifiers import probability as P
+from concordance_core import domain_resolver, schema
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import _reduce_domain_results, verify_derivation
+from concordance_core.mcp.server import _call_tool
+from concordance_core.verifiers import probability as P
 
 NAME = "probability.predictive_value"
 TEXTBOOK = {"sensitivity": 0.99, "specificity": 0.95, "prevalence": 0.01}

@@ -12,7 +12,7 @@ import math
 
 import pytest
 
-from concordance import http_api
+from concordance_core import http_api
 
 FLAG = "CONCORDANCE_ALLOW_CODE_EXEC"
 MARKER = "v3_code_exec_marker"

@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance import airlock, context  # noqa: E402
+from concordance_core import airlock, context  # noqa: E402
 
 _TEXT = ("# Chapter One\n\nThe quick brown fox jumps over the lazy dog; faith and grace abound in the "
          "morning light.\n\n# Chapter Two\n\nAnother section, on wisdom and knowledge and the fear of "
@@ -102,7 +102,7 @@ def test_leaking_skeleton_is_quarantined(monkeypatch):
 def test_through_wraps_discern():
     """The whole cycle over discern: context removed → discerned (with chaining) → the proposal comes
     back, and the framing never reached the clean zone."""
-    from concordance import discern as D
+    from concordance_core import discern as D
     seen = {}
 
     def op(clean):

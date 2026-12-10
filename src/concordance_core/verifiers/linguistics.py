@@ -558,7 +558,7 @@ def verify_language_family(language: str, claimed_family: str) -> VerifierResult
 
 
 # SYNTAX (Matt, 2026-10-10: "real syntax parser"). A deterministic, offline chart parser over a
-# hand-written English grammar (src/concordance/syntax.py). It judges whether a sentence has a
+# hand-written English grammar (src/concordance_core/syntax.py). It judges whether a sentence has a
 # valid phrase-structure parse and returns the tree. 0 false positives: it confirms only a
 # derivation it actually built - a structural fact, not a judgment that the sentence is true or
 # good English. Open-class POS is heuristic (no POS lexicon held), so trees are best-effort and a

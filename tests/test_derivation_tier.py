@@ -49,7 +49,7 @@ def _load():
 def _warm():
     """Pre-pay the heavy imports outside the per-verification timeout, as the source tests do: a cold first
     statistics check can take over 8 s and be shed to ERROR."""
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     D.warm()
 
 
@@ -164,33 +164,33 @@ def test_the_capture_sees_a_multi_step_listing_on_each_path(monkeypatch, tmp_pat
     with seal=False (given steps, and given a document), and audit.audit. A one-step listing is out of scope
     unless it is a cycle; and the permutation watch maps each generated listing to the base it came from."""
     T, Cap = _load()
-    from concordance import audit as A
-    from concordance import compose
-    from concordance import derivation as D
-    from concordance.config import EngineConfig
-    from concordance.mcp.server import _call_tool
+    from concordance_core import audit as A
+    from concordance_core import compose
+    from concordance_core import derivation as D
+    from concordance_core.config import EngineConfig
+    from concordance_core.mcp.server import _call_tool
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
     rows = {r["name"]: r for r in T.rows()}
     audit_row = rows["AUDIT_TEXTS[0], as audit lists it"]
     found = sorted(str(p.relative_to(ROOT / "src")).replace("\\", "/") for p in (ROOT / "src").rglob("*.py")
                    if "import verify_derivation" in p.read_text(encoding="utf-8"))
-    assert found == ["concordance/audit.py", "concordance/compose.py", "concordance/mcp/server.py",
-                     "concordance/scribe/core.py"], found
+    assert found == ["concordance_core/audit.py", "concordance_core/compose.py", "concordance_core/mcp/server.py",
+                     "concordance_core/scribe/core.py"], found
     cap = Cap.Capture()
     assert cap.install(monkeypatch.setattr) == [
-        "concordance.derivation.verify_derivation", "concordance.compose.verify_derivation",
-        "concordance.mcp.server.verify_derivation", "concordance.scribe.core.verify_derivation"]
+        "concordance_core.derivation.verify_derivation", "concordance_core.compose.verify_derivation",
+        "concordance_core.mcp.server.verify_derivation", "concordance_core.scribe.core.verify_derivation"]
     C = EngineConfig()
     runs = [
-        ("direct", "concordance.derivation.verify_derivation", T.ORDER_FREE["true chain"],
+        ("direct", "concordance_core.derivation.verify_derivation", T.ORDER_FREE["true chain"],
          lambda: D.verify_derivation(copy.deepcopy(T.ORDER_FREE["true chain"]))),
-        ("compose", "concordance.compose.verify_derivation", T.COMPOSE_DOC["steps"],
+        ("compose", "concordance_core.compose.verify_derivation", T.COMPOSE_DOC["steps"],
          lambda: compose.seal_document(copy.deepcopy(T.COMPOSE_DOC), C, seal=False)),
-        ("mcp", "concordance.mcp.server.verify_derivation", T.RECEIPT_REVERSE_CHAIN,
+        ("mcp", "concordance_core.mcp.server.verify_derivation", T.RECEIPT_REVERSE_CHAIN,
          lambda: _call_tool("verify", {"steps": copy.deepcopy(T.RECEIPT_REVERSE_CHAIN), "seal": False}, C)),
-        ("compose", "concordance.compose.verify_derivation", T.COMPOSE_DOC["steps"],
+        ("compose", "concordance_core.compose.verify_derivation", T.COMPOSE_DOC["steps"],
          lambda: _call_tool("verify", {"document": copy.deepcopy(T.COMPOSE_DOC), "seal": False}, C)),
-        ("audit", "concordance.derivation.verify_derivation", audit_row["steps"],
+        ("audit", "concordance_core.derivation.verify_derivation", audit_row["steps"],
          lambda: A.audit(audit_row["text"], EngineConfig(skip_schema_validation=True), seal=False)),
     ]
     for path, name, steps, call in runs:
@@ -238,8 +238,8 @@ def test_every_listing_the_sources_pass_is_in_the_tier_or_excluded(tmp_path):
     for var in ("CONCORDANCE_CAS_DIR", "CONCORDANCE_LEDGER_DIR"):
         env.pop(var, None)
     env["CONCORDANCE_DATA_DIR"] = str(tmp_path / "data")
-    import concordance
-    src = str(Path(concordance.__file__).resolve().parent.parent)
+    import concordance_core
+    src = str(Path(concordance_core.__file__).resolve().parent.parent)
     env["PYTHONPATH"] = os.pathsep.join([src] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p])
     t0 = time.monotonic()
     p = subprocess.run([sys.executable, str(FIXTURES / "derivation_capture.py"), str(out), "--", "-q",

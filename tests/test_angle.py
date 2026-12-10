@@ -20,10 +20,10 @@ from fractions import Fraction
 
 import pytest
 
-from concordance import audit, compute
-from concordance.compute import _PI_FACTORS, _TEMP, _UNITS
-from concordance.config import EngineConfig
-from concordance.verifiers import si_units, units
+from concordance_core import audit, compute
+from concordance_core.compute import _PI_FACTORS, _TEMP, _UNITS
+from concordance_core.config import EngineConfig
+from concordance_core.verifiers import si_units, units
 
 getcontext().prec = 60
 PI = Decimal("3.14159265358979323846264338327950288419716939937510582097494")

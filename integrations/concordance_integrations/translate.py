@@ -132,9 +132,9 @@ _CUE_DOMAINS = {
 def _resolve_domains(text: str, config: Any, k: int) -> tuple:
     """The candidate actions: the resolver's top-k domains, each as (domain, artifact_key, field_names),
     augmented with any cue-triggered domain (e.g. geometry) not already present. Returns (list, cfg)."""
-    from concordance.config import EngineConfig
-    from concordance.mcp import server as _server
-    from concordance import schema as _schema
+    from concordance_core.config import EngineConfig
+    from concordance_core.mcp import server as _server
+    from concordance_core import schema as _schema
     cfg = config or EngineConfig()
     fv = _server._call_tool("find_verifier", {"query": text}, cfg)
     schemas = dict(fv.get("schemas") or {})

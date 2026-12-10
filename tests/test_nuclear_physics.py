@@ -4,7 +4,7 @@ caught; missing field NOT_APPLICABLE.
 """
 from __future__ import annotations
 
-from concordance.verifiers import nuclear_physics as N
+from concordance_core.verifiers import nuclear_physics as N
 
 
 def test_radioactive_decay():

@@ -18,9 +18,9 @@ import json
 
 import pytest
 
-from concordance import bucket, cas, clock, http_api, ledger, receipts
-from concordance.config import EngineConfig
-from concordance.mcp import server as S
+from concordance_core import bucket, cas, clock, http_api, ledger, receipts
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import server as S
 
 C = EngineConfig()
 T0 = 1796411251                                   # 2026-12-04T19:07:31Z

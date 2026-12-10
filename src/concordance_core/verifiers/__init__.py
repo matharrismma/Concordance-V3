@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 
 from .base import VerifierResult, VerifierStatus, confirm, error, mismatch, na
 
-_P = "concordance.verifiers."
+_P = "concordance_core.verifiers."
 
 # Domain name (canonical or alias) -> module path. Lazy import on demand.
 VERIFIERS: Dict[str, str] = {
@@ -156,7 +156,7 @@ VERIFIERS: Dict[str, str] = {
     # classification of an exchange, MATCH/NO_MATCH, the first link of the chain to optimal
     "pressure_fighting": _P + "pressure_fighting", "combat_grammar": _P + "pressure_fighting",
     # chess — the third game-type witness, the one where optimal is computable (PERFT-proven rules engine
-    # in concordance/chess.py; this adapter makes a chess claim chain + seal like the others)
+    # in concordance_core/chess.py; this adapter makes a chess claim chain + seal like the others)
     "wordcraft": _P + "wordcraft", "words": _P + "wordcraft", "spelling": _P + "wordcraft", "letters": _P + "wordcraft",
     "public_finance": _P + "public_finance", "bond": _P + "public_finance", "pilot": _P + "public_finance",
     "abatement": _P + "public_finance", "municipal_finance": _P + "public_finance",

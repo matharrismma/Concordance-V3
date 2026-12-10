@@ -17,9 +17,9 @@ import random
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.schema import validate_steps
-from concordance.verifiers import electrical as E
+from concordance_core.derivation import verify_derivation
+from concordance_core.schema import validate_steps
+from concordance_core.verifiers import electrical as E
 
 GAIN, MILLER = "electrical.loaded_gain", "electrical.miller_input_capacitance"
 STAGE = {"open_circuit_gain": 20, "output_resistance_ohm": 10000, "load_ohm": 30000}

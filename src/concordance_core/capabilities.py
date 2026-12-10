@@ -27,7 +27,7 @@ def _verifiers() -> Dict[str, Any]:
     check_names: List[str] = []
     for mod in sorted(by_module):
         try:
-            m = importlib.import_module("concordance.verifiers." + mod)
+            m = importlib.import_module("concordance_core.verifiers." + mod)
         except Exception:  # noqa: BLE001
             continue
         doc = inspect.getdoc(m) or ""

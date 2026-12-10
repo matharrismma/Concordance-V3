@@ -22,8 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance.audit import extract, audit, _calc_normalize  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
+from concordance_core.audit import extract, audit, _calc_normalize  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
 
 CFG = EngineConfig(skip_schema_validation=True)
 

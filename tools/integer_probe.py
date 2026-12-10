@@ -1,7 +1,7 @@
 """THE PROBE and THE WALK of run 2026-11-11-exact-integers: where a verifier reads an integer by dropping its
 fraction, or takes a bool for one, through int(), round() with one argument, math.floor, math.ceil or math.trunc.
 
-A SITE is one call in a file under src/concordance/verifiers/, written as the file, the enclosing function and the
+A SITE is one call in a file under src/concordance_core/verifiers/, written as the file, the enclosing function and the
 call's source text with its occurrence number in that function, never a line:
 
     combinatorics.py:verify_permutations:int(n)#1
@@ -16,7 +16,7 @@ THE PROBE (Python 3.12 or later: it watches calls with sys.monitoring). For each
 with no fault, it varies each integer leaf of that spec (an int, never a bool, at any depth), one at a time, to
 v+0.25 and v-0.25, and a leaf of 0 or 1 also to the bool of the same truth, and reads each variant as the benchmark
 reads a check: derivation.verify_derivation([{"id": "c", "domain": ..., "spec": ...}]). It watches the CALL events
-of int, round, math.floor, math.ceil and math.trunc made from a file under src/concordance/verifiers/ (a round only
+of int, round, math.floor, math.ceil and math.trunc made from a file under src/concordance_core/verifiers/ (a round only
 where its call holds one argument and no keyword, read from the file's syntax tree). Such a call is LOSSY when it
 receives a bool or a finite float with a fraction. A FINDING is a lossy call in a variant that either receives the
 injected value itself ("direct": the injected bool, or a float equal to the injected one) or sits at a site with no
@@ -43,7 +43,7 @@ no named field receiving an injected value; 1 when a finding is not in the known
 or a named field receives an injected value; 2 when it measured nothing, was given bad arguments, or runs below
 Python 3.12; 3 when the probe itself failed, as above.
 
-THE WALK (any Python). It parses each file under src/concordance/verifiers/ and follows each function's assignments
+THE WALK (any Python). It parses each file under src/concordance_core/verifiers/ and follows each function's assignments
 from its parameters. A value is MARKED when it is a parameter (a lambda's included), a name a nested def reads from
 the def that holds it, or is computed from a marked value by attribute, subscript, arithmetic or any other
 expression, or by a call with a marked argument or a marked callee (spec.get("n")). A name is marked when a marked
@@ -57,7 +57,7 @@ like any other. The marking is flow-insensitive: a name marked anywhere in its f
 A FINDING is an int(), one-argument round(), math.floor, math.ceil or math.trunc call (by the math module's name or
 alias, or a name imported from it) whose first argument is marked, unless its site is named in
 tests/integer_fields.json or it is the conversion inside THE RULE's two shared readers themselves: the top-level
-functions _exact_integer and _claimed_integer of src/concordance/verifiers/_integer.py (SHARED_MODULE), which
+functions _exact_integer and _claimed_integer of src/concordance_core/verifiers/_integer.py (SHARED_MODULE), which
 convert only a value they have already found whole. That exemption is by those names in that module only: the same
 readers anywhere else (mathematics.py holds them at the base), and any other function of that module, are walked
 like any other.
@@ -84,7 +84,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-VERIFIERS = ROOT / "src" / "concordance" / "verifiers"
+VERIFIERS = ROOT / "src" / "concordance_core" / "verifiers"
 DATA = ROOT / "data"
 GOLDENS = DATA / "check_goldens.jsonl"
 FIELDS = ROOT / "tests" / "integer_fields.json"
@@ -787,10 +787,10 @@ def _child(args: argparse.Namespace) -> int:
         HT = _load_halt_telemetry()
         writes: List[str] = []
         with HT.isolated():
-            import concordance
-            from concordance import derivation as D
-            here = os.path.normcase(os.path.abspath(os.path.dirname(concordance.__file__)))
-            if here != os.path.normcase(os.path.abspath(str(ROOT / "src" / "concordance"))):
+            import concordance_core
+            from concordance_core import derivation as D
+            here = os.path.normcase(os.path.abspath(os.path.dirname(concordance_core.__file__)))
+            if here != os.path.normcase(os.path.abspath(str(ROOT / "src" / "concordance_core"))):
                 raise ProbeFailure(f"the engine was imported from {here}, not this tree")
             if D._VERIFY_TIMEOUT_S != float(args.timeout_s):
                 raise ProbeFailure(f"the verify timeout reads {D._VERIFY_TIMEOUT_S}, not {args.timeout_s}")
@@ -798,7 +798,7 @@ def _child(args: argparse.Namespace) -> int:
             unimported = []
             for path, rel in verifier_files(VERIFIERS):
                 if rel != "__init__.py":
-                    name = "concordance.verifiers." + rel[:-3].replace("/", ".")
+                    name = "concordance_core.verifiers." + rel[:-3].replace("/", ".")
                     try:
                         importlib.import_module(name)
                     except Exception as exc:  # noqa: BLE001 — an optional dependency may be absent

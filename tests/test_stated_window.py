@@ -21,13 +21,13 @@ from typing import Any, Dict, List, Set, Tuple
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "concordance"
+SRC = ROOT / "src" / "concordance_core"
 sys.path.insert(0, str(ROOT / "tools"))
 
 import benchmark  # noqa: E402
-from concordance.audit import audit, extract  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
-from concordance.verifiers import base, run_for_domain  # noqa: E402
+from concordance_core.audit import audit, extract  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+from concordance_core.verifiers import base, run_for_domain  # noqa: E402
 
 CFG = EngineConfig(skip_schema_validation=True)
 WIDE = "5.0e3"                  # a readable literal with a window of 50 either side, foreign to every claim below
@@ -168,7 +168,7 @@ def test_a_hedge_widens_no_literal_that_is_not_the_claims(name, make, key, good,
 def test_the_recorded_data_says_the_literal_was_not_the_claims(name, make, key, good, false, foreign):
     domain, spec = make(false[0], **{key: foreign})
     if domain == "mathematics":
-        from concordance.verifiers import mathematics
+        from concordance_core.verifiers import mathematics
         results = [getattr(mathematics, "verify_" + spec["mode"])(spec["params"])]
     else:
         results = run_for_domain(domain, spec)
@@ -430,7 +430,7 @@ def _literal_cases():
 
 
 def test_every_moat_case_with_a_literal_keeps_its_reading():
-    from concordance.derivation import verify_derivation
+    from concordance_core.derivation import verify_derivation
     cases = _literal_cases()
     assert len(cases) >= 10, "the moat holds literal cases, among them check:units.conversion:false"
     wrong = [desc for label, spec, desc in cases if (verify_derivation(spec).get("verdict") == "HOLDS") != label]

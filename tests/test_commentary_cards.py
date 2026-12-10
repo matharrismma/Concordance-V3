@@ -80,7 +80,7 @@ def test_nesting_holds_and_comments_on_points_at_a_real_verse():
     ids = {c["id"] for c in cards}
     spines = {c["id"] for c in cards if c.get("shelf") == "spine"}
     assert spines, "each commentary needs its spine"
-    from concordance import corpus
+    from concordance_core import corpus
     keeping = corpus.default_corpus().cards
     stray, dangling = [], []
     for c in cards:
@@ -108,7 +108,7 @@ def test_the_body_reaches_the_reader_through_the_shard():
     os.environ["CONCORDANCE_CORPUS_SHARDS"] = str(shards)
     os.environ["CONCORDANCE_FREEZE_SHELVES"] = "commentary"
     try:
-        from concordance import corpus_db
+        from concordance_core import corpus_db
         corpus_db._MANIFEST = None
         sample = [c for c in _cards(600) if c.get("box")][:5]
         corpus_db.thaw_for("commentary")

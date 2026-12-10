@@ -1,7 +1,7 @@
 """Unit-pin the rhetoric verifier (A2, 2026-10-06). A complete argument has a premise, a conclusion, and
 a warrant linking them (Toulmin). A false completeness claim is caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import rhetoric as RH
+from concordance_core.verifiers import rhetoric as RH
 
 
 def test_argument_structure():

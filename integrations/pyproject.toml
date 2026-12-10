@@ -25,9 +25,9 @@ classifiers = [
 ]
 requires-python = ">=3.10"
 # The engine is the only hard dependency. The derivation moat needs its `math` extra
-# (concordance[math]); without it the adapters still run but math claims come back
+# (concordance-core[math]); without it the adapters still run but math claims come back
 # not-checked (abstain), never a false pass.
-dependencies = ["concordance>=3.0.0a0"]
+dependencies = ["concordance-core>=3.0.0a2"]
 
 [project.optional-dependencies]
 deepeval = ["deepeval>=1.0"]

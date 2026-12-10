@@ -8,9 +8,9 @@ import json
 import os
 from pathlib import Path
 
-from concordance import bucket, cas, ledger
-from concordance.config import EngineConfig
-from concordance.mcp import server as S
+from concordance_core import bucket, cas, ledger
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import server as S
 
 ROOT = Path(__file__).resolve().parents[2]
 

@@ -12,9 +12,9 @@ from fractions import Fraction
 
 import pytest
 
-from concordance import domain_resolver, schema
-from concordance.verifiers import ephemeris as EP
-from concordance.verifiers import probability as P
+from concordance_core import domain_resolver, schema
+from concordance_core.verifiers import ephemeris as EP
+from concordance_core.verifiers import probability as P
 
 NAME = "ephemeris.sky_coincidence"
 MOON = ["new", "first_quarter", "full", "last_quarter"]

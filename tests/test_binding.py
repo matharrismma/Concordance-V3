@@ -20,7 +20,7 @@ _FIXTURES = str(ROOT / "tests" / "fixtures")
 if _FIXTURES not in sys.path:
     sys.path.insert(0, _FIXTURES)
 
-from concordance.derivation import verify_derivation, _set_spec_path  # noqa: E402
+from concordance_core.derivation import verify_derivation, _set_spec_path  # noqa: E402
 from derivation_tier import BIND, BIND_FALSE_SOURCE, NO_BIND  # noqa: E402
 
 

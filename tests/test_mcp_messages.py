@@ -7,9 +7,9 @@ import json
 
 import pytest
 
-from concordance.config import EngineConfig
-from concordance.mcp import http as mcp_http
-from concordance.mcp import server
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import http as mcp_http
+from concordance_core.mcp import server
 
 C = EngineConfig()
 H = {"accept": "application/json"}

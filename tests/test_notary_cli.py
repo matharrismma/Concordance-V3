@@ -1,4 +1,4 @@
-"""Registration: python -m concordance notary register|retire|list|verify, and deploy/notary_register.sh around it.
+"""Registration: python -m concordance_core notary register|retire|list|verify, and deploy/notary_register.sh around it.
 
 Every test works in a temporary data directory with keys made here. The script runs for real, in bash, against a stub
 root: stubs for systemctl (which answers for a made-up unit) and sudo (which records the user and runs the command), so
@@ -20,8 +20,8 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from concordance import notary
-from concordance.__main__ import main
+from concordance_core import notary
+from concordance_core.__main__ import main
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -320,7 +320,7 @@ class Box:
         self.put("workdir", self.root.as_posix())
         self.put("environment", f"PYTHONPATH={SRC.as_posix()} CONCORDANCE_DATA_DIR={self.data.as_posix()} "
                                 f"CONCORDANCE_PUBLIC_BASE=https://example.org")
-        self.put("execstart", f"{{ path={py} ; argv[]={py} -m concordance serve --host 127.0.0.1 --port 8020 ; "
+        self.put("execstart", f"{{ path={py} ; argv[]={py} -m concordance_core serve --host 127.0.0.1 --port 8020 ; "
                               f"ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; "
                               f"status=0/0 }}")
         self.script = tmp / "notary_register.sh"           # a Windows checkout is CRLF, which bash cannot read

@@ -4,7 +4,7 @@ not). Wrong claim caught; missing field NOT_APPLICABLE.
 """
 from __future__ import annotations
 
-from concordance.verifiers import atomic as AT
+from concordance_core.verifiers import atomic as AT
 
 
 def test_shell_capacity():

@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from concordance import receipts
-from concordance.derivation import verify_derivation
-from concordance.verifiers import certificate as C
-from concordance.verifiers import linear_algebra, number_theory, polynomial
+from concordance_core import receipts
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import certificate as C
+from concordance_core.verifiers import linear_algebra, number_theory, polynomial
 
 ROOT = Path(__file__).resolve().parent.parent
 

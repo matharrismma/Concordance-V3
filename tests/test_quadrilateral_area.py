@@ -15,12 +15,12 @@ import random
 
 import pytest
 
-from concordance.audit import audit, extract
-from concordance.config import EngineConfig
-from concordance.derivation import _reduce_domain_results, verify_derivation
-from concordance.schema import validate_steps
-from concordance.verifiers import geometry as G
-from concordance.verifiers.base import confirm, error, mismatch, na
+from concordance_core.audit import audit, extract
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import _reduce_domain_results, verify_derivation
+from concordance_core.schema import validate_steps
+from concordance_core.verifiers import geometry as G
+from concordance_core.verifiers.base import confirm, error, mismatch, na
 
 BASE = {"quad_a": 7, "quad_b": 24, "quad_c": 20, "quad_d": 15}
 NAME = "geometry.quadrilateral_area"
@@ -856,7 +856,7 @@ def test_a_governed_sentence_is_declined_not_judged():
 
 
 def test_the_reader_is_registered_once_beside_the_other_shapes():
-    from concordance.audit import _EXTRACTORS
+    from concordance_core.audit import _EXTRACTORS
     names = [n for n, _ in _EXTRACTORS]
     assert names.count("quadrilateral") == 1 and names.index("triangle_inequality") < names.index("quadrilateral")
 

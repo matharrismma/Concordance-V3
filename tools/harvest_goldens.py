@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REC = os.path.join(tempfile.gettempdir(), "concordance_harvest.jsonl")
 HOOK = f'''
 import json, atexit
-from concordance import verifiers as V
+from concordance_core import verifiers as V
 _orig = V.run_for_domain
 _seen = set()
 _f = open({REC!r}, "a")
@@ -30,7 +30,7 @@ def _rec(domain, packet, surface="secular"):
         pass
     return res
 V.run_for_domain = _rec
-import concordance.derivation as D
+import concordance_core.derivation as D
 D._verifiers.run_for_domain = _rec
 '''
 
@@ -85,7 +85,7 @@ def _perturb(packet):
 
 def main():
     sys.path.insert(0, os.path.join(ROOT, "src"))
-    from concordance.derivation import verify_derivation as vd
+    from concordance_core.derivation import verify_derivation as vd
     rows = harvest()
     out, seen = [], set()
     for r in rows:

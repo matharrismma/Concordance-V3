@@ -17,9 +17,9 @@ import pytest
 pytest.importorskip("cbor2")
 pytest.importorskip("cryptography")
 
-from concordance import cas, signing, transparency as T  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
-from concordance.mcp import server as S  # noqa: E402
+from concordance_core import cas, signing, transparency as T  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+from concordance_core.mcp import server as S  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 STEP = {"id": "m", "domain": "real_estate", "spec": {"RE_VERIFY": {
@@ -89,9 +89,9 @@ def test_seal_fetch_carries_attest_beside_an_intact_record(issuer):
 
 
 def _clock(monkeypatch, start):
-    """Fix the one clock (concordance/clock.py), which transparency reads for the envelope's iat; returns its
+    """Fix the one clock (concordance_core/clock.py), which transparency reads for the envelope's iat; returns its
     setter."""
-    from concordance import clock
+    from concordance_core import clock
     now = [start]
     monkeypatch.setattr(clock, "_read", lambda: now[0])
     return now
@@ -232,7 +232,7 @@ def test_reference_verifier_inclusion_proof_math():
 
 
 def test_document_root_gets_an_envelope_too(issuer):
-    from concordance import compose
+    from concordance_core import compose
     doc = {"title": "t", "steps": [STEP]}
     out = compose.seal_document(doc, EngineConfig())
     fetched = S._call_tool("seal_fetch", {"hash": out["root"]}, EngineConfig())

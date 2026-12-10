@@ -2,8 +2,8 @@
 (run 2026-11-03-restatement-audit, step restate-registry: measurement 4 of the TRM report).
 
 A claim restated in a way that keeps its meaning must get the same verdict; tools/restatement_audit.py (a later
-step) compares the verdicts. This module only restates and judges. It imports nothing from concordance.verifiers
-or concordance.derivation (tests/test_restate.py pins that in a fresh interpreter), and it never runs a verifier:
+step) compares the verdicts. This module only restates and judges. It imports nothing from concordance_core.verifiers
+or concordance_core.derivation (tests/test_restate.py pins that in a fresh interpreter), and it never runs a verifier:
 each oracle decides preservation from the claim's bytes alone.
 
     R1  key order        every object's keys in reverse order, at every depth, for every domain.
@@ -61,7 +61,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
-from concordance.validate import canonical_json_bytes  # noqa: E402  (stdlib and jsonschema only; no verifier)
+from concordance_core.validate import canonical_json_bytes  # noqa: E402  (stdlib and jsonschema only; no verifier)
 
 # ── what mathematics.py reads, per {mode, params} mode R2-R4 map ─────────────────────────────────────────────────
 EXPR = "expression"              # one expression string (or a number)

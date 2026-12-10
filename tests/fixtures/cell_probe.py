@@ -39,13 +39,13 @@ QUICK = {"mode": "quick", "params": {}}
 
 def _stand_ins():
     import lock_holder
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     D._VERIFY_TIMEOUT_S = WINDOW_S
     D._MATH_MODES["hold"] = lock_holder.hold
     D._MATH_MODES["quick"] = lock_holder.quick
     # A mode the tool handles is one a call may name: since the whole request (2026-12-07) /verify refuses a mode its
     # published schema does not list, so a stand-in is listed there too, in this child process and nowhere else.
-    from concordance import tool_registry
+    from concordance_core import tool_registry
     modes = tool_registry.BY_NAME["verify"].schema["properties"]["mode"]["enum"]
     modes.extend(m for m in ("hold", "quick") if m not in modes)
     return D
@@ -84,7 +84,7 @@ def _health(port: int):
 
 def cells_mode() -> None:
     _stand_ins()
-    from concordance import cells, http_api
+    from concordance_core import cells, http_api
     pool = cells.enable(1, preload=("lock_holder",))
     srv = http_api.serve("127.0.0.1", 0, background=True)
     port = srv.server_address[1]
@@ -127,7 +127,7 @@ def cells_mode() -> None:
 
 def flood_mode() -> None:
     D = _stand_ins()
-    from concordance import cells
+    from concordance_core import cells
     size = 2
     pool = cells.enable(size, preload=("lock_holder",))
     got = []
@@ -160,7 +160,7 @@ def orphan_mode() -> None:
     D = _stand_ins()
     import signal
     from multiprocessing import forkserver
-    from concordance import cells
+    from concordance_core import cells
     pool = cells.enable(1, preload=("lock_holder",))
     D.verify_step("mathematics", QUICK)
     cell = pool.status()["pids"][0]
@@ -197,7 +197,7 @@ def _beating(cells_on: bool) -> None:
     """A real server and a real watchdog beating fast, with the notify printed instead of sent, then a held lock."""
     os.environ.update(NOTIFY_SOCKET="/run/not/used", WATCHDOG_USEC="200000")
     D = _stand_ins()
-    from concordance import cells, http_api
+    from concordance_core import cells, http_api
 
     def told(message):
         print("notify", time.monotonic(), flush=True)
@@ -240,7 +240,7 @@ TOOL_ARGS = {
 
 def wall_mode() -> None:
     os.environ["CONCORDANCE_MEMO"] = "1"                        # the memo is on in production, so it is on here
-    from concordance import cells, http_api, tool_registry
+    from concordance_core import cells, http_api, tool_registry
     assert cells.active() is None
     http_api.serve("127.0.0.1", 0, background=True)             # serve() is what turns cells on
     pool = cells.active()
@@ -293,7 +293,7 @@ def wall_mode() -> None:
 
 
 def library_mode() -> None:
-    from concordance import cells, derivation as D, http_api
+    from concordance_core import cells, derivation as D, http_api
     before = cells.active()
     out = D.verify_derivation([_golden("real_estate")])         # a claim with no heavy import: this runs in the suite
     import multiprocessing
@@ -314,7 +314,7 @@ def _cases():
 def moat_mode(how: str) -> None:
     os.environ["CONCORDANCE_MEMO"] = "0"
     os.environ.setdefault("CONCORDANCE_DATA_DIR", os.path.join(ROOT, "data"))
-    from concordance import cells, derivation as D
+    from concordance_core import cells, derivation as D
     if how == "cells":
         D.use_cells()
     began = time.monotonic()
@@ -361,7 +361,7 @@ def memory_mode(how: str) -> None:
     os.environ["CONCORDANCE_MEMO"] = "0"
     os.environ.setdefault("CONCORDANCE_DATA_DIR", os.path.join(ROOT, "data"))
     from concurrent.futures import ThreadPoolExecutor
-    from concordance import cells, derivation as D
+    from concordance_core import cells, derivation as D
     me = os.getpid()
     sample = _cases()[::20]
     report = {"how": how, "metric": "pss_kb" if sys.platform.startswith("linux") else "working_set_kb",
@@ -402,7 +402,7 @@ def memory_mode(how: str) -> None:
 def growth_mode() -> None:
     os.environ["CONCORDANCE_MEMO"] = "0"
     os.environ.setdefault("CONCORDANCE_DATA_DIR", os.path.join(ROOT, "data"))
-    from concordance import cells, derivation as D
+    from concordance_core import cells, derivation as D
     pool = cells.enable(1, reads=10 ** 9, preload=D.cell_preload())
     D.verify_step("real_estate", {})
     cell = pool.status()["pids"][0]

@@ -9,7 +9,7 @@ Restores every file. Exit 1 if any mutation went undetected.
 import glob, os, random, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, "src", "concordance", "verifiers")
+SRC = os.path.join(ROOT, "src", "concordance_core", "verifiers")
 FLIPS = [(r"(?<=[\w\)\]])\s\*\s(?=[\w\(])", " / "), (r"(?<=[\w\)\]])\s\+\s(?=[\w\(])", " - "),
          (r"(?<=[\w\)\]])\s-\s(?=[\w\(])", " + "), (r"\*\*\s*2\b", "** 3"), (r"<=", ">="), (r"\babs\(", "float(")]
 

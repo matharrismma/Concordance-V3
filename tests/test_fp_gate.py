@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import VERIFIERS, run_for_domain  # noqa: E402
+from concordance_core.verifiers import VERIFIERS, run_for_domain  # noqa: E402
 
 # (domain, true_packet, false_packet) — true confirms, false is caught. Validated cases.
 CASES = [

@@ -22,11 +22,11 @@ import json
 
 import pytest
 
-from concordance import audit as A
-from concordance import bucket, derivation
-from concordance.config import EngineConfig
-from concordance.derivation import verify_derivation, verify_step
-from concordance.mcp import server as S
+from concordance_core import audit as A
+from concordance_core import bucket, derivation
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify_derivation, verify_step
+from concordance_core.mcp import server as S
 
 C = EngineConfig()
 BOUND = 4000

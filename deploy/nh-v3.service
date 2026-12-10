@@ -9,14 +9,14 @@ After=network.target
 [Service]
 User=nh
 WorkingDirectory=/home/nh/concordance-3
-# .env holds CONCORDANCE_ISSUER_KEY=… (from `python -m concordance keygen`, mode 0600) and CONCORDANCE_PUBLISH=1
+# .env holds CONCORDANCE_ISSUER_KEY=… (from `python -m concordance_core keygen`, mode 0600) and CONCORDANCE_PUBLISH=1
 EnvironmentFile=-/home/nh/concordance-3/.env
 Environment=PYTHONPATH=/home/nh/concordance-3/src
 Environment=CONCORDANCE_DATA_DIR=/home/nh/concordance-3/data
 # receipts cite the .org record host; the witness app proxies /s/<hash> to this engine
 Environment=CONCORDANCE_PUBLIC_BASE=https://narrowhighway.org
 Environment=CONCORDANCE_ALLOWED_ORIGINS=https://narrowhighway.com,https://narrowhighway.org,https://api.narrowhighway.com
-ExecStart=/home/nh/concordance-3/.venv/bin/python -m concordance serve --host 127.0.0.1 --port 8020
+ExecStart=/home/nh/concordance-3/.venv/bin/python -m concordance_core serve --host 127.0.0.1 --port 8020
 LimitNOFILE=65536
 Restart=on-failure
 RestartSec=3

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 
-from concordance.verifiers.base import VerifierResult, confirm, error
+from concordance_core.verifiers.base import VerifierResult, confirm, error
 
 EXPONENT = 3 * 10 ** 7
 
@@ -81,7 +81,7 @@ def leak(_params=None) -> VerifierResult:
     """Take the cell's filter away, so a class off the list reaches the pipe: what the front's reader is there to
     refuse. The cell is the one that goes for it."""
     import collections
-    from concordance import cells
+    from concordance_core import cells
     cells._plain = lambda value: value
     return confirm("standin.leak", "answered", {"value": collections.deque([1])})
 

@@ -22,10 +22,10 @@ from pathlib import Path
 
 import pytest
 
-from concordance import audit as A
-from concordance import compose
-from concordance import derivation as D
-from concordance.config import EngineConfig
+from concordance_core import audit as A
+from concordance_core import compose
+from concordance_core import derivation as D
+from concordance_core.config import EngineConfig
 
 ROOT = Path(__file__).resolve().parent.parent
 # the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home; README's document stays in

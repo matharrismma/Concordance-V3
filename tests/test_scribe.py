@@ -6,7 +6,7 @@ wrong value is broken and never chosen."""
 import copy, glob, json, os
 import pytest
 
-from concordance import http_api, scribe
+from concordance_core import http_api, scribe
 
 FIX = os.path.join(os.path.dirname(__file__), "fixtures", "scribe")
 PF = "PUBFIN_VERIFY"

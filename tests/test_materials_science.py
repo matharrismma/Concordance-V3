@@ -4,7 +4,7 @@ field NOT_APPLICABLE.
 """
 from __future__ import annotations
 
-from concordance.verifiers import materials_science as MS
+from concordance_core.verifiers import materials_science as MS
 
 
 def test_density():

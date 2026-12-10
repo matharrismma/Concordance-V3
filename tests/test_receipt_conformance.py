@@ -71,7 +71,7 @@ def test_a_tampered_signature_does_not_verify():
 
 
 def test_a_different_key_does_not_verify():
-    import concordance.signing as signing  # only to make a wrong key; not what a stranger does
+    import concordance_core.signing as signing  # only to make a wrong key; not what a stranger does
     vr, env = _verify_receipt(), _golden()["attest"]["envelope"]
     other_pub = signing.generate_keypair()[1]
     ok, _why, _claims = vr.check_signature(env["cose_sign1_b64"], other_pub)
@@ -123,7 +123,7 @@ def _require_pq():
     cryptography 47.0.0 for Windows) the mldsa module imports but its backend does not support it. Under
     GitHub's Linux CI (CI set, sys.platform linux) the backend supports it, so a skip there would hide the
     three tests that must run: it fails instead, and a green CI shows they ran."""
-    import concordance.signing as signing  # only to probe the backend; not what a stranger does
+    import concordance_core.signing as signing  # only to probe the backend; not what a stranger does
     try:
         signing._require_mldsa()
     except ImportError as e:
@@ -167,7 +167,7 @@ def test_a_tampered_record_fails_the_post_quantum_check():
 _ASYM = "cryptography.hazmat.primitives.asymmetric"
 _D47D692_MISSING = ("post-quantum (ML-DSA) signing requires a recent `cryptography` package "
                     "(>=45, OpenSSL 3.5+ / its bundled provider). Install with: "
-                    "pip install 'concordance[signing]'")   # the missing-package message at d47d692, frozen
+                    "pip install 'concordance-core[signing]'")   # the missing-package message at d47d692, under the package's name
 _REFUSAL = "ML-DSA-65 is not supported by this backend."     # what cryptography 47.0.0's Windows backend raises
 
 
@@ -176,7 +176,7 @@ def _stub_mldsa(monkeypatch, generate=None, missing=None):
     raise `missing` (the package is absent), or hand back a module whose MLDSA65PrivateKey.generate is
     `generate`. signing's probed-once flag is reset first, so a real probe earlier in the run cannot skip the
     stub's probe. Returns the stub module."""
-    import concordance.signing as signing
+    import concordance_core.signing as signing
     monkeypatch.setattr(signing, "_mldsa_probed", False, raising=False)
     mod = types.SimpleNamespace(MLDSA65PrivateKey=types.SimpleNamespace(generate=generate))
     real = builtins.__import__
@@ -217,7 +217,7 @@ def _ending(fn):
 
 
 def test_a_refusing_backend_is_a_clean_not_available_error_with_the_refusal_chained(monkeypatch):
-    import concordance.signing as signing
+    import concordance_core.signing as signing
     refusal = _refusing(monkeypatch)
     for _ in range(2):              # a refusal never marks the backend probed: every caller fails the same way
         with pytest.raises(ImportError) as ei:
@@ -230,7 +230,7 @@ def test_a_refusing_backend_is_a_clean_not_available_error_with_the_refusal_chai
 
 
 def test_a_supported_backend_probes_once_and_returns_the_module(monkeypatch):
-    import concordance.signing as signing
+    import concordance_core.signing as signing
     calls = []
     mod = _stub_mldsa(monkeypatch, lambda: calls.append(1))
     assert signing._require_mldsa() is mod
@@ -239,7 +239,7 @@ def test_a_supported_backend_probes_once_and_returns_the_module(monkeypatch):
 
 
 def test_a_missing_package_keeps_the_d47d692_message(monkeypatch):
-    import concordance.signing as signing
+    import concordance_core.signing as signing
     gone = ImportError(f"No module named '{_ASYM}.mldsa'")
     _stub_mldsa(monkeypatch, missing=gone)
     with pytest.raises(ImportError) as ei:
@@ -249,7 +249,7 @@ def test_a_missing_package_keeps_the_d47d692_message(monkeypatch):
 
 
 def test_any_other_probe_error_propagates_and_is_never_a_skip(monkeypatch):
-    import concordance.signing as signing
+    import concordance_core.signing as signing
     boom = RuntimeError("the backend broke some other way")
 
     def generate():

@@ -3,7 +3,7 @@ verify domains, deterministic and model-free. Pins the routing for a handful of 
 (a regression guard, not the full benchmark Matt owns), and the three invariants: crisis is never
 routed to a domain, a no-vocabulary request declines cleanly, and every suggestion explains itself.
 """
-from concordance.domain_resolver import resolve_domain
+from concordance_core.domain_resolver import resolve_domain
 
 
 def _menu(q):
@@ -59,7 +59,7 @@ def test_every_suggestion_explains_itself_and_is_deterministic():
 def test_plugin_domains_do_not_route_in_the_core():
     """v3: the .org application's verifiers (scripture / theology / witness) are not in the core registry and
     the core resolver carries no overlay for them. A verse question resolves to no core domain."""
-    from concordance import domain_resolver as dr
+    from concordance_core import domain_resolver as dr
     for q in ("what does john 3:16 say about the world", "is the trinity a doctrine of the nicene creed"):
         assert dr.resolve_domain(q)["decision"] not in {"scripture", "theology_doctrine", "witness"}
 
@@ -75,7 +75,7 @@ def test_curated_synonyms_are_stored_as_queries_tokenize():
     3 of them), so 20 of 550 everyday phrases ("speed of light", "day of the week", "equivalent to") could never
     match — silent dead entries. The build now normalizes them. Pin: every curated term's normalized form is in
     the index, and the formerly dead phrasings route to the domain the curator meant."""
-    from concordance import domain_resolver as dr
+    from concordance_core import domain_resolver as dr
     dr._build()
     for terms in dr._SYNONYMS.values():
         for term in terms:

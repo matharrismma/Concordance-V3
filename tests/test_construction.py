@@ -1,7 +1,7 @@
 """Unit-pin the construction verifier (A2, 2026-10-06). Rectangular area 5*4=20 m^2; concrete volume
 5*4*0.1=2 m^3. Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import construction as CN
+from concordance_core.verifiers import construction as CN
 
 
 def test_rectangular_area():

@@ -190,7 +190,7 @@ def test_a_non_topological_order_that_costs_a_pass_exits_1(tmp_path, monkeypatch
 def _plant_transfer(monkeypatch):
     """checker-26's construction: _transfer gives c an origin only when c was first visited before b. The visits
     are read through the rule; _pass_cap, called once at the start of every run, clears them."""
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     real_t, real_cap = D._transfer, D._pass_cap
     visited = []
 
@@ -231,7 +231,7 @@ def test_a_patched_transfer_is_caught_in_the_settled_field_with_the_response_unc
 def _plant_double(monkeypatch, when):
     """bucket.through, the closure's one path to a verifier, made to call the verifier twice whenever when() holds:
     the result, and so the response, is unchanged."""
-    from concordance import bucket
+    from concordance_core import bucket
     real = bucket.through
 
     def through(domain, spec_hash, compute):
@@ -264,7 +264,7 @@ def test_a_double_count_under_one_order_only_is_caught(tmp_path, monkeypatch):
     """Doubled only while the topological order is installed: that order breaks the bound, the listed one does
     not, and the two call multisets differ."""
     tool = _tool()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     _plant_double(monkeypatch, _topological_installed(D, D._evaluation_order))
     rc, rep = _report(tool, tmp_path, "--row", "RECEIPT_REVERSE_CHAIN")
     (row,) = rep["rows"]
@@ -280,8 +280,8 @@ def test_a_call_that_escapes_the_count_under_one_order_is_caught_by_equality_alo
     the counted derivation.verify_step. The response is the same and no key exceeds its bound, but the multisets
     differ."""
     tool = _tool()
-    from concordance import bucket
-    from concordance import derivation as D
+    from concordance_core import bucket
+    from concordance_core import derivation as D
     real, original_v = bucket.through, D.verify_step
     topo, done = _topological_installed(D, D._evaluation_order), []
 
@@ -311,7 +311,7 @@ def test_nothing_measured_exits_2(monkeypatch):
 # ── the order fails loudly, and the patch is put back ─────────────────────────────────────────────────────────
 def test_an_order_that_is_not_a_permutation_raises_and_the_engine_is_restored():
     tool = _tool()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     original_o, original_v = D._evaluation_order, D.verify_step
     real_kahn = tool.kahn
     tool.kahn = lambda below: ([0] * len(below), [])
@@ -337,7 +337,7 @@ def test_a_verifier_timeout_is_re_measured_once_never_until_it_passes(timeouts, 
     more; when that run's 2nd call (the 5th) times out too, the second measurement stands, timed out, and the
     row fails on identity. 9 calls either way: never a third measurement."""
     tool = _tool()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     real, calls = D.verify_step, {"n": 0}
 
     def flaky(domain, spec):
@@ -379,8 +379,8 @@ def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkey
     env.pop("CONCORDANCE_MEMO", None)
     env.update(CONCORDANCE_DATA_DIR=str(scratch / "data"), CONCORDANCE_CAS_DIR=str(scratch / "data" / "cas"),
                CONCORDANCE_LEDGER_DIR=str(scratch / "data" / "ledger"))
-    import concordance
-    src = str(Path(concordance.__file__).resolve().parent.parent)
+    import concordance_core
+    src = str(Path(concordance_core.__file__).resolve().parent.parent)
     env["PYTHONPATH"] = os.pathsep.join([src] + [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p])
     before, data_before = _tree(scratch), _tree(ROOT / "data")
     out = tmp_path / "report.json"
@@ -392,7 +392,7 @@ def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkey
     assert rep["totals"]["rows"] == 3 and rep["totals"]["identity"]["share"] == 1.0
     assert rep["totals"]["saving"]["all"] == 1 + 2                 # BIND reversed 3 -> 2; RECEIPT_REVERSE_CHAIN 4 -> 2
     assert _tree(scratch) == before and _tree(ROOT / "data") == data_before
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     for k in ("CONCORDANCE_DATA_DIR", "CONCORDANCE_CAS_DIR", "CONCORDANCE_LEDGER_DIR"):
         monkeypatch.setenv(k, env[k])
     monkeypatch.setenv("CONCORDANCE_MEMO", "1")

@@ -1,7 +1,7 @@
 """Unit-pin the geography verifier (A2, 2026-10-06). Haversine distance for 1 deg of longitude at the
 equator ~ 111.19 km; lat/lon validity. Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import geography as GG
+from concordance_core.verifiers import geography as GG
 
 
 def test_haversine_distance():

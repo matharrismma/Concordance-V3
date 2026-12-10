@@ -274,9 +274,9 @@ AUDIT_TEXTS = ("A rectangle 4 by 6 has area 25, so 25 x 2 = 50.", "2 + 2 = 5 and
 def audit_listing(text):
     """The listing audit.audit hands verify_derivation for `text`, read back as test_derivation_docs.py's audit
     test reads it: verify_derivation wrapped for the one call, then put back."""
-    from concordance import audit as A
-    from concordance import derivation as D
-    from concordance.config import EngineConfig
+    from concordance_core import audit as A
+    from concordance_core import derivation as D
+    from concordance_core.config import EngineConfig
     seen = []
     real = D.verify_derivation
 
@@ -515,18 +515,18 @@ def rows() -> List[Dict[str, Any]]:
 def run(row: Dict[str, Any], path: str) -> Dict[str, Any]:
     """The row through the path its source used, nothing sealed: verify_derivation; compose.seal_document with
     seal=False; the MCP verify tool with seal=False, given the steps or the document; or audit.audit."""
-    from concordance.config import EngineConfig
+    from concordance_core.config import EngineConfig
     if path == "derivation":
-        from concordance import derivation
+        from concordance_core import derivation
         return derivation.verify_derivation(copy.deepcopy(row["steps"]))
     if path == "compose":
-        from concordance import compose
+        from concordance_core import compose
         return compose.seal_document(copy.deepcopy(row["doc"]), EngineConfig(), seal=False)
     if path in ("mcp", "mcp-document"):
-        from concordance.mcp.server import _call_tool
+        from concordance_core.mcp.server import _call_tool
         given = {"steps": copy.deepcopy(row["steps"])} if path == "mcp" else {"document": copy.deepcopy(row["doc"])}
         return _call_tool("verify", dict(given, seal=False), EngineConfig())
     if path == "audit":
-        from concordance import audit
+        from concordance_core import audit
         return audit.audit(row["text"], EngineConfig(skip_schema_validation=True), seal=False)
     raise ValueError(f"no such path: {path}")

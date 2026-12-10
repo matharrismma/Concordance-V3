@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.schema import validate_steps
-from concordance.verifiers import electrical as E
+from concordance_core.derivation import verify_derivation
+from concordance_core.schema import validate_steps
+from concordance_core.verifiers import electrical as E
 
 AM = {"band_low_hz": 540e3, "band_high_hz": 1600e3}
 

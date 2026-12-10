@@ -5,7 +5,7 @@ A recomputed value that is not finite is could-not-compare: ERROR, which reads S
 goes for a window that is not finite around a finite claim, which would hold every number.
 
 That only means something if nothing downstream undoes it, so the walk here reads every consumer of a band result, and
-of bound() and merge_checks(), which fold into the same statuses, in src/concordance/verifiers. It follows each function
+of bound() and merge_checks(), which fold into the same statuses, in src/concordance_core/verifiers. It follows each function
 with the result assumed to be an ERROR. Reaching a confirm(), or a mismatch() nothing else proves, turns could-not-compare
 into a pass or a BROKEN: the two defects, "tests only for MISMATCH" and "rewraps a non-pass". A mismatch() that only some
 other check reaches is that check's proof, and stands. Planted consumers prove the walk can fail.
@@ -21,11 +21,11 @@ from typing import Dict, List, Optional, Set, Tuple
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-VERIFIERS = ROOT / "src" / "concordance" / "verifiers"
+VERIFIERS = ROOT / "src" / "concordance_core" / "verifiers"
 sys.path.insert(0, str(ROOT / "tools"))
 
 import benchmark  # noqa: E402
-from concordance.verifiers import base  # noqa: E402
+from concordance_core.verifiers import base  # noqa: E402
 
 INF, NAN = float("inf"), float("nan")
 TOP = sys.float_info.max
@@ -473,7 +473,7 @@ def test_a_value_past_a_float_reads_could_not_compare(domain, spec):
     ("economics", lambda: {"ECON_VERIFY": {"rate_percent": 5e-324, "claimed_doubling_years": 11}}),
 ], ids=["confirm-after-a-mismatch-test", "rewrap-as-mismatch"])
 def test_the_two_consumers_the_plan_names_keep_an_error_an_error(consume, make):
-    from concordance.verifiers import run_for_domain
+    from concordance_core.verifiers import run_for_domain
     assert [r.status for r in run_for_domain(consume, make())] == ["ERROR"]
 
 

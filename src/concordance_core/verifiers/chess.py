@@ -4,7 +4,7 @@ Strategy has three independent witnesses in this engine: game_theory (the abstra
 (the body under pressure), and CHESS (the mind under perfect information). Chess is the one where optimal is
 literally COMPUTABLE, so it is the calibration rig: a strategic claim can be checked against ground truth.
 
-The chess rules engine already exists and is PERFT-proven (src/concordance/chess.py); it VERIFIES what is
+The chess rules engine already exists and is PERFT-proven (src/concordance_core/chess.py); it VERIFIES what is
 true of a position, it never plays. This module only adapts it to the verifier interface so a chess claim
 chains and seals through the same route as the other two game verifiers (POST /verify steps, derivation, seal) —
 no new chess logic, nothing generated, the math determines truth.

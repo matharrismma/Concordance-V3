@@ -46,7 +46,7 @@ def _require_cryptography():
     except ImportError as e:
         raise ImportError(
             "Ed25519 signing requires the `cryptography` package. "
-            "Install with: pip install 'concordance[signing]' "
+            "Install with: pip install 'concordance-core[signing]' "
             "(or pip install cryptography)"
         ) from e
 
@@ -220,7 +220,7 @@ PQ_ALG = "ML-DSA-65"
 
 _MLDSA_MISSING = ("post-quantum (ML-DSA) signing requires a recent `cryptography` package "
                   "(>=45, OpenSSL 3.5+ / its bundled provider). Install with: "
-                  "pip install 'concordance[signing]'")
+                  "pip install 'concordance-core[signing]'")
 # the package is installed, so installing it is not the remedy: say what the backend refused, and why
 _MLDSA_UNSUPPORTED = ("post-quantum (ML-DSA) signing is not available: the installed `cryptography` has the "
                       "mldsa module, but its backend does not support ML-DSA-65")

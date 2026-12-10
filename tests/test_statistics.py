@@ -2,7 +2,7 @@
 (p=0.01 at alpha=0.05). A wrong significance claim is caught; a missing field is NOT_APPLICABLE.
 (The GUE/trajectory routes are exercised by tools/tick.py and test_trajectory.)"""
 from __future__ import annotations
-from concordance.verifiers import statistics as ST
+from concordance_core.verifiers import statistics as ST
 
 
 def test_significance_consistency():

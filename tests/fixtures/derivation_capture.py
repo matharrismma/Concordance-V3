@@ -4,13 +4,13 @@ It wraps verify_derivation under every name a caller holds it by and records eve
 has 2 or more steps, or a cycle (a one-step listing whose step uses or binds from its own id). The names, found
 by searching src/ for the import:
 
-    concordance.derivation.verify_derivation      the definition; a direct call, and audit.audit, which
+    concordance_core.derivation.verify_derivation      the definition; a direct call, and audit.audit, which
                                                   imports it inside audit() at call time (audit.py)
-    concordance.compose.verify_derivation         bound at import (compose.py); compose.seal_document, and
+    concordance_core.compose.verify_derivation         bound at import (compose.py); compose.seal_document, and
                                                   the MCP verify tool given a document
-    concordance.mcp.server.verify_derivation      bound at import (mcp/server.py); the MCP verify tool given
+    concordance_core.mcp.server.verify_derivation      bound at import (mcp/server.py); the MCP verify tool given
                                                   steps, and the HTTP /verify route through it
-    concordance.scribe.core.verify_derivation     bound at import (scribe/core.py); the scribe's scoring
+    concordance_core.scribe.core.verify_derivation     bound at import (scribe/core.py); the scribe's scoring
 
 A test module that imports the name at its top (tests/test_refutations.py, tests/test_binding.py) holds the
 definition's wrapper, because run() installs the wrappers before pytest imports any test module.
@@ -37,19 +37,19 @@ from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 # (module, attribute): every name verify_derivation is held by in src/ (see the docstring).
 NAMES = (
-    ("concordance.derivation", "verify_derivation"),
-    ("concordance.compose", "verify_derivation"),
-    ("concordance.mcp.server", "verify_derivation"),
-    ("concordance.scribe.core", "verify_derivation"),
+    ("concordance_core.derivation", "verify_derivation"),
+    ("concordance_core.compose", "verify_derivation"),
+    ("concordance_core.mcp.server", "verify_derivation"),
+    ("concordance_core.scribe.core", "verify_derivation"),
 )
 # the caller's module -> the path a listing came by
-PATHS = {"concordance.audit": "audit", "concordance.compose": "compose", "concordance.mcp.server": "mcp",
-         "concordance.scribe.core": "scribe"}
+PATHS = {"concordance_core.audit": "audit", "concordance_core.compose": "compose", "concordance_core.mcp.server": "mcp",
+         "concordance_core.scribe.core": "scribe"}
 
 
 def listing_hash(steps: Any) -> str:
     """The canonical hash of a listing: SHA-256 of its one canonical form. Listed order is part of it."""
-    from concordance.validate import canonical_json_bytes
+    from concordance_core.validate import canonical_json_bytes
     return hashlib.sha256(canonical_json_bytes(steps)).hexdigest()
 
 
@@ -127,7 +127,7 @@ class Capture:
         """Wrap every name in NAMES (each around the definition, so no listing is counted twice). setattr_ is
         monkeypatch.setattr in a test, so pytest undoes it; plain setattr in run()'s own process."""
         mods = [(importlib.import_module(mod), mod, attr) for mod, attr in NAMES]   # every import, then wrap
-        from concordance import derivation
+        from concordance_core import derivation
         real = derivation.verify_derivation
         for m, mod, attr in mods:
             assert getattr(m, attr) is real, (mod, attr)      # every name holds the definition itself

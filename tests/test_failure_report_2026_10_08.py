@@ -18,11 +18,11 @@ import tempfile
 TMP = tempfile.mkdtemp(prefix="nh-report-")
 os.environ.setdefault("CONCORDANCE_DATA_DIR", TMP)
 
-from concordance.audit import audit  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
-from concordance.verifiers import mathematics as M  # noqa: E402
-from concordance.verifiers import history_chronology as H  # noqa: E402
-from concordance.verifiers.base import literal_scale  # noqa: E402
+from concordance_core.audit import audit  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+from concordance_core.verifiers import mathematics as M  # noqa: E402
+from concordance_core.verifiers import history_chronology as H  # noqa: E402
+from concordance_core.verifiers.base import literal_scale  # noqa: E402
 
 CFG = EngineConfig("secular")
 
@@ -135,7 +135,7 @@ def test_h6_one_rule_the_stated_figures_set_the_window_and_only_a_hedge_widens_i
     "1 mile is 1.6 km" were BROKEN — four windows, four rules. Now one (verifiers.base.stated_window): two or
     more stated figures earn half a unit in the last place; a hedge word doubles it and grants it to a
     one-figure claim; nothing else widens a prose claim. Structured calls (no literal) keep their own defaults."""
-    from concordance.verifiers.base import stated_window, hedged_before
+    from concordance_core.verifiers.base import stated_window, hedged_before
     assert stated_window("9.81") == 0.005 and stated_window("9.81", hedged=True) == 0.01
     assert stated_window("10") is None and stated_window("10", hedged=True) == 5.0
     assert stated_window("300,000", hedged=True, unit_factor=1000) == 5e7
@@ -165,7 +165,7 @@ def test_h6_one_rule_the_stated_figures_set_the_window_and_only_a_hedge_widens_i
     assert _verdict("the molar mass of water is about 20 g/mol") == "HOLDS"
     assert _verdict("the molar mass of water is about 30 g/mol") == "BROKEN"
     # the structured door carries no literal and keeps its own default
-    from concordance.verifiers import economics as E
+    from concordance_core.verifiers import economics as E
     assert E.verify_rule_of_72({"rate_percent": 7, "claimed_doubling_years": 10}).status == "CONFIRMED"
 
 
@@ -174,7 +174,7 @@ def test_h7_an_unparsed_numeric_claim_gets_a_structured_template_not_a_want():
     """H7: arithmetic the extractors could not parse was routed to "open a want" — a want is for a missing
     SOURCE, and arithmetic needs none. The door now hands back a template for the structured form, built from
     the words and never evaluated; a lookup-shaped numeric claim keeps the find path and gets the template too."""
-    from concordance.audit import structured_hint, looks_arithmetic
+    from concordance_core.audit import structured_hint, looks_arithmetic
     text = "the total of 3 widgets at 4 dollars comes to 12 dollars"
     assert _verdict(text) == "NOTHING_TO_CHECK" and looks_arithmetic(text)
     fb = structured_hint(text)                      # v3: the template comes straight from audit

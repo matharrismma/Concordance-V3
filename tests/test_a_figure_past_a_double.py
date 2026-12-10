@@ -24,9 +24,9 @@ import json
 
 import pytest
 
-from concordance.verifiers import base as B
-from concordance.verifiers import mathematics, run_for_domain
-from concordance.verifiers import probability as P
+from concordance_core.verifiers import base as B
+from concordance_core.verifiers import mathematics, run_for_domain
+from concordance_core.verifiers import probability as P
 from test_stated_window import CALLERS, IDS, verdict
 
 LONG = "9" * 5000                         # an exponent of 5,000 digits: a whole number is read to 4,300 and no further

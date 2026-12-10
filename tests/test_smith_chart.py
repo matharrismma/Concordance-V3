@@ -3,7 +3,7 @@ Z = 50 + j50 Ω → z = 1 + j → Γ = 0.2 + 0.4j; the inverse returns the load;
 centre. The map is a Möbius transform the Atlas already names (mobius_conformal / smith_reflection)."""
 import math
 
-from concordance.verifiers import run_for_domain, electrical as E
+from concordance_core.verifiers import run_for_domain, electrical as E
 
 FIX = {"z0_ohm": 50, "z_real_ohm": 50, "z_imag_ohm": 50}
 
