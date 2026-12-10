@@ -5,6 +5,38 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A piece of a number is not the number (2026-12-10). The plain-text reader took the nearest figure before a verb, whatever
+  stood in front of it. `−5 + 3 = 8`, with the typographic minus, lost its sign and came back HOLDS, and the true `−5 + 3 = -2`
+  came back BROKEN; `x2 + 3 = 5` was read as `2 + 3 = 5`. The minus is read now, and a figure counts only when nothing before
+  it belongs to it (an operator, a bracket, a root, a letter, a decimal point, badly grouped commas). Where something does,
+  the claim gets no verdict and the text is named as unread. `tests/test_a_piece_of_a_number.py`.
+- A receipt page runs its own script and no other (2026-12-10). A step named `</script><script>...` ended the page's
+  script and began the sender's, on the address the whole site is served from. The three values written into the script
+  are escaped, and the page is sent with a Content-Security-Policy naming the one script by its hash.
+  `tests/test_receipt_page_holds.py`.
+- A seal's file is there whole or not at all (2026-12-10): written under another name, flushed and renamed. A damaged
+  file found at a seal's address is written again instead of being taken for the seal. `ledger/verify` reports `head`,
+  the newest hash, and `cut` when the last entry written is gone. `tests/test_store_whole.py`.
+- One request has one share of the clock (2026-12-10). Each step had its own eight seconds and a body holds thousands of
+  steps. After 30 seconds in all (`CONCORDANCE_DERIVATION_BUDGET_S`) the rest come back as not checked, which is ours
+  and never a verdict on the claim. `tests/test_one_request.py`.
+- MCP: a batch holds at most 20 messages; a `params` that is not an object, and a tool call without a name, get a JSON-RPC
+  error where the connection was dropped. `tests/test_mcp_messages.py`.
+- `GET /seals?limit=N` reads N entries, not the whole ledger.
+- `docs/SEAL_SPEC.md` says what a record holds, what it does not (the packet, the time, the engine's version) and how
+  numbers are written, which a checker in another language has to match.
+- `server.json` no longer names the PyPI package `concordance`, which is someone else's.
+- The HTTP server answers every request it can read (2026-12-10). A `Content-Length` that is not a number, a `limit`
+  that is not one and a body nested past the parser's depth each dropped the connection with no answer, and a negative
+  length held its thread until the caller hung up. They now get 400, the default, 400 and 400. A body over the limit is
+  a 413 (it was cut short and judged empty), a chunked one a 411, a body that is not a JSON object a 400 that says so,
+  and the wrong method a 405 with `Allow`. HEAD answers as GET does, without the body. A fault in the engine is a 500
+  the log explains. A silent socket is let go after 60 s, and the `Server` header no longer names the Python version.
+  `tests/test_http_requests.py`.
+- README: the install command is the one that works. `concordance` on PyPI is an unrelated package. The counts are
+  today's, and the long notes moved to `docs/READING_A_VERDICT.md`.
+- Unused imports and variables are gone, and `ruff` now fails on new ones. The v2 baselines moved to `docs/plans/v2_baseline/`.
+
 ## 3.0.0a2 — 2026-12-07
 - The conversion check carries angle (2026-12-07, plan D3). An angle and a rate of turning are dimensions of their
   own, A and A/T, and their units go into `compute._UNITS` from one table, `compute._PI_FACTORS`: the radian, the

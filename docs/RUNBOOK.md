@@ -1,7 +1,7 @@
 # Runbook
 
 ```bash
-pip install "concordance[math,scribe,signing,time]"
+pip install "concordance[math,scribe,signing,time] @ git+https://github.com/matharrismma/Concordance-V3"
 python -m concordance serve --host 0.0.0.0 --port 8000     # HTTP API + MCP at /mcp
 python -m concordance mcp                                  # MCP over stdio
 ```
@@ -33,10 +33,13 @@ ledger is untouched. Never rewrite `data/ledger/`.
 The engine is meant to be reached through other people's harnesses, not a site. Everything below is
 prepared in the repo; running it is the owner's (it needs release credentials and authority).
 
-1. **PyPI.** `python -m build` (sdist + wheel), `python -m twine check dist/*`, then `twine upload dist/*`.
+1. **PyPI.** The name `concordance` belongs to an unrelated project there (checked 2026-12-10), so this package needs
+   another name before it can be uploaded. `server.json` names no package until then: it would have pointed an MCP client
+   at that other one. When there is a name: set `name` in `pyproject.toml`, add the `packages` entry to `server.json`,
+   then `python -m build` (sdist + wheel), `python -m twine check dist/*`, `twine upload dist/*`.
    The package version is `pyproject.toml` `version`; keep it equal to the `v<version>` git tag.
-2. **MCP registry.** `server.json` (repo root) describes the stdio server and its one optional environment
-   variable. Validate and publish with the official publisher —
+2. **MCP registry.** `server.json` (repo root) describes the stdio server; its `packages` entry (step 1) is also where the
+   one optional environment variable, `CONCORDANCE_ISSUER_KEY`, is declared. Validate and publish with the official publisher —
    `mcp-publisher validate server.json` then `mcp-publisher publish`
    (https://github.com/modelcontextprotocol/registry). The `io.github.matharrismma/...` name is proven by a
    GitHub login.
