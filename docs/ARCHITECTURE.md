@@ -17,7 +17,7 @@
 
 | what | count | means |
 |---|---|---|
-| core modules reached from the 8 tools | 60 (22,901 lines) | lazy import closure, `tools/closure.py` |
+| core modules reached from the 8 tools | 61 (23,486 lines) | lazy import closure, `tools/closure.py` |
 | verifier modules | 78 | distinct verifier modules registered (a module is one domain) |
 | named checks | 424 | named checks across modules (from each module's docstring list, else its verify_* functions) |
 | domain names accepted | 196 | domain names the dispatcher accepts, aliases included |
@@ -39,7 +39,7 @@ returns `SCHEMA_ERROR` naming the field (and its nearest valid name) on a mismat
 
 ## Modules
 
-Top-level: `__main__`, `airlock`, `audit`, `bucket`, `capabilities`, `cas`, `cells`, `chess`, `clock`, `compose`, `compute`, `config`, `constraints`, `context`, `derivation`, `discern`, `domain_resolver`, `domains`, `engine`, `gates`, `http_api`, `layers`, `ledger`, `notary`, `packet`, `receipts`, `record`, `redact`, `schema`, `scribe`, `signing`, `slotfill`, `telemetry`, `text`, `tool_registry`, `transparency`, `validate`, `verifiers`
+Top-level: `__main__`, `airlock`, `audit`, `bucket`, `capabilities`, `cas`, `cells`, `chess`, `clock`, `compose`, `compute`, `config`, `constraints`, `context`, `derivation`, `discern`, `domain_resolver`, `domains`, `engine`, `gates`, `http_api`, `layers`, `ledger`, `library`, `notary`, `packet`, `receipts`, `record`, `redact`, `schema`, `scribe`, `signing`, `slotfill`, `telemetry`, `text`, `tool_registry`, `transparency`, `validate`, `verifiers`
 
 Packages: `domains/`, `mcp/`, `scribe/`, `verifiers/`
 

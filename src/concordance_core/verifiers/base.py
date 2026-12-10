@@ -452,6 +452,13 @@ def outside_range(name: str, why: str, data: Optional[Dict[str, Any]] = None, *,
     return na(name, f"neither confirmed nor refuted, {where}: {why}", d)
 
 
+def not_settled(name: str, why: str, data: Optional[Dict[str, Any]] = None) -> VerifierResult:
+    """NO VERDICT ON A CLAIM THAT WAS READ AND COULD NOT BE SETTLED: nothing here holds the answer, or what holds it does
+    not say it plainly. As with outside_range the step stays open beside another check's confirmation: the right count
+    of a word's letters does not confirm a count of its syllables nobody could look up. Pure."""
+    return na(name, f"{why}: declined, not judged", dict(data or {}, not_settled={"why": why}))
+
+
 def held_in_range(first: VerifierResult, holds_at: Sequence[float], *, formula: str, fuller: str) -> VerifierResult:
     """A FORMULA'S VERDICT STANDS ONLY WHERE A FULLER LAW GIVES THE SAME ONE. `first` is a check's band() on its formula;
     `holds_at` are the values a fuller law, named by `fuller`, gives for the same quantity: one, or several where the

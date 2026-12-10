@@ -1,5 +1,5 @@
 """WORDCRAFT (linguistics as a strength, Matt, 2026-10-08): the computable claims about words, letters and
-alphabets, through the verifier and through the front door. No corpus: the syllable check with no corpus declines."""
+alphabets, through the verifier and through the front door. No library: the syllable check with none declines."""
 from __future__ import annotations
 
 
@@ -30,13 +30,10 @@ def test_the_verifier_counts_and_compares():
     assert W.verify_edit_distance({"word_a": "kitten", "word_b": "sitting", "claimed_edit_distance": 3}).status == "CONFIRMED"
     assert W.verify_edit_distance({"word_a": "kitten", "word_b": "sitting", "claimed_edit_distance": 2}).status == "MISMATCH"
     assert W.arpabet_counts("EH2 N S AY2 K L OW0 P IY1 D IY0 AH0") == (6, 12)
-    # the card body as the keeping writes it: the FIRST pronunciation, a variant after "; also" ignored
-    body = "strength: pronounced (ARPABET) S T R EH1 NG K TH; also S T R EH1 NG TH. From the CMU Pronouncing Dictionary."
-    assert W.arpabet_from_body(body) == "S T R EH1 NG K TH" and W.arpabet_counts(W.arpabet_from_body(body)) == (1, 7)
-    assert W.arpabet_from_body("level: pronounced (ARPABET) L EH1 V AH0 L. From the CMU") == "L EH1 V AH0 L"
+    assert W.arpabet_counts("S T R EH1 NG K TH") == (1, 7)
     r = W.verify_syllables({"word": "encyclopedia", "claimed_syllables": 6, "pronunciation": "EH2 N S AY2 K L OW0 P IY1 D IY0 AH0"})
     assert r.status == "CONFIRMED"
-    assert W.verify_syllables({"word": "encyclopedia", "claimed_syllables": 6}).status == "NOT_APPLICABLE"   # no corpus here: declined
+    assert W.verify_syllables({"word": "encyclopedia", "claimed_syllables": 6}).status == "NOT_APPLICABLE"   # no library here: declined
     assert W.verify_alphabet({"alphabet": "Hebrew", "claimed_alphabet_letters": 22}).status == "CONFIRMED"
     assert W.verify_alphabet({"alphabet": "greek", "claimed_alphabet_letters": 26}).status == "MISMATCH"
     assert W.verify_alphabet({"alphabet": "klingon", "claimed_alphabet_letters": 26}).status == "NOT_APPLICABLE"
@@ -98,8 +95,16 @@ def test_morphology_segmentation_is_strict_and_zero_false_positive():
                                 "claimed_suffixes": ["ness"]}).status == "NOT_APPLICABLE"
     # no root -> declines with a reason
     assert W.verify_morphology({"word": "cats", "claimed_suffixes": ["s"]}).status == "NOT_APPLICABLE"
-    # a clean concatenation: MISMATCH is impossible here; it CONFIRMS when the shelf holds the root,
-    # and declines (NOT_APPLICABLE) when the pronunciation shelf is not loaded in this process.
+    # a clean concatenation: MISMATCH is impossible here; it CONFIRMS when a library holds the root
+    # (tests/test_library.py), and declines with none in use.
     r = W.verify_morphology({"word": "unbreakable", "claimed_prefixes": ["un"],
                              "claimed_root": "break", "claimed_suffixes": ["able"]})
-    assert r.status in ("CONFIRMED", "NOT_APPLICABLE")
+    assert r.status == "NOT_APPLICABLE" and "no library is in use here" in r.detail
+
+
+def test_a_word_ending_in_er_ends_in_an_r_sound():
+    """ARPABET writes the r of "butter" and its vowel as one sound, ER. The claim was called wrong until 2026-12-10."""
+    def edge(word, pron, position):
+        return W.verify_edge_sound({"word": word, "pronunciation": pron, "claimed_edge_sound": "r", "position": position}).status
+    assert edge("butter", "B AH1 T ER0", "last") == "CONFIRMED" and edge("car", "K AA1 R", "last") == "CONFIRMED"
+    assert edge("earth", "ER1 TH", "first") == "MISMATCH" and edge("table", "T EY1 B AH0 L", "last") == "MISMATCH"

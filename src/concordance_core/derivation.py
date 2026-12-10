@@ -27,6 +27,7 @@ from typing import Any, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, T
 
 from . import cells as _cells
 from . import verifiers as _verifiers
+from .library import NeedsTheLibrary as _NeedsTheLibrary
 from .validate import canonical_json_bytes, sha256_bytes
 from .verifiers import bridges as _bridges
 from .verifiers import mathematics as _math
@@ -138,10 +139,14 @@ _Saturated = _cells.Saturated
 
 def _call_with_timeout(fn, *args):
     """Run a verifier with a hard wall-clock bound on the bounded shared pool: in a cell when cells are on, else on a
-    thread, where result() returns control on timeout and the worker releases its slot when it ends."""
+    thread, where result() returns control on timeout and the worker releases its slot when it ends. A read that needs
+    the host's library comes back from its cell and runs on the thread path, under the same window and slots."""
     cells = _cells.active()
     if cells is not None:
-        return cells.call(fn, args, _VERIFY_TIMEOUT_S)
+        try:
+            return cells.call(fn, args, _VERIFY_TIMEOUT_S)
+        except _NeedsTheLibrary:
+            pass
     if not _SLOTS.acquire(blocking=False):
         raise _Saturated()
 
@@ -242,10 +247,11 @@ def _reduce_domain_results(results: List[Any]) -> Dict[str, str]:
     "nothing to say": beside another check's confirmation it keeps the step from CONFIRMED, since one claim of the
     packet is still open, and the step reads NOT_APPLICABLE with that check's reason, its `need` and its `limit`.
     A refutation or an error beside it outranks it, as each outranks a confirmation. A check that read a claim outside
-    its formula's range (`data.outside_range`, verifiers.base.outside_range) leaves it open the same way, with no limit."""
+    its formula's range (`data.outside_range`, verifiers.base.outside_range) leaves it open the same way, with no limit,
+    and so does one that read a claim nothing here could settle (`data.not_settled`)."""
     applicable = [r for r in results if r.applicable]
     open_claims = [r for r in results if not r.applicable and any(
-        isinstance((getattr(r, "data", None) or {}).get(k), dict) for k in ("limit", "outside_range"))]
+        isinstance((getattr(r, "data", None) or {}).get(k), dict) for k in ("limit", "outside_range", "not_settled"))]
     if not applicable:
         if not results:
             return {"status": "NOT_APPLICABLE",

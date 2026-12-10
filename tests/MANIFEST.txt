@@ -105,6 +105,7 @@ test_integrations.py
 test_isolation.py
 test_labor.py
 test_law.py
+test_library.py
 test_limit_down_a_bind.py
 test_limits.py
 test_linear_algebra.py

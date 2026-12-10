@@ -16,3 +16,6 @@ benchmark.json
 closure.txt
 .coverage*
 .deepeval/
+# the issuer key on a server, and the lock a gate run holds
+.env
+.gate.lock

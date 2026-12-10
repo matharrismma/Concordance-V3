@@ -18,6 +18,8 @@ concurrent.futures.ProcessPoolExecutor cannot kill one stuck worker alone.
 A cell is pure: it reads and writes nothing, so seals, the ledger, the CAS and every other write stay in the front and
 keep their order. What it returns crosses a filter (_plain) and a reader that refuses all but plain data (_Reader), so
 a sympy value leaves as the string JSON prints for it and sympy never enters the front; a numpy value leaves as it is.
+It holds no library of the host's (library.py): a read that asks for one says so, and the front reads the claim again on
+its own thread path. A read is pure, so reading twice costs time and nothing else.
 
 The memory wall stands outside the cell, in the unit, and each cell raises its own oom_score_adj so the kernel ends the
 cell first and the front reads a dead pipe. No limit is set in process: that raises a MemoryError, which verifier code
@@ -44,6 +46,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set
 
+from . import library as _library
 from .verifiers.base import VerifierResult
 
 _log = logging.getLogger("concordance")
@@ -150,10 +153,14 @@ def _end_with_parent(libc: Any = None) -> None:
 
 def _answer(job: bytes) -> bytes:
     """One read. A raise is the verifier's own answer, told as the front would have seen it in process; a result that
-    cannot be written is not an answer at all."""
+    cannot be written is not an answer at all. A read that needs the front's library says so, an answer of its own:
+    nothing else here would catch it, and it would end the cell and read as ERROR."""
     try:
-        fn, args = pickle.loads(job)
+        fn, args, library_in_the_front = pickle.loads(job)
+        _library.is_in_the_front(library_in_the_front)
         value = fn(*args)
+    except _library.NeedsTheLibrary:
+        return pickle.dumps(("library",))
     except Exception as exc:  # noqa: BLE001 — verify_step reads every raise as ERROR
         return pickle.dumps(("raised", type(exc).__name__, str(exc)))
     try:
@@ -231,10 +238,10 @@ class Cells:
     # a read
     def call(self, fn: Callable[..., Any], args: tuple, window: float) -> Any:
         """Run fn(*args) in a cell. Busy raises Saturated at once; past `window` the cell is killed and TimeoutError
-        raised; a cell that fails raises CellFailed; a raise inside raises Raised. The window starts when the cell
-        has the read, so a start is never charged to it. Whatever else goes wrong, the cell this read holds is ended
+        raised; a cell that fails raises CellFailed; a raise inside raises Raised, and a read that needs the front's
+        library NeedsTheLibrary. The window starts when the cell has the read, so a start is never charged to it. Whatever else goes wrong, the cell this read holds is ended
         before the read gives up its slot: no cell stays alive with nobody holding it."""
-        job = pickle.dumps((fn, args), protocol=pickle.HIGHEST_PROTOCOL)
+        job = pickle.dumps((fn, args, _library.current() is not None), protocol=pickle.HIGHEST_PROTOCOL)
         with self._lock:
             if self._closed or self._taken >= self._size:
                 raise Saturated()
@@ -259,6 +266,8 @@ class Cells:
             return answer[1]
         if answer[0] == "raised":
             raise Raised(answer[1], answer[2])
+        if answer[0] == "library":
+            raise _library.NeedsTheLibrary()
         raise CellFailed("the answer from a cell could not be read")
 
     def _ask(self, cell: _Cell, job: bytes, window: float) -> bytes:
@@ -280,7 +289,7 @@ class Cells:
     def _take_answer(self, cell: _Cell, raw: bytes) -> tuple:
         try:
             answer = _read(raw)
-            if not isinstance(answer, tuple) or answer[0] not in ("value", "raised", "unreadable"):
+            if not isinstance(answer, tuple) or answer[0] not in ("value", "raised", "library", "unreadable"):
                 raise pickle.UnpicklingError("not an answer")
         except Exception as exc:  # noqa: BLE001 — anything unreadable is ERROR, and call() ends the cell
             raise CellFailed("the answer from a cell could not be read") from exc
