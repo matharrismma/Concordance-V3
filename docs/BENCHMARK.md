@@ -1,4 +1,4 @@
-# The benchmark — the bound behind "0 false positives" (v2.2.0)
+# The benchmark — the bound behind "0 false positives" (v2.3.0)
 
 A universal zero-false-positive claim is stronger than a finite benchmark can establish, so the claim is
 bounded and the bound is this package. **Reproduce:** `PYTHONPATH=src python tools/benchmark.py --json`.

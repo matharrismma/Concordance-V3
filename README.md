@@ -7,9 +7,12 @@ For AI agents (MCP server, HTTP API, Python package) and for the people who have
 those agents produce.
 
 ```bash
-pip install "concordance[math,scribe,time]" # stdlib core; sympy/numpy/tzdata are optional extras
+pip install "concordance[math,scribe,time] @ git+https://github.com/matharrismma/Concordance-V3"
 python -m concordance serve                 # http://127.0.0.1:8000  (MCP at /mcp)
 ```
+
+Install it from here: the package named `concordance` on PyPI is someone else's. The core is the standard
+library alone; the extras bring sympy, numpy and tzdata. Python 3.10 or later.
 
 ## One call
 
@@ -21,8 +24,8 @@ curl -s localhost:8000/verify -d '{"steps":[{"id":"m","domain":"real_estate","sp
 ```json
 {"verdict": "HOLDS",
  "trail": [{"id": "m", "domain": "real_estate", "status": "CONFIRMED",
-            "detail": "real_estate.monthly_mortgage: M = $75917.93/mo (matches claim)"}],
- "seal": {"content_hash": "1decac18e01c…", "cite_url": "/s/1decac18e01c…", "ledgered": true}}
+            "detail": "real_estate.monthly_mortgage: monthly_payment = 75,917.93 $/mo; claim inside [75,842.01, 75,993.84]"}],
+ "seal": {"content_hash": "aa60b71f0845…", "cite_url": "/s/aa60b71f0845…", "ledgered": true}}
 ```
 
 `GET /s/<hash>` returns the sealed record; SHA-256 of its canonical JSON reproduces the hash.
@@ -51,39 +54,10 @@ counterexample is the strongest thing a receipt can hold; a survival is only the
 response carries `read` (one sentence saying what the verdict is *not*) and `refutations`
 (`attempted / survived / counterexamples / not_applicable`, with every band); both are sealed into the record.
 
-A HOLDS also carries `trust`: the Bayesian discount on a survival, from the recorded benchmark counts —
-Beta(1+FP, 1+n−FP) on the false-pass rate (today: 1,858 cases, 0 FP → mean 0.05%, 95% upper 0.16%). A
-survival updates belief; a counterexample sets it to zero; `trust` is the prior on survival itself, from
-counts rather than confidence.
-
-A reply that gives a judgement (`verify`, `audit`, `scribe`, `ledger_verify`) says when it was given:
-`judged_at: {"utc": "2026-12-04T19:07:31Z", "epoch": 1796411251, "clock": "host"}`. The instant is read from the
-one clock the whole core reads (`concordance/clock.py`), which is the host's own; nothing outside the host
-checks it, and `clock` says so. It is put on after the verdict and any seal are finished, so it is in the reply
-and in no sealed record, and no check reads the clock. The engine asks no network for the time.
-
-HOLDS is not binary either. Every band carries `used` — the share of its tolerance the claim spent — and the
-derivation returns a `trace`: the chain shot like an OTDR, one event per step with its depth, its loss, and
-whether it reflected (a counterexample) or went dark. `trace.budget` names the tightest step; a chain that
-clears at 98% of its allowance is one you redo before you build on it.
-
-No band is narrower than the arithmetic that draws it. A value stated in words earns half a unit in its last
-stated place, and every check recomputes in doubles (about 16 figures), so a true value written to 15 or more
-figures, or one sitting exactly at the edge of its window, could fall outside by the engine's own rounding. Such a
-claim is held, and the band says by what: `band.rounding` is the allowance (eight parts in 2^52 of the value,
-unless the check declares its own) and the detail says the claim was not checked more closely. A check whose own
-value is looser than a double judges its verdict once more against a more exact one, whichever way the first went,
-and records which (`recomputed_as`, `unrounded_sum`). Mathematics asks its exact forms at sixty digits
-(`settled_exactly`), and their answer stands in place of the doubles' both ways: a true value the doubles lost is
-confirmed, and a false one they confirmed is refuted. "0.1 + 0.2 = 0.30000000000000004" is BROKEN: the result
-gives `exact_value` and `figures_right`, and no band, since nothing was measured in doubles. A verdict the two
-agree on is recorded as it always was. A check whose value is a constant times a product of powers does the same:
-a circle's area and circumference, a sphere's volume and surface, a cylinder's and a cube's volume, a rectangle's
-area, kinetic energy, the rule of 72, an hourly wage from a salary and a conversion by factors are one law,
-written once (`verifiers/product_law.py`). Each records it with its own constant and powers (`shared_law`), and
-where a claim is stated in figures the exact forms are asked the question the doubles answered. A check that
-works in doubles and nothing else cannot do this: there a false value inside the engine's own rounding still
-holds, and says it was not checked more closely.
+A HOLDS is not binary: every band carries `used`, the share of its tolerance the claim spent, and
+`trace.budget` names the tightest step of a chain. It also carries `trust`, the discount the benchmark's counts put
+on a survival (95% upper bound on a false pass: 0.16%). `docs/READING_A_VERDICT.md` covers both, with rounding at
+the edge of a band, the time a reply is stamped with, and how plain text is read.
 
 | verdict | meaning |
 |---|---|
@@ -99,25 +73,17 @@ compound sentences report the unchecked clause. Prefer packets.
 
 ## What it checks, and what it does not
 
-`capabilities` reports the live counts (today: 78 verifier modules, ~410 named checks — finance, public
+`capabilities` reports the live counts (today: 78 verifier modules, 424 named checks — finance, public
 finance, physics, chemistry, statistics, units, medicine arithmetic, number theory, …). The benchmark
-(`python tools/benchmark.py`) is 216 labelled cases across every domain, **0 false positives**, re-run on
-every push; `tools/mutate.py` measures whether the gate is load-bearing (current score is in `MEASURED.md`
-— it is not 100%, and the number is published rather than hidden).
+(`python tools/benchmark.py`) is 1,858 labelled cases across every domain, **0 false positives and 0 false
+negatives**, re-run on every push (`docs/BENCHMARK.md`); `tools/mutate.py` measures whether the gate is
+load-bearing (current score is in `MEASURED.md` — it is not 100%, and the number is published rather than hidden).
 
 A plain claim (`{"claim": "12 * 300 * 7 = 420 * 60"}`) is read by a small grammar: an arithmetic
 expression on each side of the verb, each side read whole and both sent to the one equality check. Where a side
 goes on with something the grammar does not read (a power, a percent, a letter, a product written without a
 sign), nothing is taken and the claim gets no verdict; it is never judged on the piece that was read. Send
 those as a packet (`"mode": "equality"`, with `expr_a` and `expr_b`).
-
-Bold marks do not hide a claim. A pair of `**` that wraps something on one line (`15% of 200 is **30**`,
-`**Total:** 2 + 2 = 4`) is set aside before any claim of any kind is read, and the quote in the reply is the
-text as you wrote it. A power sign is never taken for a mark (`2**3`, `2 ** 3`). Other marks are not set aside:
-a value in `__`, `*`, `_`, backticks, `~~` or `<b>` gets no verdict.
-
-It checks arithmetic and formula application. It does **not** judge whether a correct dose is safe, a
-correct abatement is lawful, or a correct payment is affordable; those caveats ride in the receipt headline.
 
 ## Documents — receipts that stand on receipts
 
@@ -136,28 +102,9 @@ Change the gross-up and the par step breaks; the steps that rested on it refuse 
 stale HOLDS; the root changes. `GET /s/<root>?html=1` shows the tree and re-checks the whole chain from
 edited inputs. One hash covers the memo — the chain, not the number.
 
-A step that reads its claim but lacks one fact gets no verdict: its trail entry names the fact (`need`) and the
-limit the facts given still prove (`limit`). A step bound to that output is then checked against the limit, where
-its check declares it takes one (`<input>_limit`; today the gain in `electrical.miller_input_capacitance`). It can
-be refuted, it is never confirmed, and its entry names the step where the fact is missing (`guidance.awaits`), so
-one answer there settles every step below it. The reply itself lists each such question once, at the step where
-the fact is missing (`asks`: the step, the `need`, the question, an example to send), so a caller need not read
-the trail. A document's reply and a plain claim's reply carry the same list.
-
-A bound number keeps its unit. A check records the unit of the value it recomputed, and a field's name ends in the
-unit it reads (`battery_wh`, `area_m2`; for `<x>_value`, the unit written beside it in `<x>_unit`). Where both are
-units the engine knows and they differ, the number is not put in: kWh wired into a field that reads Wh is correct
-arithmetic about the wrong quantity, and every step of it would confirm. The step gets no verdict; its entry names
-both units (`unit_mismatch`), the reply asks which was meant, and where the factor table can check the conversion
-it names the step that would (`route`). Nothing is converted for the caller and nothing is refuted. Where either
-unit is not one the engine knows, nothing is said and the bind resolves as it always did.
-
-A bound expression is the text that was confirmed. A confirmed equality hands on `expr_a` and `expr_b`, a derivative
-`function` and `claimed_derivative`, an antiderivative `integrand` and `claimed_antiderivative`, each as the text
-the step was given. The next step binds it (`"bind":{"MATH_VERIFY.function":"d1.claimed_derivative"}`) and need not
-type it again, and what a caller typed in a bound field is not read. Nothing printed back from a value crosses a
-bind. The step that takes the text reads each name in it by its own `variables`. An equality held only to a stated
-precision hands on the numbers it compared and no expression.
+A bound number keeps its unit: wire kWh into a field that reads Wh and the step gets no verdict, the reply asks
+which was meant. A step that lacks a fact gets no verdict either; the reply's `asks` names the fact, the step and an
+example to send. `docs/READING_A_VERDICT.md` has the rules for both, and for binding an expression.
 
 ## Context is stripped, checked, and put back
 
@@ -169,7 +116,7 @@ walked and the originals put back by lookup — never regenerated — everywhere
 `context` says exactly what travelled, how many placeholders were held, and where they were reapplied.
 The scribe's writers only ever see the skeleton; `drafts_revealed` is the user's copy.
 
-## Receipts anyone can check — signed and publicly logged
+## Receipts anyone can check, and an operator can sign
 
 With an issuer key configured (`python -m concordance keygen`), every record served at `/s/<hash>` carries,
 beside it and never inside the hashed bytes, a **COSE_Sign1 statement** (Ed25519) over the record and — with
@@ -216,13 +163,8 @@ your code (`tools/schema_gen.py --check`); the benchmark requires a labelled tru
 ## Gates (CI runs all of them)
 
 ```
-PYTHONPATH=src pytest -q                      # suite
-PYTHONPATH=src python tools/benchmark.py      # 0 false positives, every domain
-PYTHONPATH=src python tools/benchmark.py --check
-PYTHONPATH=src python tools/schema_gen.py --check
-PYTHONPATH=src python tools/vocab_gate.py
-PYTHONPATH=src python tools/closure.py <entrypoints> --lazy   # must be ⊆ CORE_MODULES.txt
+pip install -e ".[math,scribe,signing,time,dev]"
+python tools/check.py      # every gate, in CI's order: suite, benchmark, schemas, vocabulary, unreached checks, closure, lint
 ```
 
-MIT. Receipts are self-signed in this release; publishing seals to a transparency log
-(Sigstore/Rekor, SCITT) is the next milestone.
+MIT.
