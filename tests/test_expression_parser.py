@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 import sympy
 
-from concordance import http_api
-from concordance.verifiers import mathematics as M
-from concordance.verifiers import physics as P
+from concordance_core import http_api
+from concordance_core.verifiers import mathematics as M
+from concordance_core.verifiers import physics as P
 
 ROOT = Path(__file__).resolve().parents[1]
 NEWTON = {"F": "newton", "m": "kilogram", "a": "meter/second**2"}
@@ -558,26 +558,26 @@ def test_domain_mismatch_keeps_each_pole_it_saw_and_reports_none_when_they_match
 
 FRESH_PHYSICS_FIRST = """
 import json
-from concordance.verifiers import physics
+from concordance_core.verifiers import physics
 out = [physics.verify_dimensional_consistency('F = m.a', {'F': 'newton', 'm': 'kilogram', 'a': 'meter'}).status,
        physics.verify_dimensional_consistency('F = m*a', {'F': 'x.y', 'm': 'kilogram', 'a': 'meter'}).status,
        physics.verify_dimensional_consistency('F = m*a', {'F': 'newton', 'm': 'kilogram', 'a': 'meter/second**2'}).status]
-from concordance.verifiers import mathematics
+from concordance_core.verifiers import mathematics
 out.append(mathematics.verify_equality({'expr_a': 'x.y', 'expr_b': '1'}).status)
 print(json.dumps(out))
 """
 FRESH_MATHEMATICS_FIRST = """
 import json
-from concordance.verifiers import mathematics
+from concordance_core.verifiers import mathematics
 out = [mathematics.verify_equality({'expr_a': 'x.y', 'expr_b': '1'}).status,
        mathematics.verify_equality({'expr_a': '2+2', 'expr_b': '4'}).status]
-from concordance.verifiers import physics
+from concordance_core.verifiers import physics
 out.append(physics.verify_dimensional_consistency('F = m.a', {'F': 'newton', 'm': 'kilogram', 'a': 'meter'}).status)
 print(json.dumps(out))
 """
 FRESH_PARSER_ALONE = """
 import json
-from concordance.verifiers import mathematics
+from concordance_core.verifiers import mathematics
 assert mathematics._SympifyError is None                     # nothing has loaded sympy yet
 try:
     mathematics.parse_expression('x.y')

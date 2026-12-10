@@ -23,9 +23,9 @@ import time
 
 import pytest
 
-from concordance import audit as A
-from concordance import context as CX
-from concordance.config import EngineConfig
+from concordance_core import audit as A
+from concordance_core import context as CX
+from concordance_core.config import EngineConfig
 
 C = EngineConfig()
 HALF = A.MAX_BLANKS // 2

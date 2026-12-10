@@ -69,7 +69,7 @@ _RULES: List[Tuple[str, "re.Pattern[str]", object]] = [
 def pii_spans(text: str) -> List[Tuple[int, int, str, str]]:
     """The chosen, non-overlapping PII spans as (start, end, label, value), left to right.
 
-    The SINGLE source of PII-span detection: redact() and concordance.context both build on this, so
+    The SINGLE source of PII-span detection: redact() and concordance_core.context both build on this, so
     the traveling skeleton and the placeholder mapping can never disagree about where the PII is.
     """
     if not text or not isinstance(text, str):

@@ -27,12 +27,12 @@ import time
 import pytest
 import sympy as sp
 
-from concordance import audit as A
-from concordance import discern as D
-from concordance.config import EngineConfig
-from concordance.derivation import verify_derivation
-from concordance.mcp import server as S
-from concordance.verifiers import mathematics as M
+from concordance_core import audit as A
+from concordance_core import discern as D
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify_derivation
+from concordance_core.mcp import server as S
+from concordance_core.verifiers import mathematics as M
 
 C = EngineConfig()
 assert M._ensure_sympy()

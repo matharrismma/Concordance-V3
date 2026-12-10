@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance import audit  # noqa: E402
+from concordance_core import audit  # noqa: E402
 
 
 def test_long_digit_run_extracts_fast_and_finds_nothing():

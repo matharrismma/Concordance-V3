@@ -37,7 +37,7 @@ from fractions import Fraction
 
 import pytest
 
-from concordance.verifiers import probability as P
+from concordance_core.verifiers import probability as P
 
 BIG = 10 ** 400
 T = "a whole number too long for a double (over about 1.8e308) was sent as "

@@ -7,8 +7,8 @@ Each text here is hand-checked. Declining is always allowed; HOLDS on a false te
 """
 import pytest
 
-from concordance.audit import audit
-from concordance.config import EngineConfig
+from concordance_core.audit import audit
+from concordance_core.config import EngineConfig
 
 C = EngineConfig()
 

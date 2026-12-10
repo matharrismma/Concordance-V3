@@ -8,7 +8,7 @@
 #
 # What it does: refuses unless the nh-v3 unit is active; reads from the unit its service user (never root), its working
 # directory, its interpreter (ExecStart's path), its code (PYTHONPATH), its data directory (CONCORDANCE_DATA_DIR) and its
-# environment files; runs `python -m concordance notary ...` as that user, with that interpreter and that code, and with
+# environment files; runs `python -m concordance_core notary ...` as that user, with that interpreter and that code, and with
 # the unit's environment files (--env-file, read by the CLI itself, so the issuer key verify needs is never an argument
 # and never printed), so the file's schema is always the one the served code reads; then reads the result back with
 # `notary list` and prints it. Every command the CLI runs is one transaction, so a failed one changes nothing. It names no
@@ -65,7 +65,7 @@ done < <(printf '%s\n' "$environment_files" | { grep -o '[^ ]* (ignore_errors=[a
 
 cli() {
   ( cd "$workdir" && sudo -u "$user" env PYTHONPATH="$code" CONCORDANCE_DATA_DIR="$data" \
-      "$python" -m concordance notary "$@" ${env_files[@]+"${env_files[@]}"} --data-dir "$data" )
+      "$python" -m concordance_core notary "$@" ${env_files[@]+"${env_files[@]}"} --data-dir "$data" )
 }
 
 echo "== $UNIT: as $user, with $python, code $code, data $data"

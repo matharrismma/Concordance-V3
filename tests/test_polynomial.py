@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import polynomial as P  # noqa: E402
+from concordance_core.verifiers import polynomial as P  # noqa: E402
 
 
 def _status(spec):

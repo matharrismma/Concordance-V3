@@ -21,8 +21,8 @@ import re
 
 import pytest
 
-from concordance.verifiers import economics as E
-from concordance.verifiers.base import stated_precision
+from concordance_core.verifiers import economics as E
+from concordance_core.verifiers.base import stated_precision
 
 RATES = (1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 7.2, 8, 9, 10, 11, 12, 15, 18, 20, 24, 36, 100, 1000)
 OFFSETS = (-3, -1, -0.6, -0.2, -0.04, -0.006, 0, 0.006, 0.04, 0.2, 0.6, 1, 3)
@@ -163,7 +163,7 @@ def test_the_sentence_word_for_word(rate, written, hedged, sentence):
 def test_a_wording_is_asked_at_its_own_window_where_the_exact_forms_are_silent(monkeypatch):
     """Without the optional math extra the exact forms answer nothing and the verdict in doubles stands. A wording is
     still judged at the window its own figures and its own hedge earn, never at the claim's."""
-    from concordance.verifiers import mathematics
+    from concordance_core.verifiers import mathematics
 
     def silent(*args, **kwargs):
         return None

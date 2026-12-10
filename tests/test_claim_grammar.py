@@ -7,8 +7,8 @@ import tempfile
 
 os.environ["CONCORDANCE_DATA_DIR"] = tempfile.mkdtemp(prefix="nh-grammar-")
 
-from concordance.audit import audit, extract  # noqa: E402
-from concordance.engine import EngineConfig  # noqa: E402
+from concordance_core.audit import audit, extract  # noqa: E402
+from concordance_core.engine import EngineConfig  # noqa: E402
 
 CFG = EngineConfig()
 

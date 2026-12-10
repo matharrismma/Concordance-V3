@@ -1,8 +1,8 @@
 """P2 (2026-10-23): a misnamed packet field returns SCHEMA_ERROR naming the field and its nearest known
 name — never a silent NOT_APPLICABLE. find_verifier returns the generated schema."""
-from concordance import schema
-from concordance.config import EngineConfig
-from concordance.mcp.server import _call_tool
+from concordance_core import schema
+from concordance_core.config import EngineConfig
+from concordance_core.mcp.server import _call_tool
 
 C = EngineConfig()
 
@@ -45,10 +45,10 @@ def test_find_verifier_returns_the_schema():
 
 
 def test_every_registered_domain_has_a_schema():
-    from concordance import verifiers as V
+    from concordance_core import verifiers as V
     V._load_plugins()
     # core modules are addressed by basename; an installed plugin (entry point) by its registered domain
-    names = {v.rsplit(".", 1)[-1] if v.startswith("concordance.") else k for k, v in V.VERIFIERS.items()}
+    names = {v.rsplit(".", 1)[-1] if v.startswith("concordance_core.") else k for k, v in V.VERIFIERS.items()}
     for mod in sorted(names):
         s = schema.schema_for(mod)
         assert "error" not in s, mod

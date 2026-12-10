@@ -1,6 +1,6 @@
 """NO OTHER ROUTE, default deny: no text reaches a parser or an evaluator by any path but the one parser.
 
-The static half walks the AST of every module under src/concordance and refuses, unless ALLOWED lists it by file and
+The static half walks the AST of every module under src/concordance_core and refuses, unless ALLOWED lists it by file and
 function with a reason: any import, attribute or alias of sympify, parse_expr, parse_latex, eval, exec, compile or
 __import__, whether called or passed as a value; and any import of sympy outside mathematics.py and physics.py,
 including a dynamic one. The re module's compile is exempt by its receiver. Planted cases prove the walk can fail.
@@ -24,27 +24,27 @@ import pytest
 import sympy
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "src" / "concordance"
+SRC = ROOT / "src" / "concordance_core"
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
 
 import benchmark  # noqa: E402
-from concordance.derivation import verify, verify_derivation  # noqa: E402
-from concordance.verifiers import mathematics as M  # noqa: E402
-from concordance.verifiers import physics as P  # noqa: E402
+from concordance_core.derivation import verify, verify_derivation  # noqa: E402
+from concordance_core.verifiers import mathematics as M  # noqa: E402
+from concordance_core.verifiers import physics as P  # noqa: E402
 from parse_tripwire import tripwire  # noqa: E402
 
 WATCHED = frozenset({"sympify", "parse_expr", "parse_latex", "eval", "exec", "compile", "__import__"})
-SYMPY_HOMES = frozenset({"src/concordance/verifiers/mathematics.py", "src/concordance/verifiers/physics.py"})
+SYMPY_HOMES = frozenset({"src/concordance_core/verifiers/mathematics.py", "src/concordance_core/verifiers/physics.py"})
 IMPORT_SYMPY = "import sympy"
 
 # (file, function, what) -> why it is safe. A new site fails until someone classifies it here; a stale one fails too.
 ALLOWED: Dict[Tuple[str, str, str], str] = {
-    ("src/concordance/verifiers/computer_science.py", "_exec_function", "exec"):
+    ("src/concordance_core/verifiers/computer_science.py", "_exec_function", "exec"):
         "runs caller code only behind CONCORDANCE_ALLOW_CODE_EXEC, default off: tests/test_code_exec_flag.py",
-    ("src/concordance/verifiers/computer_science.py", "_exec_function", "compile"):
+    ("src/concordance_core/verifiers/computer_science.py", "_exec_function", "compile"):
         "the same line, behind the same flag",
-    ("src/concordance/derivation.py", "<module>", IMPORT_SYMPY):
+    ("src/concordance_core/derivation.py", "<module>", IMPORT_SYMPY):
         "_HEAVY_LIBS names sympy so warm() can pre-import it at boot; no text reaches it",
 }
 
@@ -155,7 +155,7 @@ PLANTED = {
 @pytest.mark.parametrize("case", sorted(PLANTED))
 def test_the_walk_fails_on_a_planted_case(case):
     source, finding = PLANTED[case]
-    assert finding in scan(source, "src/concordance/verifiers/planted.py")
+    assert finding in scan(source, "src/concordance_core/verifiers/planted.py")
 
 
 @pytest.mark.parametrize("source", [
@@ -165,7 +165,7 @@ def test_the_walk_fails_on_a_planted_case(case):
     "def f(p):\n    return p.search('x')\n",
 ])
 def test_the_re_modules_compile_is_exempt_by_its_receiver(source):
-    assert scan(source, "src/concordance/verifiers/planted.py") == set()
+    assert scan(source, "src/concordance_core/verifiers/planted.py") == set()
 
 
 @pytest.mark.parametrize("path", sorted(SYMPY_HOMES))

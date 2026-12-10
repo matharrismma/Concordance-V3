@@ -21,7 +21,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 - **Lean core.** The lazy import closure from the 8 tools must stay ⊆ `CORE_MODULES.txt` (`tools/closure.py`;
   the closure gate in `tools/check.py` diffs it). Adding a module means adding it to `ENTRYPOINTS` in
   `tools/check.py` *and* regenerating `CORE_MODULES.txt` — and being able to say why it belongs in the core rather than in the
-  .org application. Target ≤ 40 top-level modules; currently 37 (`src/concordance/*.py`, incl. __init__ and __main__).
+  .org application. Target ≤ 40 top-level modules; currently 37 (`src/concordance_core/*.py`, incl. __init__ and __main__).
 - **Eight tools.** `tool_registry.py` is the single source of truth. Anything else is an application's
   business and registers on its own server in front of this one. Do not add a ninth.
 - **One canonical form, one hash.** `validate.canonical_json_bytes` is the only serialisation that is hashed.
@@ -51,7 +51,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 ## Layout
 
 ```
-src/concordance/
+src/concordance_core/
   derivation.py   steps → trail; `bind`/`uses` chain outputs into inputs
   verifiers/      one module per domain; ARTIFACT_KEY packets; plugins via entry-point group concordance.verifiers
   schema.py       AST-derived packet schemas; validate_steps
@@ -76,7 +76,7 @@ PYTHONPATH=src python -m pytest -q                       # ≤ 60 s, must be gre
 python tools/check.py                                    # every gate, the list CI runs: manifest, suite, benchmark
                                                          # (plain, --check, --json), schemas, vocab, unreached, closure, ruff
 PYTHONPATH=src python tools/architecture_gen.py          # after any module change (docs/ARCHITECTURE.md)
-PYTHONPATH=src python -m concordance serve --port 8000   # then curl /verify, open /s/<hash>?html=1
+PYTHONPATH=src python -m concordance_core serve --port 8000   # then curl /verify, open /s/<hash>?html=1
 ```
 
 Adding a verifier: write `verifiers/<domain>.py` with one `*_VERIFY` artifact key and `verify_*` functions
@@ -98,7 +98,7 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
 - Prefer deleting a second way of doing something over documenting both.
 - Commit messages: what changed and what was measured. End with the attribution lines the session provides.
 - Owner-only steps (never attempt): GitHub Release, PyPI upload, running `deploy/install.sh` on the box, the
-  Caddy route, `python -m concordance keygen` into the production `.env`.
+  Caddy route, `python -m concordance_core keygen` into the production `.env`.
 
 ## State (keep this section current)
 

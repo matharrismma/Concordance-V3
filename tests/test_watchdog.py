@@ -23,7 +23,7 @@ PROBE = ROOT / "tests" / "fixtures" / "cell_probe.py"
 UNIT = ROOT / "deploy" / "nh-v3.service"
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance import http_api  # noqa: E402
+from concordance_core import http_api  # noqa: E402
 
 
 def setting(name: str) -> str:

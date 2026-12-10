@@ -70,7 +70,7 @@ def _fresh_run(monkeypatch) -> Dict[str, Any]:
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(ROOT / "data"))      # other tests move it, as test_benchmark says
-    from concordance import derivation
+    from concordance_core import derivation
     # A read the suite's load slows past the 8 s window is shed to ERROR, which would move the counts (WANT
     # in-suite-benchmark-load-flake); the record is a run with nothing shed, so this run sheds nothing either.
     monkeypatch.setattr(derivation, "_VERIFY_TIMEOUT_S", 600.0)

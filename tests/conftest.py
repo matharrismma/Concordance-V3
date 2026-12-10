@@ -29,7 +29,7 @@
    (number_theory, statistics, pressure_fighting, spec, thesaurus). tests/test_no_test_writes_the_stores.py
    pins all of this.
 
-4. The clock ticks. Every read of the one clock (src/concordance/clock.py) is one second after the last, from a
+4. The clock ticks. Every read of the one clock (src/concordance_core/clock.py) is one second after the last, from a
    fixed start, and never the host's. A reply that gives a judgement says when it was given (`judged_at`), so
    two replies to one call differ there. Under the host's clock a test that compared two such replies whole
    passed when both fell inside one second and failed when a second ticked between them:
@@ -163,7 +163,7 @@ def _install_store_guards() -> None:
     src = str(ROOT / "src")
     if src not in sys.path:
         sys.path.insert(0, src)
-    from concordance import cas, ledger, telemetry
+    from concordance_core import cas, ledger, telemetry
     _guard_resolver(cas, "_cas_dir", Path("data") / "cas", "the CAS store")
     _guard_resolver(ledger, "_default_ledger_dir", Path("data") / "ledger", "the ledger")
     _guard_resolver(telemetry, "_path", Path("data") / "activity.jsonl", "the activity log")
@@ -180,7 +180,7 @@ HOST_CLOCK = None                      # what clock.py reads outside the suite, 
 
 def _install_ticking_clock() -> None:
     global HOST_CLOCK
-    from concordance import clock
+    from concordance_core import clock
     HOST_CLOCK = clock._read
     ticks = itertools.count(TICKS_FROM)
     clock._read = lambda: float(next(ticks))
@@ -195,7 +195,7 @@ HEAVY_BEFORE_ANY_TEST: tuple = ()     # the heavy libraries loaded when this fil
 
 def _warm_heavy_libraries() -> None:
     global HEAVY_BEFORE_ANY_TEST
-    from concordance import derivation
+    from concordance_core import derivation
     derivation.warm()
     HEAVY_BEFORE_ANY_TEST = tuple(lib for lib in derivation._HEAVY_LIBS if lib in sys.modules)
 

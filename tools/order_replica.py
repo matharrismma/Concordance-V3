@@ -111,7 +111,7 @@ def _plain(obj: Any) -> Any:
 
 
 def _hash(obj: Any) -> str:
-    from concordance.validate import canonical_json_bytes
+    from concordance_core.validate import canonical_json_bytes
     return hashlib.sha256(canonical_json_bytes(_plain(obj))).hexdigest()
 
 
@@ -223,7 +223,7 @@ def run(which: str = "all", names: Optional[Sequence[str]] = None, seed: int = 0
             left_out = [{"name": r["name"], "steps": len(r["steps"]), "why": f"more than {max_steps} steps (--max-steps)"}
                         for r in rows if len(r["steps"]) > max_steps]
             rows = [r for r in rows if len(r["steps"]) <= max_steps]
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         D.warm()
         for row in rows:
             s, m = replicate_row(D, H, row, seed)

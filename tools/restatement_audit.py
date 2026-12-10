@@ -104,7 +104,7 @@ def _restate():
 
 
 def _canon(obj: Any) -> bytes:
-    from concordance.validate import canonical_json_bytes
+    from concordance_core.validate import canonical_json_bytes
     return canonical_json_bytes(obj)
 
 
@@ -218,7 +218,7 @@ def benchmark_population(H, which: str = "all", names: Optional[Sequence[str]] =
     and the run of a subject). A derivation-moat claim is restated as the one step derivation.verify makes of it,
     and only its spec is passed back to benchmark.verify."""
     B = H._load_benchmark()
-    from concordance import derivation as D
+    from concordance_core import derivation as D
     out: List[Dict[str, Any]] = []
     for label, spec, desc in B.CLAIMS:
         out.append({"population": "benchmark", "case": f"{spec['mode']}:{desc}", "label": bool(label),
@@ -405,7 +405,7 @@ def run(benchmark: str = "all", tier: str = "all", cases: Optional[Sequence[str]
                               "known": [{"population": k[0], "case": k[1], "path": k[2], "restatement": k[3], **v}
                                         for k, v in sorted(KNOWN.items())]}
     with H.isolated():
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         D.warm()
         seconds = {}
         populations = []

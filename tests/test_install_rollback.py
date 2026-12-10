@@ -490,6 +490,15 @@ def own_box(template, tmp_path, text) -> Box:
     return Box(with_installer(template, tmp_path, text), tmp_path)
 
 
+def test_the_old_name_is_uninstalled_before_the_new_one_is_installed(template, tmp_path):
+    """Both own bin/concordance: an uninstall after the install would take the command away."""
+    box = own_box(template, tmp_path, installer(lambda t: t))
+    done = box.run()
+    assert done.returncode == 0, done.stdout + done.stderr
+    gone, new = box.log.index("pip uninstall -q -y concordance\n"), box.log.index("pip install -q -e .[")
+    assert gone < new
+
+
 def test_the_target_commits_own_installer_runs_the_rest_of_the_ship(template, tmp_path):
     target = installer(lambda t: t.replace(STARTED_LINE, OWN_LINE))
     box = own_box(template, tmp_path, target)

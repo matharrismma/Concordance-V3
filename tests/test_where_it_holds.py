@@ -15,10 +15,10 @@ import math
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers import (astronomy, condensed_matter, exercise_science, hydrology, materials_science,
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import (astronomy, condensed_matter, exercise_science, hydrology, materials_science,
                                    oceanography, photonics, physics, thermodynamics)
-from concordance.verifiers.base import band, error, na, where_it_holds, VerifierResult
+from concordance_core.verifiers.base import band, error, na, where_it_holds, VerifierResult
 
 
 def _open(r: VerifierResult, *words: str) -> None:

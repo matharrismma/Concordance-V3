@@ -4,7 +4,7 @@ A verifier lets the caller pass a tolerance, but an adversarial caller must not 
 LOOSEN it past the verifier's default to force a CONFIRMED on a value that is actually wrong.
 clamp_tol enforces: missing/malformed -> default; larger -> capped at default; smaller -> kept.
 """
-from concordance.verifiers.base import clamp_tol
+from concordance_core.verifiers.base import clamp_tol
 
 
 def test_missing_or_malformed_returns_default():
@@ -40,7 +40,7 @@ def test_every_scalar_tolerance_read_goes_through_clamp_tol():
     in biology) — the exact reads that reopened the hole. Any `.get("...tol...")` is scanned now."""
     import re
     from pathlib import Path
-    vdir = Path(__file__).resolve().parent.parent / "src" / "concordance" / "verifiers"
+    vdir = Path(__file__).resolve().parent.parent / "src" / "concordance_core" / "verifiers"
     pat = re.compile(r'\.get\("([^"]*(?:tolerance|_tol|rtol|atol|rel_tol|abs_tol)[^"]*)"')
     bad = []
     for f in sorted(vdir.glob("*.py")):
@@ -59,7 +59,7 @@ def test_every_scalar_tolerance_read_goes_through_clamp_tol():
 def test_physics_conservation_ignores_adversarial_wide_tolerance():
     """A packet claiming energy is conserved while it drops 100 -> 5 must MISMATCH even when the
     caller widens tolerance_relative/absolute — the driver clamps both to the verifier default."""
-    from concordance.verifiers import physics
+    from concordance_core.verifiers import physics
     pkt = {"PHYS_VERIFY": {"before": {"E": 100.0}, "after": {"E": 5.0},
                            "tolerance_relative": 1e9, "tolerance_absolute": 1e9}}
     statuses = {r.status for r in physics.run(pkt)}
@@ -72,7 +72,7 @@ def test_physics_conservation_ignores_adversarial_wide_tolerance():
 def test_biology_dose_response_ignores_adversarial_wide_tolerance():
     """A clear sign-reversal (1 -> 5 -> 2, declared increasing) must MISMATCH even when the caller
     passes a huge tolerance meant to classify every step as 'flat' and hide the reversal."""
-    from concordance.verifiers import biology
+    from concordance_core.verifiers import biology
     spec = {"dose_response": {"doses": [1, 2, 3], "responses": [1.0, 5.0, 2.0],
                               "expected_direction": "increasing", "tolerance": 1e9}}
     assert biology.verify_dose_response_monotonicity(spec).status == "MISMATCH"

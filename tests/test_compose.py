@@ -13,8 +13,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance.audit import extract, compose_uses, audit, _spec_numbers  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
+from concordance_core.audit import extract, compose_uses, audit, _spec_numbers  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
 
 CFG = EngineConfig(skip_schema_validation=True)
 
@@ -86,7 +86,7 @@ def test_single_claim_never_self_links():
 def test_discern_surfaces_the_chain():
     """Increment 2 — the discern proposer chains too, not just /audit: the discerned claims carry the
     `uses` edge, so whoever hands them to the gate gets the reasoning checked, not just the facts."""
-    from concordance import discern as D
+    from concordance_core import discern as D
     prop = D.discern("A rectangle 4 by 6 has area 24, so 24 x 2 = 48.")
     assert prop["kind"] == "claim"
     claims = prop.get("claims") or []

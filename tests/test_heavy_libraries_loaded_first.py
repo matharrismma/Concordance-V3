@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from concordance import derivation
+from concordance_core import derivation
 
 ROOT = Path(__file__).resolve().parent.parent
 

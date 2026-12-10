@@ -2,7 +2,7 @@
 (title, scope, red_items, floor_items, way_path, execution_steps, witnesses, all non-empty, valid scope,
 a real way_path) passes; a packet missing a required field is rejected; a non-object errors."""
 from __future__ import annotations
-from concordance.verifiers import governance as GV
+from concordance_core.verifiers import governance as GV
 
 _PKT = {"title": "Shop order 12", "scope": "local", "red_items": ["spindle rpm <= 12000"],
         "floor_items": ["margin >= 18%"],

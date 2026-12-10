@@ -21,8 +21,8 @@ from fractions import Fraction
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers import probability as P
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import probability as P
 
 NAME = "probability.bayes"
 FLOOR = 1e-4                                 # the floor that was there: no test below may need it

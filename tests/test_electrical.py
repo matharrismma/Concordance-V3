@@ -6,7 +6,7 @@ NOT_APPLICABLE (never a false pass).
 """
 from __future__ import annotations
 
-from concordance.verifiers import electrical as E
+from concordance_core.verifiers import electrical as E
 
 
 def test_ohms_law():

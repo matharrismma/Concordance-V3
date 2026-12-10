@@ -26,7 +26,7 @@ ALLOWED = {
     "governance.domain_profile": "called by the engine's gate path, not by a verifier packet",
 }
 env = dict(os.environ, PYTHONPATH=os.path.join(ROOT, "src"), CONCORDANCE_MEMO="0")   # a measurement is never served from the bucket
-subprocess.run([sys.executable, "-m", "coverage", "run", "--include=src/concordance/verifiers/*",
+subprocess.run([sys.executable, "-m", "coverage", "run", "--include=src/concordance_core/verifiers/*",
                 "tools/benchmark.py", "--json"], cwd=ROOT, env=env, capture_output=True)
 subprocess.run([sys.executable, "-m", "coverage", "json", "-o", ".coverage.json", "-q"], cwd=ROOT, env=env, capture_output=True)
 cov = json.load(open(os.path.join(ROOT, ".coverage.json"), encoding="utf-8"))["files"]

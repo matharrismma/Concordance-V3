@@ -5,8 +5,8 @@ import math
 
 import pytest
 
-from concordance.verifiers import si_units as units
-from concordance.verifiers.physical_constants import _CONSTANTS
+from concordance_core.verifiers import si_units as units
+from concordance_core.verifiers.physical_constants import _CONSTANTS
 
 
 def test_every_stored_constant_unit_parses():

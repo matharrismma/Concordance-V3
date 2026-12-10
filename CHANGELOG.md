@@ -5,6 +5,11 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The package is `concordance-core`, imported as `concordance_core` (2026-12-10). It was `concordance`, which is an
+  unrelated project on PyPI and also the package concordance-2 imports, so no process could hold both engines. Change
+  `import concordance` to `import concordance_core` and `python -m concordance` to `python -m concordance_core`. What
+  callers of a running server see is the same: the `concordance` command, the `concordance.verifiers` entry-point group,
+  the `CONCORDANCE_*` settings, the receipts and their hashes, and the name the HTTP and MCP servers give.
 - A piece of a number is not the number (2026-12-10). The plain-text reader took the nearest figure before a verb, whatever
   stood in front of it. `−5 + 3 = 8`, with the typographic minus, lost its sign and came back HOLDS, and the true `−5 + 3 = -2`
   came back BROKEN; `x2 + 3 = 5` was read as `2 + 3 = 5`. The minus is read now, and a figure counts only when nothing before

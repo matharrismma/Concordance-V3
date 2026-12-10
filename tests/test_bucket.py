@@ -4,11 +4,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from concordance import bucket, cas, derivation
-from concordance.config import EngineConfig
-from concordance.derivation import verify_derivation
-from concordance.mcp import server as S
-from concordance.verifiers import mathematics, physics
+from concordance_core import bucket, cas, derivation
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify_derivation
+from concordance_core.mcp import server as S
+from concordance_core.verifiers import mathematics, physics
 
 import pytest
 
@@ -127,7 +127,7 @@ def test_the_reply_names_the_bucket_and_the_sealed_record_does_not(tmp_path, mon
     rec = cas.fetch(r["seal"]["content_hash"])
     assert "bucket" not in rec["verifier_results"][0]["data"]
     assert "bucket_hits" not in rec["gate_results"][0]["details"]["budget"]
-    from concordance import http_api
+    from concordance_core import http_api
     assert "Served from the bucket" not in http_api._receipt_html(rec, r["seal"]["content_hash"])[2].decode()
     # the memo record itself is plain JSON a reader can open
     k = r["trail"][0]["memo"]["key"]

@@ -19,12 +19,12 @@ import types
 
 import pytest
 
-from concordance import derivation as D
-from concordance import verifiers as V
-from concordance.derivation import verify_derivation
-from concordance.schema import _analyse, _module_for, validate_steps
-from concordance.verifiers import electrical as E
-from concordance.verifiers.base import band, bound, confirm, limit_in, mismatch, na
+from concordance_core import derivation as D
+from concordance_core import verifiers as V
+from concordance_core.derivation import verify_derivation
+from concordance_core.schema import _analyse, _module_for, validate_steps
+from concordance_core.verifiers import electrical as E
+from concordance_core.verifiers.base import band, bound, confirm, limit_in, mismatch, na
 
 MILLER = "electrical.miller_input_capacitance"
 OPEN_STAGE = {"open_circuit_gain": 20, "output_resistance_ohm": 10000, "claimed_loaded_gain": 15}

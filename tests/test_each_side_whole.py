@@ -24,9 +24,9 @@ import random
 
 import pytest
 
-from concordance.audit import audit, extract
-from concordance.config import EngineConfig
-from concordance.mcp import server as S
+from concordance_core.audit import audit, extract
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import server as S
 
 C = EngineConfig()
 LABELS = ("sum", "product", "quotient", "arith_words", "expression")

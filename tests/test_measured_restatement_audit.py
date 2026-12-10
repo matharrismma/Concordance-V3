@@ -195,8 +195,8 @@ def test_the_fast_part_of_the_restatement_audit_record_is_the_tools_output(monke
     assert q["r234_tier"]["text_rows"] == len(text_rows) and q["r234_tier"]["alone"] == alone["R2"] == alone["R3"]
     assert alone["R2"] - q["r234_tier"]["r2_r3"] == len(text_rows)
     # the MATH_VERIFY packets, routed by mathematics.py's own dispatch table to the modes R2-R4 map
-    from concordance import derivation as D
-    from concordance.verifiers import mathematics as M
+    from concordance_core import derivation as D
+    from concordance_core.verifiers import mathematics as M
     mode_of = {f.__name__: m for m, f in D._MATH_MODES.items()}
     with H.isolated():
         packets = [s["spec"]["MATH_VERIFY"] for c in tool.benchmark_population(H) for s in c["subject"]
@@ -231,10 +231,10 @@ def test_the_frame_seq_gap_is_recomputed():
     q = quoted()
     tool = _load("restatement_audit")
     H = tool._telemetry()
-    line = (ROOT / "src" / "concordance" / "verifiers" / "pressure_fighting.py").read_text(encoding="utf-8").splitlines()[91]
+    line = (ROOT / "src" / "concordance_core" / "verifiers" / "pressure_fighting.py").read_text(encoding="utf-8").splitlines()[91]
     assert 'isinstance(spec["frame_seq"], int)' in line
     with H.isolated():
-        from concordance import derivation as D
+        from concordance_core import derivation as D
         D.warm()
         cases = {c["case"]: c for c in tool.benchmark_population(H, names=FRAME_SEQ)}
         assert sorted(cases) == sorted(q["frame_seq"])

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from concordance import capabilities as C
+from concordance_core import capabilities as C
 
 ROOT = Path(__file__).resolve().parents[1]
 TRACKED = ROOT / "data" / "benchmark_last.json"   # the WORKING COPY: what capabilities reads; never the pin
@@ -131,7 +131,7 @@ def test_the_file_install_writes_makes_trust_available(tmp_path, monkeypatch):
     t = s["trust"]
     assert t["available"] is True and t["cases"] == 10 and t["false_positives"] == 0
     assert t["benchmark_version"] == B.BENCHMARK_VERSION
-    from concordance.derivation import verify_derivation
+    from concordance_core.derivation import verify_derivation
     g = json.loads((ROOT / "data" / "domain_goldens.json").read_text(encoding="utf-8"))["real_estate"]
     r = verify_derivation([{"id": "g", "domain": "real_estate", "spec": {g["packet_key"]: g["true"]}}])
     assert r["verdict"] == "HOLDS" and r["trust"] is not None and r["trust"]["cases"] == 10

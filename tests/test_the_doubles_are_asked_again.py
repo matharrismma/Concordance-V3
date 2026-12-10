@@ -30,11 +30,11 @@ from decimal import ROUND_HALF_EVEN, Decimal, getcontext
 import pytest
 import sympy as sp
 
-from concordance.config import EngineConfig
-from concordance.mcp import server
-from concordance.verifiers import base as B
-from concordance.verifiers import finance, mathematics, periodic_table
-from concordance.verifiers.base import stated_window
+from concordance_core.config import EngineConfig
+from concordance_core.mcp import server
+from concordance_core.verifiers import base as B
+from concordance_core.verifiers import finance, mathematics, periodic_table
+from concordance_core.verifiers.base import stated_window
 
 BIG = "10000000000000000 + 5.455 - 10000000000000000"       # 5.455; the doubles give 6.0
 ROUNDED = "only through their own rounding"

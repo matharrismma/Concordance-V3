@@ -31,9 +31,9 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance.verifiers import mathematics as M          # noqa: E402
-from concordance.verifiers import physical_constants as PC  # noqa: E402
-from concordance.verifiers.base import stated_precision, stated_window, window_for           # noqa: E402
+from concordance_core.verifiers import mathematics as M          # noqa: E402
+from concordance_core.verifiers import physical_constants as PC  # noqa: E402
+from concordance_core.verifiers.base import stated_precision, stated_window, window_for           # noqa: E402
 
 H = 6.62607015e-34          # the Planck constant, J s, exact by the 2019 SI redefinition
 E_CHARGE = 1.602176634e-19  # the elementary charge, C, exact by the same

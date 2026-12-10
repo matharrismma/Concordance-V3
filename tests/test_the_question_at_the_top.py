@@ -20,14 +20,14 @@ import types
 
 import pytest
 
-from concordance import audit as A
-from concordance import compose, receipts
-from concordance import verifiers as V
-from concordance.config import EngineConfig
-from concordance.derivation import verify, verify_derivation
-from concordance.mcp import server
-from concordance.tool_registry import BY_NAME
-from concordance.verifiers.base import band, limit_in, mismatch, na
+from concordance_core import audit as A
+from concordance_core import compose, receipts
+from concordance_core import verifiers as V
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify, verify_derivation
+from concordance_core.mcp import server
+from concordance_core.tool_registry import BY_NAME
+from concordance_core.verifiers.base import band, limit_in, mismatch, na
 
 ASK_KEYS = {"step", "need", "framing_question", "example", "route"}
 STAGE_ASK = {"step": "s1", "need": "load_ohm", "framing_question": "What is the load?",
@@ -298,7 +298,7 @@ def _has_key(obj, key):
 
 def test_no_sealed_record_names_the_question(tmp_path, monkeypatch):
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    from concordance import cas
+    from concordance_core import cas
     out = verify_derivation(stage_steps(131e-12))
     assert out["asks"]
     record = receipts.record_from_derivation(out).to_dict()

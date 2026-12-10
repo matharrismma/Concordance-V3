@@ -18,7 +18,7 @@ from __future__ import annotations
 import pytest
 import sympy
 
-from concordance.verifiers import mathematics as M
+from concordance_core.verifiers import mathematics as M
 from test_bound_values import equality, read, renamed
 
 pytestmark = pytest.mark.filterwarnings("ignore")

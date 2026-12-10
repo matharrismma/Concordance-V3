@@ -21,8 +21,8 @@ from typing import Any, Dict, List
 
 import pytest
 
-from concordance import derivation as D
-from concordance.verifiers import bridges as _bridges
+from concordance_core import derivation as D
+from concordance_core.verifiers import bridges as _bridges
 
 # the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home
 _FIXTURES = str(Path(__file__).resolve().parent / "fixtures")
@@ -40,7 +40,7 @@ def _warm():
     D.warm()
 
 # ── the oracle: 45fcd3c's _trace and verify_derivation, verbatim ──────────────────────────────────────────
-# Copied from `git show 45fcd3c:src/concordance/derivation.py`, lines 298-367 and 393-595, so "a dependency-
+# Copied from `git show 45fcd3c:src/concordance_core/derivation.py`, lines 298-367 and 393-595, so "a dependency-
 # sorted listing returns every field 45fcd3c returns" is checked against 45fcd3c's code, not a transcription
 # of its output. Four edits, and only these: both names gain the suffix _45fcd3c, the one call to _trace
 # follows its rename, and `from . import bucket` becomes an absolute import. Every helper they call is
@@ -203,7 +203,7 @@ def verify_derivation_45fcd3c(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
                                   "detail": "unresolved binding(s): " + ", ".join(unresolved), "data": {}}
         else:
             # the smallest bucket: exactly these bytes under exactly this verifier — a hit is served, not recomputed
-            from concordance import bucket as _bucket
+            from concordance_core import bucket as _bucket
             _sh = _spec_hash(spec)
             sr = _bucket.through(domain, _sh, lambda: verify_step(domain, spec))
         st = sr["status"]

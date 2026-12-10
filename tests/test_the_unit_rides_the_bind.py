@@ -21,14 +21,14 @@ import types
 
 import pytest
 
-from concordance import bucket
-from concordance import derivation as D
-from concordance import verifiers as V
-from concordance.compute import _UNITS as FACTORS            # the factor table, handed in as derivation.py hands it
-from concordance.derivation import verify_derivation, verify_step
-from concordance.receipts import record_from_derivation
-from concordance.verifiers import si_units as U
-from concordance.verifiers.base import band, merge_checks
+from concordance_core import bucket
+from concordance_core import derivation as D
+from concordance_core import verifiers as V
+from concordance_core.compute import _UNITS as FACTORS            # the factor table, handed in as derivation.py hands it
+from concordance_core.derivation import verify_derivation, verify_step
+from concordance_core.receipts import record_from_derivation
+from concordance_core.verifiers import si_units as U
+from concordance_core.verifiers.base import band, merge_checks
 
 
 @pytest.fixture(autouse=True)
@@ -182,8 +182,8 @@ def test_the_unit_module_reads_no_factor_table_of_its_own():
     imported = {n.module or "" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)}
     imported |= {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     assert not any("compute" in m for m in imported), imported
-    reads_the_table = {V.VERIFIERS[d] for d in V.VERIFIERS if "concordance.compute" in (bucket.verifier_closure(d) or ())}
-    assert reads_the_table == {"concordance.verifiers.units"}, reads_the_table       # the conversion check, no other
+    reads_the_table = {V.VERIFIERS[d] for d in V.VERIFIERS if "concordance_core.compute" in (bucket.verifier_closure(d) or ())}
+    assert reads_the_table == {"concordance_core.verifiers.units"}, reads_the_table       # the conversion check, no other
     assert U.unit_named("km") == "km"                                   # a short name needs no table
     assert U.unit_named("kilometers") is None and U.unit_named("kilometers", FACTORS) == "km"
     assert U.unit_read_at({"from_unit": "Meters"}, "from_value") is None

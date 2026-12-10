@@ -18,9 +18,9 @@ from fractions import Fraction
 
 import pytest
 
-from concordance import receipts
-from concordance.derivation import verify_derivation
-from concordance.verifiers import mathematics as M
+from concordance_core import receipts
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import mathematics as M
 
 NOTHING, PERCENT, FRACTION, CARRIED = M._WHY_NOTHING, M._WHY_PERCENT, M._WHY_FRACTION, M._WHY_CARRIED
 MIXED, JOINED, PROSE, ALGEBRA = M._WHY_MIXED, M._WHY_JOINED, M._WHY_PROSE, M._WHY_ALGEBRA

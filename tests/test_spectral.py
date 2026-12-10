@@ -9,8 +9,8 @@ import pytest
 
 np = pytest.importorskip("numpy")
 
-from concordance.verifiers import spectral as SP  # noqa: E402
-from concordance.verifiers.base import VerifierResult  # noqa: E402
+from concordance_core.verifiers import spectral as SP  # noqa: E402
+from concordance_core.verifiers.base import VerifierResult  # noqa: E402
 
 
 def _d(spec) -> VerifierResult:
@@ -57,6 +57,6 @@ def test_the_fourier_flip_equals_the_direct_convolution():
 def test_bad_inputs_and_routing():
     assert _d({"matrix": [[1, 2, 3], [4, 5, 6]]}).status == "ERROR"      # not square
     assert SP.run({})[0].status == "NOT_APPLICABLE"                       # no artifact -> honest gap
-    from concordance.derivation import verify_derivation as V
+    from concordance_core.derivation import verify_derivation as V
     r = V([{"id": "s", "domain": "spectral", "spec": {"SPECTRAL_VERIFY": {"matrix": [[1, 1], [1, 0]], "power": 10}}}])
     assert r["verdict"] == "HOLDS"

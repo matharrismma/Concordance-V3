@@ -20,9 +20,9 @@ from fractions import Fraction
 import pytest
 import sympy
 
-from concordance import http_api
-from concordance.derivation import verify_derivation
-from concordance.verifiers import mathematics as M
+from concordance_core import http_api
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import mathematics as M
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -464,7 +464,7 @@ def test_physics_runs_every_check_and_a_refusal_removes_only_a_pass(refusal, sib
 
 
 def test_a_physics_refusal_keeps_what_stands_and_only_that():
-    from concordance.verifiers import physics as P
+    from concordance_core.verifiers import physics as P
     packet = dict(PHYSICS_REFUSALS["syntax"], speed_m_per_s=4e8, v0=0, a=2, t=3, claimed_displacement=9,
                   rest_mass_kg=1.0, claimed_rest_energy_J=5.0)
     results = {r.name: r.status for r in P.run({"PHYS_VERIFY": packet})}

@@ -17,9 +17,9 @@ import json
 import pytest
 import sympy
 
-from concordance import receipts
-from concordance.derivation import verify_derivation
-from concordance.verifiers import mathematics as M
+from concordance_core import receipts
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import mathematics as M
 
 KEY = "MATH_VERIFY"
 HANDED = {"expr_a", "expr_b", "function", "claimed_derivative", "integrand", "claimed_antiderivative"}

@@ -1,7 +1,7 @@
 """Unit-pin the document_validation verifier (A2, 2026-10-06). 79927398713 is a classic valid Luhn
 number; flipping a digit breaks the checksum. Missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import document_validation as DV
+from concordance_core.verifiers import document_validation as DV
 
 
 def test_luhn():

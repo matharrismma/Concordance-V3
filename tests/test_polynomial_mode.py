@@ -27,9 +27,9 @@ from pathlib import Path
 
 import pytest
 
-from concordance import cells, derivation as D, schema, tool_registry
-from concordance.derivation import verify
-from concordance.verifiers import mathematics as M
+from concordance_core import cells, derivation as D, schema, tool_registry
+from concordance_core.derivation import verify
+from concordance_core.verifiers import mathematics as M
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -361,7 +361,7 @@ def test_a_step_may_name_the_mode_and_a_packet_its_fields():
     packet = {"id": "b", "domain": "mathematics", "spec": {"MATH_VERIFY": dict(WHOLE)}}
     assert schema.validate_steps([packet]) == []
     assert "polynomial" in schema.schema_for("mathematics")["forms"][0]["shape"]["mode"]
-    fields = schema._analyse("concordance.verifiers.mathematics")["input_fields"]
+    fields = schema._analyse("concordance_core.verifiers.mathematics")["input_fields"]
     assert {"generators", "ring"} <= set(fields)
 
 

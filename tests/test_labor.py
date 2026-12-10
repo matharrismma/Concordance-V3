@@ -1,7 +1,7 @@
 """Unit-pin the labor verifier (A2, 2026-10-06). Gross pay = hourly_rate * hours (20 * 40 = 800).
 Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import labor as LB
+from concordance_core.verifiers import labor as LB
 
 
 def test_gross_pay():

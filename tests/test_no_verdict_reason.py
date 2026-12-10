@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers.base import dispatch
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers.base import dispatch
 
 ROOT = Path(__file__).resolve().parents[1]
 GENERIC = "no applicable secular verifier for this domain/artifact"

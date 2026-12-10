@@ -30,8 +30,8 @@ from pathlib import Path
 import pytest
 import sympy
 
-from concordance.derivation import verify
-from concordance.verifiers import mathematics as M
+from concordance_core.derivation import verify
+from concordance_core.verifiers import mathematics as M
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 
@@ -671,8 +671,8 @@ NOT_BY_SUM = frozenset({"diff", "Derivative"})      # their second argument is a
 WORKER = r"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from concordance.derivation import verify
-from concordance.verifiers import mathematics as M
+from concordance_core.derivation import verify
+from concordance_core.verifiers import mathematics as M
 M._ensure_sympy()
 
 

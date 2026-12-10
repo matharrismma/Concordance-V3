@@ -2,7 +2,7 @@
 
 A verifier on a thread of the HTTP process shares one lock with every other thread, so a read that holds it stops them
 all and the window around it never wakes. These tests show that with a neutral stand-in, tests/fixtures/lock_holder.py
-(a plain integer power, reached by no verifier), and pin what src/concordance/cells.py does about it.
+(a plain integer power, reached by no verifier), and pin what src/concordance_core/cells.py does about it.
 
 The suite has no time to give: it sits at its 60 s budget. So the tests here are the ones a pool can answer in
 milliseconds, and whatever needs a child process, a heavy import or a second window is behind `-m slow`, which CI runs
@@ -34,11 +34,11 @@ if str(FIXTURES) not in sys.path:
     sys.path.insert(0, str(FIXTURES))
 
 import lock_holder  # noqa: E402
-from concordance import derivation as D, http_api  # noqa: E402
+from concordance_core import derivation as D, http_api  # noqa: E402
 
 TIMED_OUT = "verification timed out (> {}s)"
 BUSY = "verifier busy (too many concurrent verifications) — retry shortly"
-LEAN = ("concordance.cells", "lock_holder")     # what a cell in these tests loads: no heavy library, so it starts fast
+LEAN = ("concordance_core.cells", "lock_holder")     # what a cell in these tests loads: no heavy library, so it starts fast
 BOUND_S = 120                                   # no child outlives this, whatever it is doing
 
 
@@ -59,7 +59,7 @@ def probe(*args, tmp_path, env=None):
 
 @pytest.fixture
 def cells():
-    return importlib.import_module("concordance.cells")
+    return importlib.import_module("concordance_core.cells")
 
 
 @pytest.fixture
@@ -273,7 +273,7 @@ def test_a_domain_read_is_a_named_function_a_cell_can_be_told_to_run():
 def test_what_a_cell_preloads_is_named_only_at_the_site_the_guard_lists():
     """tests/test_no_other_route.py is the guard, and its sweep is behind -m slow; this is the same scan of this one file."""
     import test_no_other_route as guard
-    sites = guard.scan(Path(D.__file__).read_text(encoding="utf-8"), "src/concordance/derivation.py")
+    sites = guard.scan(Path(D.__file__).read_text(encoding="utf-8"), "src/concordance_core/derivation.py")
     assert {where for where, what in sites if what == guard.IMPORT_SYMPY} == {"<module>"}
     assert {"sympy", "sympy.physics.units", "numpy", "scipy.stats"} <= set(D.cell_preload())
 
@@ -774,7 +774,7 @@ def test_the_front_never_imports_sympy_on_any_public_route(tmp_path):
             "GET /find", "GET /schema/mathematics", "GET /capabilities", "GET /seal", "GET /seals", "GET /ledger/verify",
             "GET /health", "GET /"} <= routes
     assert sum(r.startswith("GET /s/") for r in routes) >= 2
-    from concordance import tool_registry
+    from concordance_core import tool_registry
     assert seen["tools"] == sorted(t.name for t in tool_registry.REGISTRY)
     assert all(r["status"] < 500 for r in seen["routes"])
     assert "sympy" in seen["pool"]["cell_loaded"]       # it had it before its first read, outside any window

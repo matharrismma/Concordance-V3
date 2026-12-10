@@ -4,8 +4,8 @@ near every zero, so the zero COUNT is identical whichever ran. The accelerator i
 
 import pytest
 
-from concordance.verifiers import number_theory as NT
-from concordance.verifiers import riemann_accel as RA
+from concordance_core.verifiers import number_theory as NT
+from concordance_core.verifiers import riemann_accel as RA
 
 
 def _py_z(ts):

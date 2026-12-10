@@ -15,21 +15,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import condensed_matter as CM  # noqa: E402
-from concordance.verifiers import atomic as AT  # noqa: E402
-from concordance.verifiers import periodic_table as PT  # noqa: E402
-from concordance.verifiers import optics as OP  # noqa: E402
-from concordance.verifiers import photonics as PH  # noqa: E402
-from concordance.verifiers import chemistry as CH  # noqa: E402
-from concordance.verifiers import electrochemistry as EC  # noqa: E402
-from concordance.verifiers import astronomy as AS  # noqa: E402 — the pattern generalized to G
-from concordance.verifiers import grav_scale as GS  # noqa: E402
-from concordance.verifiers import physics as PHY  # noqa: E402 — and to c
-from concordance.verifiers import nuclear_physics as NUC  # noqa: E402
-from concordance.verifiers import thermodynamics as TH  # noqa: E402 — and to k_B
-from concordance.verifiers import meteorology as MET  # noqa: E402
-from concordance.verifiers import materials_science as MAT  # noqa: E402
-from concordance.verifiers import quantum_computing as QC  # noqa: E402 — and to h
+from concordance_core.verifiers import condensed_matter as CM  # noqa: E402
+from concordance_core.verifiers import atomic as AT  # noqa: E402
+from concordance_core.verifiers import periodic_table as PT  # noqa: E402
+from concordance_core.verifiers import optics as OP  # noqa: E402
+from concordance_core.verifiers import photonics as PH  # noqa: E402
+from concordance_core.verifiers import chemistry as CH  # noqa: E402
+from concordance_core.verifiers import electrochemistry as EC  # noqa: E402
+from concordance_core.verifiers import astronomy as AS  # noqa: E402 — the pattern generalized to G
+from concordance_core.verifiers import grav_scale as GS  # noqa: E402
+from concordance_core.verifiers import physics as PHY  # noqa: E402 — and to c
+from concordance_core.verifiers import nuclear_physics as NUC  # noqa: E402
+from concordance_core.verifiers import thermodynamics as TH  # noqa: E402 — and to k_B
+from concordance_core.verifiers import meteorology as MET  # noqa: E402
+from concordance_core.verifiers import materials_science as MAT  # noqa: E402
+from concordance_core.verifiers import quantum_computing as QC  # noqa: E402 — and to h
 
 
 def test_von_klitzing_from_h_e_and_the_alpha_identity():
@@ -132,8 +132,8 @@ def test_every_governed_domain_routes_through_run_and_stays_quiet_when_absent():
 
 
 def test_G_remaining_domains_through_G():
-    import concordance.verifiers.geology as GEO
-    import concordance.verifiers.ephemeris as EPH
+    import concordance_core.verifiers.geology as GEO
+    import concordance_core.verifiers.ephemeris as EPH
     # Newton's gravitation: Earth-Moon force ~ 1.98e20 N
     rp = PHY.run({"PHYS_VERIFY": {"grav_mass_1_kg": 5.972e24, "grav_mass_2_kg": 7.342e22,
                                   "grav_separation_m": 3.844e8, "claimed_gravitational_force_N": 1.98e20}})

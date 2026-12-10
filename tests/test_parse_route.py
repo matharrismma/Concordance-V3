@@ -19,7 +19,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
 
-from concordance import http_api  # noqa: E402
+from concordance_core import http_api  # noqa: E402
 from parse_tripwire import tripwire  # noqa: E402
 
 MARKER = "v3_parse_route_marker"

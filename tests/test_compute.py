@@ -1,5 +1,5 @@
 """The calculator must be exact, and must DECLINE what it cannot compute (never a wrong number)."""
-from concordance import compute
+from concordance_core import compute
 
 
 def test_arithmetic_and_percentages():

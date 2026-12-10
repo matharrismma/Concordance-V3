@@ -1,6 +1,6 @@
 """public_finance — goldens from the 2026-10-20 scribe prototype rounds (operator ground truth, truth.py)."""
-from concordance.verifiers import public_finance as PF
-from concordance.derivation import verify_derivation
+from concordance_core.verifiers import public_finance as PF
+from concordance_core.derivation import verify_derivation
 
 PAR = 12_245_000
 
@@ -85,12 +85,12 @@ def test_routes_through_the_derivation_with_a_packet():
 
 
 def test_schema_is_generated_for_the_new_domain():
-    from concordance import schema
+    from concordance_core import schema
     s = schema.schema_for("public_finance")
     assert s["artifact_key"] == "PUBFIN_VERIFY" and "amortization" in s["checks"]
     assert "interest_only_months" in s["checks"]["amortization"]
 
 
 def test_resolver_routes_bond_language():
-    from concordance.domain_resolver import resolve_domain
+    from concordance_core.domain_resolver import resolve_domain
     assert resolve_domain("the PILOT payment in year 6 on a revenue bond with 28.5 mills")["decision"] == "public_finance"

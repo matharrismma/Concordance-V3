@@ -17,10 +17,10 @@ from pathlib import Path
 
 import pytest
 
-from concordance import derivation
-from concordance.derivation import verify_derivation
-from concordance.schema import schema_for, validate_steps
-from concordance.verifiers import base, manufacturing as M
+from concordance_core import derivation
+from concordance_core.derivation import verify_derivation
+from concordance_core.schema import schema_for, validate_steps
+from concordance_core.verifiers import base, manufacturing as M
 
 NAME = "manufacturing.peaks_within_limits"
 PAGE = Path(__file__).resolve().parents[1] / "docs" / "WINDOW_AND_RECORD.md"

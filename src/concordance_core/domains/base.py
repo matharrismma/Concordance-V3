@@ -32,7 +32,7 @@ class DomainValidator(Protocol):
 # safety-critical domains (health -> not_medical_advice; giving -> not_financial_advice).
 # herb/herbalism/apothecary and giving have no 2.0 verifier yet, but the attestation gate
 # still applies to any packet declaring those domains. Extend conservatively.
-_ATT = "concordance.domains.attestation"
+_ATT = "concordance_core.domains.attestation"
 _DOMAIN_VALIDATOR_REGISTRY: Dict[str, Tuple[str, str]] = {
     "medicine": (_ATT, "MedicineValidator"),
     "medical": (_ATT, "MedicineValidator"),

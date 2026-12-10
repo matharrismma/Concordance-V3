@@ -4,7 +4,7 @@ constant table, never a literal, so a drift in the table would show here first.
 """
 import math
 
-from concordance.verifiers import run_for_domain, physics, planck_scale as P
+from concordance_core.verifiers import run_for_domain, physics, planck_scale as P
 
 # CODATA 2018 (the uncertainty comes from G at 2.2e-5; everything else is exact)
 L_P, T_P, M_P = 1.616255e-35, 5.391247e-44, 2.176434e-8

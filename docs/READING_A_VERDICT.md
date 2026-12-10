@@ -40,7 +40,7 @@ holds, and says it was not checked more closely.
 
 A reply that gives a judgement (`verify`, `audit`, `scribe`, `ledger_verify`) says when it was given:
 `judged_at: {"utc": "2026-12-04T19:07:31Z", "epoch": 1796411251, "clock": "host"}`. The instant is read from the
-one clock the whole core reads (`concordance/clock.py`), which is the host's own; nothing outside the host
+one clock the whole core reads (`concordance_core/clock.py`), which is the host's own; nothing outside the host
 checks it, and `clock` says so. It is put on after the verdict and any seal are finished, so it is in the reply
 and in no sealed record, and no check reads the clock. The engine asks no network for the time.
 

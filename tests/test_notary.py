@@ -26,7 +26,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 
-from concordance import capabilities, http_api, transparency, notary
+from concordance_core import capabilities, http_api, transparency, notary
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -428,7 +428,7 @@ def test_the_rate_is_one_new_checkpoint_a_minute_counted_after_the_signature(dat
 # ── at once ──────────────────────────────────────────────────────────────────────────────────────────
 CHILD = r'''
 import json, os, sys, time
-from concordance import notary
+from concordance_core import notary
 go, body = sys.argv[1], sys.argv[2].encode("utf-8")
 print("ready", flush=True)
 while not os.path.exists(go):
@@ -493,7 +493,7 @@ def test_two_new_seqs_sent_at_once_give_one_200_one_429_and_one_row(how, data, i
 KILLED = r'''
 import sys, time
 from pathlib import Path
-from concordance import notary
+from concordance_core import notary
 con = notary._writer(Path(sys.argv[1]))
 con.execute("PRAGMA cache_size=-16")
 con.execute("BEGIN IMMEDIATE")
@@ -555,7 +555,7 @@ def test_a_process_killed_inside_a_write_leaves_reads_503_until_the_server_start
 
 CRASH = r'''
 import os, sys
-from concordance import notary
+from concordance_core import notary
 answer = notary._answer
 def crash(status, text, headers=None):
     if status == 200:
@@ -694,7 +694,7 @@ def spy_on_commits(monkeypatch) -> tuple:
 
 def test_every_writing_connection_runs_in_journal_mode_delete_with_synchronous_extra(data, issuer, clock, monkeypatch,
                                                                                       capsys):
-    from concordance.__main__ import main
+    from concordance_core.__main__ import main
     commits, statements = spy_on_commits(monkeypatch)
     s = Store("store-a")
     assert main(["notary", "register", "store-a", s.public, "--data-dir", str(data)]) == 0      # the CLI's
@@ -734,7 +734,7 @@ def test_with_no_issuer_key_every_route_answers_503_and_writes_nothing(data, clo
 
 
 def test_with_publish_on_nothing_reaches_rekor_or_any_seal_store(data, issuer, clock, monkeypatch, server):
-    from concordance import cas, ledger
+    from concordance_core import cas, ledger
     monkeypatch.setenv("CONCORDANCE_PUBLISH", "1")                    # the box publishes seals by default
     reached = []
 

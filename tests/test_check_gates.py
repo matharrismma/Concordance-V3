@@ -41,7 +41,7 @@ def test_check_py_holds_every_named_gate():
     assert gates["schema_gen --check"].argv == [PY, "tools/schema_gen.py", "--check"]
     assert gates["vocab_gate"].argv == [PY, "tools/vocab_gate.py"]
     assert gates["unreached"].argv == [PY, "tools/unreached.py"]
-    assert gates["closure"].argv == [PY, "tools/closure.py", *C.ENTRYPOINTS, "--lazy", "--src", "src/concordance"]
+    assert gates["closure"].argv == [PY, "tools/closure.py", *C.ENTRYPOINTS, "--lazy", "--src", "src/concordance_core"]
     assert gates["closure"].judge is not None                                   # judged against CORE_MODULES.txt
     assert C.ENTRYPOINTS == ENTRYPOINTS_AT_B806017
     assert gates["ruff"].argv == [PY, "-m", "ruff", "check", "src", "tools", "tests"]

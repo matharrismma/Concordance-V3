@@ -13,9 +13,9 @@ import re
 
 import pytest
 
-from concordance import compose, http_api, receipts
-from concordance.config import EngineConfig
-from concordance.derivation import verify_derivation
+from concordance_core import compose, http_api, receipts
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify_derivation
 
 EVIL = "</script><script>alert(document.domain)</script><img src=x onerror=alert(1)>\"'<!--"
 C = EngineConfig()

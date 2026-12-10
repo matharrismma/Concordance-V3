@@ -1,6 +1,6 @@
 """Unit-pin the hydrology verifier (A2, 2026-10-06). Rational method Q = C*i*A (0.5 * 2 * 10 = 10)."""
 from __future__ import annotations
-from concordance.verifiers import hydrology as HY
+from concordance_core.verifiers import hydrology as HY
 
 
 def test_rational_runoff():

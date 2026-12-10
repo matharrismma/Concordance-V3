@@ -17,8 +17,8 @@ import pytest
 TMP = tempfile.mkdtemp(prefix="nh-clause-")
 os.environ.setdefault("CONCORDANCE_DATA_DIR", TMP)
 
-from concordance.audit import audit, extract  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
+from concordance_core.audit import audit, extract  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
 
 CFG = EngineConfig(skip_schema_validation=True)
 

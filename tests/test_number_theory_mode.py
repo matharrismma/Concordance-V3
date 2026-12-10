@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from concordance.derivation import verify, verify_math
-from concordance.verifiers import mathematics as M
+from concordance_core.derivation import verify, verify_math
+from concordance_core.verifiers import mathematics as M
 
 pytestmark = pytest.mark.filterwarnings("ignore")
 

@@ -3,7 +3,7 @@
 Concordance is meant to be built on, so what it promises has to be stable and its breaks have to
 be loud. Three surfaces carry a version, and they move together under [semver](https://semver.org):
 
-1. **The Python library** — `concordance.__version__`, the `concordance` package. The
+1. **The Python library** — `concordance_core.__version__`, the `concordance-core` package. The
    importable API: `EngineConfig`, `SURFACES`, and the modules the eight tools reach.
 2. **The tool set** — the eight MCP tools (`verify`, `discern`, `find_verifier`, `seal_fetch`,
    `audit`, `scribe`, `capabilities`, `ledger_verify`) and their input schemas. This is the agent

@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import history_chronology  # noqa: E402
+from concordance_core.verifiers import history_chronology  # noqa: E402
 
 _HUGE = "1" + "0" * 400   # a Python int parses this fine, but y/100 later overflows to float
 

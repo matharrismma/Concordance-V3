@@ -27,11 +27,11 @@ import json
 
 import pytest
 
-from concordance import derivation
-from concordance.config import EngineConfig
-from concordance.derivation import verify_derivation, verify_step
-from concordance.mcp import server as S
-from concordance.verifiers import mathematics as M
+from concordance_core import derivation
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify_derivation, verify_step
+from concordance_core.mcp import server as S
+from concordance_core.verifiers import mathematics as M
 
 C = EngineConfig()
 REFUSAL = "cannot parse expression: "

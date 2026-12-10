@@ -16,8 +16,8 @@ import random
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers import music_theory as MU
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import music_theory as MU
 
 CIRCLE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 OTHER_NAME = {"B#": "C", "Db": "C#", "Eb": "D#", "Fb": "E", "E#": "F", "Gb": "F#", "Ab": "G#", "Bb": "A#", "Cb": "B"}

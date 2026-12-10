@@ -7,7 +7,7 @@ Standard molecular-biology operations, hand-checked:
 """
 from __future__ import annotations
 
-from concordance.verifiers import genetics as G
+from concordance_core.verifiers import genetics as G
 
 
 def test_complementarity():

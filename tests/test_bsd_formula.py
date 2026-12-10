@@ -4,7 +4,7 @@ against Cremona's tables; the Tamagawa product, torsion, Sha and regulator are C
 Reference periods: Cremona's tables / LMFDB (11.a3, 37.a1, 389.a1, 5077.a1)."""
 from __future__ import annotations
 
-from concordance.verifiers import elliptic_curves as EC
+from concordance_core.verifiers import elliptic_curves as EC
 
 SRC = "J. E. Cremona, Algorithms for Modular Elliptic Curves (1997), Table 1; LMFDB"
 

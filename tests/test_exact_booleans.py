@@ -14,7 +14,7 @@ claim itself HOLDS 208, a number reads SYSTEM_ERROR 208; and over 2,190 other ca
 and with a wrong key, the 765 stick seal steps) no verdict, status or seal moved.
 
 These pin the reader, the cases that were wrong, the claims now read, and the WALK: no check under
-src/concordance/verifiers/ reads a packet's field through bool() again, and the walk still finds each shape it looks for.
+src/concordance_core/verifiers/ reads a packet's field through bool() again, and the walk still finds each shape it looks for.
 """
 from __future__ import annotations
 
@@ -24,11 +24,11 @@ from pathlib import Path
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers._integer import _exact_bool
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers._integer import _exact_bool
 
 ROOT = Path(__file__).resolve().parents[1]
-VERIFIERS = ROOT / "src" / "concordance" / "verifiers"
+VERIFIERS = ROOT / "src" / "concordance_core" / "verifiers"
 
 
 @pytest.fixture

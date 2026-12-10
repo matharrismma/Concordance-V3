@@ -9,10 +9,10 @@ import threading
 
 import pytest
 
-from concordance import cas, ledger
-from concordance.gates import ok
-from concordance.packet import EngineResult
-from concordance.record import build_record
+from concordance_core import cas, ledger
+from concordance_core.gates import ok
+from concordance_core.packet import EngineResult
+from concordance_core.record import build_record
 REC = {"overall": "PASS", "verifier_results": [{"name": "a", "detail": "2+2 = 4"}]}
 
 

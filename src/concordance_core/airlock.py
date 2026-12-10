@@ -15,8 +15,8 @@ reapplying context."
 
 ingest() takes the file's TEXT (transient — held only for this call), chunks it into lightweight cards
 that MAP BACK to the user's own file (their path/link is the waybill; they keep the file), and builds a
-small MAP (the outline, the salient terms, and — if the corpus is at hand — the cards in the corpus it
-connects to). It stores NOTHING; the minted cards belong to the USER, never merged into the shared core.
+small MAP (the outline and the salient terms; `connects_to` is for an application with a library to fill,
+and this core has none). It stores NOTHING; the minted cards belong to the USER, never merged into the shared core.
 
 through() delegates to the context loop's floor (context.decontextualize / Stripped / leaks): the strip
 is byte-exactly reversible, and the operation is handed ONLY the necessity-only skeleton, so it cannot
@@ -109,27 +109,11 @@ def ingest(text: str, source: str = "", title: str = "", link: str = "") -> Dict
     outline = [c["title"] for c in cards][:60]
     the_map: Dict[str, Any] = {
         "source": src, "link": link, "sections": len(cards),
-        "outline": outline, "top_terms": _terms(text, 16), "connects_to": _connect(text),
+        "outline": outline, "top_terms": _terms(text, 16), "connects_to": [],
     }
     return {"ok": True, "cards": cards, "map": the_map,
             "note": ("The file was worked in the airlock and kicked back out — we kept nothing of it. "
                      "These cards and this map are yours; they point back to your file, which stays with you.")}
-
-
-def _connect(text: str, limit: int = 6) -> List[Dict[str, str]]:
-    """If the corpus is already at hand, name a few cards in the corpus this file connects to.
-    Never loads the corpus just for this — leaves the map's 'connects_to' empty rather than pay that cost."""
-    try:
-        import sys
-        corpus = sys.modules.get("concordance.corpus")
-        if corpus is None or not getattr(corpus, "_DEFAULT", None):
-            return []
-        q = " ".join(_terms(text, 10))
-        hits = corpus.search(q, limit=limit) if q else []
-        return [{"id": c.get("id"), "title": (c.get("title") or "")[:80], "shelf": c.get("shelf")}
-                for c in hits]
-    except Exception:  # noqa: BLE001 — the connection-map is a bonus, never a requirement
-        return []
 
 
 @dataclass(frozen=True)

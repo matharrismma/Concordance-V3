@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from concordance import cas
-from concordance.config import EngineConfig
-from concordance.derivation import refutations, verify_derivation
-from concordance.mcp import server as S
-from concordance.verifiers.base import band, merge_checks
+from concordance_core import cas
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import refutations, verify_derivation
+from concordance_core.mcp import server as S
+from concordance_core.verifiers.base import band, merge_checks
 
 # the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home
 _FIXTURES = str(Path(__file__).resolve().parent / "fixtures")
@@ -71,7 +71,7 @@ def test_broken_carries_a_rerunnable_counterexample_and_is_sealed(tmp_path, monk
 
 def test_receipt_page_shows_the_band(tmp_path, monkeypatch):
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    from concordance import http_api
+    from concordance_core import http_api
     r = S._call_tool("verify", {"steps": [{"id": "m", "domain": "public_finance", "spec": PKT}]}, EngineConfig())
     h = r["seal"]["content_hash"]
     html = http_api._receipt_html(cas.fetch(h), h)[2].decode()
@@ -79,7 +79,7 @@ def test_receipt_page_shows_the_band(tmp_path, monkeypatch):
 
 
 def test_bound_is_a_one_sided_band():
-    from concordance.verifiers.base import bound
+    from concordance_core.verifiers.base import bound
     ok = bound("d.c", 1.31, 1.25, "min", "dscr")
     assert ok.status == "CONFIRMED" and ok.data["band"]["low"] == 1.25 and ok.data["band"]["high"] is None
     bad = bound("d.c", 0.83, 0.80, "max", "ltv")
@@ -89,7 +89,7 @@ def test_bound_is_a_one_sided_band():
 
 
 def test_scribe_narrow_way_eliminates_and_brackets():
-    from concordance.scribe import score_pass
+    from concordance_core.scribe import score_pass
     pk = {"pi": [{"id": "m", "domain": "public_finance", "spec": {"PUBFIN_VERIFY": {
         "par": 12_000_000, "annual_rate": 0.045, "term_months": 240, "claimed_monthly_pi": 0}}}]}
     drafts = [{"writer": "a", "claims": [{"id": "pi", "value": 75917.93}, {"id": "fee", "value": 120000}]},
@@ -107,7 +107,7 @@ def test_scribe_narrow_way_eliminates_and_brackets():
 
 
 def test_scribe_run_is_staged_brackets_only_tighten():
-    from concordance.scribe import run
+    from concordance_core.scribe import run
     pk = {"pi": [{"id": "m", "domain": "public_finance", "spec": {"PUBFIN_VERIFY": {
         "par": 12_000_000, "annual_rate": 0.045, "term_months": 240, "claimed_monthly_pi": 0}}}]}
 
@@ -145,7 +145,7 @@ def test_margin_and_trace_read_like_an_otdr(tmp_path, monkeypatch):
     # sealed: the budget is in the record and on the page
     rec = cas.fetch(r["seal"]["content_hash"])
     assert rec["gate_results"][0]["details"]["budget"]["worst_step"] == "bad"
-    from concordance import http_api
+    from concordance_core import http_api
     html = http_api._receipt_html(rec, r["seal"]["content_hash"])[2].decode()
     assert "Link budget: chain fails at bad" in html and "margin:" in html
     # a clean chain reports its tightest splice
@@ -154,14 +154,14 @@ def test_margin_and_trace_read_like_an_otdr(tmp_path, monkeypatch):
 
 
 def test_bound_reports_headroom():
-    from concordance.verifiers.base import bound
+    from concordance_core.verifiers.base import bound
     assert abs(bound("d", 1.60, 1.25, "min", "dscr").data["band"]["used"] - 1.25 / 1.60) < 1e-9   # 78% of the way to the floor
     assert abs(bound("d", 0.60, 0.80, "max", "ltv").data["band"]["used"] - 0.75) < 1e-9
     assert bound("d", 0.90, 0.80, "max", "ltv").data["band"]["used"] > 1
 
 
 def test_trace_strata_and_connections_locate_the_fault():
-    from concordance.derivation import verify_derivation
+    from concordance_core.derivation import verify_derivation
     # [n: 12000000*0.02 = 240000, par uses n, bad binds par.actual_par and claims 82900]
     steps = copy.deepcopy(FAULT_LOCUS)
     r = verify_derivation(steps)
@@ -176,7 +176,7 @@ def test_trace_strata_and_connections_locate_the_fault():
 
 def test_holds_carries_a_bayesian_trust_from_benchmark_counts(tmp_path, monkeypatch):
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    from concordance.capabilities import _beta_upper, trust
+    from concordance_core.capabilities import _beta_upper, trust
     t = trust()
     if not t.get("available"):
         pytest.skip("no recorded benchmark (tools/benchmark.py --record)")
@@ -189,8 +189,8 @@ def test_holds_carries_a_bayesian_trust_from_benchmark_counts(tmp_path, monkeypa
 
 
 def test_energy_and_the_valve():
-    from concordance.derivation import verify_derivation
-    from concordance.scribe import run
+    from concordance_core.derivation import verify_derivation
+    from concordance_core.scribe import run
     # [par, debt claiming 82815.95 (ok), 82816.00 (edge) or 82900 (bad), binding par.actual_par]
     e_clean = verify_derivation(copy.deepcopy(CLEAN))["trace"]["budget"]["energy"]
     e_edge = verify_derivation(copy.deepcopy(EDGE))["trace"]["budget"]["energy"]

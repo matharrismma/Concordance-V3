@@ -2,7 +2,7 @@
 
 Task #127 (assessment F-12). This is the NORMATIVE description of how a Narrow Highway seal is
 minted and how anyone re-checks one without trusting us. The reference implementation is
-`src/concordance/validate.py` (`canonical_json_bytes`, `content_hash`); the independent verifier
+`src/concordance_core/validate.py` (`canonical_json_bytes`, `content_hash`); the independent verifier
 is `tools/verify_seal.py` (~60 lines, stdlib only, no concordance imports).
 
 ## Canonical form

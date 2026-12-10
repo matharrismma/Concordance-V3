@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import construction  # noqa: E402
+from concordance_core.verifiers import construction  # noqa: E402
 
 _HUGE = "1" + "0" * 400   # parses via float() to inf without raising
 

@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 import tzdata  # noqa: E402  - the `time` extra; the suite runs with it, as CI and the box install it
 
-from concordance.verifiers import calendar_time as ct  # noqa: E402
+from concordance_core.verifiers import calendar_time as ct  # noqa: E402
 
 
 def _check(tz, at, claimed):
@@ -80,8 +80,8 @@ def test_the_extra_pins_exactly_the_release_the_suite_runs():
 def test_the_sealed_record_names_the_release():
     """The seal keeps a step's status and detail, not its data - so the release must ride in the detail, or a receipt
     could not say which tz data its verdict read."""
-    from concordance import receipts
-    from concordance.derivation import verify_derivation
+    from concordance_core import receipts
+    from concordance_core.derivation import verify_derivation
     steps = [{"id": "c", "domain": "calendar_time", "spec": {"CAL_VERIFY": {
         "timezone": "America/New_York", "at_iso": "2024-07-04T12:00:00", "claimed_utc_offset_hours": -4}}}]
     res = verify_derivation(steps)

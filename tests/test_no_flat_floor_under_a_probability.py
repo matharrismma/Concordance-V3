@@ -28,8 +28,8 @@ from fractions import Fraction
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers import probability as P
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import probability as P
 
 PAST = "is past what this check can hold"
 

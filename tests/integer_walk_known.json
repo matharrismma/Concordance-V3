@@ -1,4 +1,4 @@
 {
- "about": "Run 2026-11-11-exact-integers, THE WALK (tools/integer_probe.py --walk): every int(), one-argument round(), math.floor, math.ceil or math.trunc call under src/concordance/verifiers/ whose first argument the walk marks, keyed as THE PROBE keys sites. Measured at the base, main d5003f5 (step measure); tests/test_integer_walk.py requires the walk's findings to equal this list, and that it holds every site in tests/integer_probe_known.json. It may only shrink: each fix step removes exactly the entries of the files it fixes, never adds one.",
+ "about": "Run 2026-11-11-exact-integers, THE WALK (tools/integer_probe.py --walk): every int(), one-argument round(), math.floor, math.ceil or math.trunc call under src/concordance_core/verifiers/ whose first argument the walk marks, keyed as THE PROBE keys sites. Measured at the base, main d5003f5 (step measure); tests/test_integer_walk.py requires the walk's findings to equal this list, and that it holds every site in tests/integer_probe_known.json. It may only shrink: each fix step removes exactly the entries of the files it fixes, never adds one.",
  "sites": []
 }

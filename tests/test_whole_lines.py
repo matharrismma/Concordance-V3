@@ -20,8 +20,8 @@ from fractions import Fraction
 
 import pytest
 
-from concordance import derivation as D
-from concordance.verifiers import mathematics as M
+from concordance_core import derivation as D
+from concordance_core.verifiers import mathematics as M
 
 TIMES, DIVIDE, MINUS, EN, DOT, CDOT = "×", "÷", "−", "–", "·", "⋅"
 PROSE = "the answer is stated in prose"

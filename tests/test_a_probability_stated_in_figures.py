@@ -34,8 +34,8 @@ from fractions import Fraction
 
 import pytest
 
-from concordance.derivation import verify_derivation
-from concordance.verifiers import probability as P
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import probability as P
 from test_no_flat_floor_under_a_probability import CHECKS as EIGHT, FAMILY as EIGHT_FAMILIES
 from test_no_flat_floor_under_a_probability import below, carried, of, poisson, within
 

@@ -9,7 +9,7 @@ names sympy reads as something else) and checker-28's finding (a symbol named by
 rename of the bare names does not reach), each refused by the oracle on its own, never by the verifier's guard;
 that the first mistake really changes a verdict; that R4's tables and the readings R2-R5 copy from the engine
 match mathematics.py and derivation.py, read as text and never imported; that neither the restatements nor their
-oracles load concordance.verifiers; and that no module under src/ imports or loads tools/restate.py or
+oracles load concordance_core.verifiers; and that no module under src/ imports or loads tools/restate.py or
 tools/restatement_audit.py.
 
 The worked examples are the benchmark's own claims (tools/benchmark.py's CLAIMS, cited per row), the lighthouse
@@ -38,8 +38,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 TOOL = ROOT / "tools" / "restate.py"
 FIXTURES = ROOT / "tests" / "fixtures"
-MATH = ROOT / "src" / "concordance" / "verifiers" / "mathematics.py"
-DERIVATION = ROOT / "src" / "concordance" / "derivation.py"
+MATH = ROOT / "src" / "concordance_core" / "verifiers" / "mathematics.py"
+DERIVATION = ROOT / "src" / "concordance_core" / "derivation.py"
 
 
 def _tool():
@@ -651,19 +651,19 @@ def test_the_restatements_import_nothing_from_the_verifiers():
             imported |= {a.name for a in n.names}
         elif isinstance(n, ast.ImportFrom):
             imported.add(n.module)
-    assert {m for m in imported if m.split(".")[0] == "concordance"} == {"concordance.validate"}
-    assert {m.split(".")[0] for m in imported} - {"concordance", "sympy"} <= set(sys.stdlib_module_names) | {"__future__"}
+    assert {m for m in imported if m.split(".")[0] == "concordance_core"} == {"concordance_core.validate"}
+    assert {m.split(".")[0] for m in imported} - {"concordance_core", "sympy"} <= set(sys.stdlib_module_names) | {"__future__"}
 
 
 def test_in_a_fresh_interpreter_nothing_loads_the_verifiers_and_the_output_is_the_same():
     """Every restatement and every oracle above, run in a fresh interpreter under a hash seed other than this
-    process's: concordance.verifiers and concordance.derivation never load, and the output is this process's."""
+    process's: concordance_core.verifiers and concordance_core.derivation never load, and the output is this process's."""
     script = (
         "import importlib.util, json, sys\n"
         f"spec = importlib.util.spec_from_file_location('_t_restate', {str(Path(__file__))!r})\n"
         "T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)\n"
         "out = T._digest(T._tool())\n"
-        "loaded = sorted(m for m in sys.modules if m.startswith(('concordance.verifiers', 'concordance.derivation')))\n"
+        "loaded = sorted(m for m in sys.modules if m.startswith(('concordance_core.verifiers', 'concordance_core.derivation')))\n"
         "print(json.dumps({'out': out, 'loaded': loaded, 'sympy': 'sympy' in sys.modules}))\n")
     seed = "2" if os.environ.get("PYTHONHASHSEED") == "1" else "1"
     env = dict(os.environ, PYTHONHASHSEED=seed)
@@ -709,7 +709,7 @@ def test_no_module_under_src_imports_or_loads_the_restatement_tools():
     words = ["x = 'the Restatement (Second) of Contracts'", "def restated():\n    restatement = 1",
              "import restatements_of_law", "s = 'we restate the claim'", "t = 'restate.python'"]
     assert [s for s in words if _loads_the_tools(s)] == []
-    law = (ROOT / "src" / "concordance" / "verifiers" / "law.py").read_text(encoding="utf-8")
+    law = (ROOT / "src" / "concordance_core" / "verifiers" / "law.py").read_text(encoding="utf-8")
     assert "Restatement (Second) of" in law and _loads_the_tools(law) == []
     files = sorted((ROOT / "src").rglob("*.py"))
     assert len(files) > 100

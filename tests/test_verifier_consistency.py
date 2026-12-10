@@ -17,10 +17,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import (  # noqa: E402
+from concordance_core.verifiers import (  # noqa: E402
     VERIFIERS, WITNESS_VERIFIERS,
 )
-from concordance.verifiers.base import (  # noqa: E402
+from concordance_core.verifiers.base import (  # noqa: E402
     confirm, dispatch, mismatch,
 )
 

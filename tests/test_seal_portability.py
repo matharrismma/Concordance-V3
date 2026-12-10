@@ -16,9 +16,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance import signing  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
-from concordance.mcp import server as _server  # noqa: E402
+from concordance_core import signing  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+from concordance_core.mcp import server as _server  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("seal_portability", ROOT / "tools" / "seal_portability.py")
 sp = importlib.util.module_from_spec(_spec)

@@ -1,7 +1,7 @@
 """Unit-pin the biology verifier (A2, 2026-10-06). Mendelian ratio: observed [75,25] is consistent with
 a 3:1 ratio (chi-square ~ 0); [50,50] is not. Missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import biology as BI
+from concordance_core.verifiers import biology as BI
 
 
 def test_mendelian():

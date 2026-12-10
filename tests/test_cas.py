@@ -10,7 +10,7 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from concordance import cas
+from concordance_core import cas
 
 
 def _base():

@@ -1,6 +1,6 @@
 """THE MEMO: a domain's fingerprint hashes everything a verdict in it reads, so a stored verdict cannot outlive a change.
 
-The fingerprint hashes the import closure of the domain's verifier inside src/concordance, and of the runner, verifiers/
+The fingerprint hashes the import closure of the domain's verifier inside src/concordance_core, and of the runner, verifiers/
 __init__.py, whose run_for_domain drives every domain and calls verifiers/spec.py for each; so verifiers/__init__.py and
 spec.py are in every closure. derivation.py, which folds every verdict, is hashed for every domain and not walked: it
 imports the bridges and mathematics for all, and a domain that never reads them must not move with them. The closure is
@@ -15,11 +15,11 @@ from pathlib import Path
 
 import pytest
 
-from concordance import bucket, derivation
-from concordance.derivation import verify_derivation
-from concordance.verifiers import base, physical_constants, scale_base, si_units, spec as spec_module
+from concordance_core import bucket, derivation
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import base, physical_constants, scale_base, si_units, spec as spec_module
 
-P = "concordance."
+P = "concordance_core."
 V = P + "verifiers."
 RUNNER = {P[:-1], P + "cas", P + "config", P + "layers", P + "validate", P + "derivation", V[:-1], V + "base", V + "spec",
           V + "_integer",       # base.py reads its digits through THE RULE (run 2026-11-11-exact-integers, step fix-b)
@@ -69,7 +69,7 @@ def test_an_unknown_domain_has_no_closure_and_no_fingerprint():
 
 
 def test_every_verifier_has_a_fingerprint_and_hashes_the_shared_comparison():
-    from concordance import verifiers
+    from concordance_core import verifiers
     one_name_each = {module: domain for domain, module in verifiers.VERIFIERS.items()}
     for module, domain in sorted(one_name_each.items()):
         assert bucket.verifier_fingerprint(domain) != "unknown", domain
@@ -97,7 +97,7 @@ def test_a_changed_shared_module_moves_the_key_of_a_domain_that_reads_it_and_no_
     assert bucket.key_for(does_not, "a" * 64) == before[does_not][1]
 
 
-@pytest.mark.parametrize("module", [base, derivation, spec_module, sys.modules["concordance.verifiers"]],
+@pytest.mark.parametrize("module", [base, derivation, spec_module, sys.modules["concordance_core.verifiers"]],
                          ids=["base", "derivation", "spec", "verifiers-init"])
 @pytest.mark.parametrize("domain", ["public_finance", "chess", "mathematics", "physics", "geometry", "astronomy"])
 def test_what_every_verdict_reads_moves_every_domains_key(module, domain, tmp_path, monkeypatch):
@@ -135,7 +135,7 @@ def test_a_lazy_import_counts():
 
 def test_the_closure_imports_nothing(monkeypatch):
     """A module the source names but no one has imported is read from its file, not loaded."""
-    from concordance.verifiers import astronomy  # noqa: F401 — the root is loaded, as the registry would load it
+    from concordance_core.verifiers import astronomy  # noqa: F401 — the root is loaded, as the registry would load it
     gone = V + "rela_scale"
     monkeypatch.delitem(sys.modules, gone, raising=False)
     assert gone in bucket.verifier_closure("astronomy") and gone not in sys.modules

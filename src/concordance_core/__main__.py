@@ -1,14 +1,14 @@
 """Run the engine from the command line.
 
-    python -m concordance serve [--host H] [--port N]     HTTP API + MCP at /mcp
-    python -m concordance mcp                             MCP server over stdio
-    python -m concordance mcp --list-tools
-    python -m concordance verify '<json: {steps|mode,params|claim}>'
-    python -m concordance keygen                          print a fresh issuer key (CONCORDANCE_ISSUER_KEY) + kid
-    python -m concordance notary register <store> <public_key> [--data-dir D]    bind a store's name to its key
-    python -m concordance notary retire <store> [--data-dir D]                   no new checkpoints; the name stays used
-    python -m concordance notary list [--data-dir D]
-    python -m concordance notary verify <store> [--key <V3 public key>] [--data-dir D]
+    python -m concordance_core serve [--host H] [--port N]     HTTP API + MCP at /mcp
+    python -m concordance_core mcp                             MCP server over stdio
+    python -m concordance_core mcp --list-tools
+    python -m concordance_core verify '<json: {steps|mode,params|claim}>'
+    python -m concordance_core keygen                          print a fresh issuer key (CONCORDANCE_ISSUER_KEY) + kid
+    python -m concordance_core notary register <store> <public_key> [--data-dir D]    bind a store's name to its key
+    python -m concordance_core notary retire <store> [--data-dir D]                   no new checkpoints; the name stays used
+    python -m concordance_core notary list [--data-dir D]
+    python -m concordance_core notary verify <store> [--key <V3 public key>] [--data-dir D]
                                                           (docs/NOTARY.md; --data-dir defaults to CONCORDANCE_DATA_DIR)
 """
 from __future__ import annotations

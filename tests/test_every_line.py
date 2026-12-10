@@ -24,7 +24,7 @@ from fractions import Fraction
 
 import pytest
 
-from concordance.verifiers import mathematics as M
+from concordance_core.verifiers import mathematics as M
 
 EN, DOT, MINUS = "–", "·", "−"
 A = "3 + 5"

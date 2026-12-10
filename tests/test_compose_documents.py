@@ -2,10 +2,10 @@
 numbers): no real deal is used anywhere in this repository."""
 import copy, sys
 from pathlib import Path
-from concordance import cas, compose, http_api
-from concordance.config import EngineConfig
-from concordance.mcp.server import _call_tool
-from concordance.validate import canonical_json_bytes, sha256_bytes
+from concordance_core import cas, compose, http_api
+from concordance_core.config import EngineConfig
+from concordance_core.mcp.server import _call_tool
+from concordance_core.validate import canonical_json_bytes, sha256_bytes
 
 # the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home
 _FIXTURES = str(Path(__file__).resolve().parent / "fixtures")

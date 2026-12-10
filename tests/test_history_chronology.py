@@ -1,7 +1,7 @@
 """Unit-pin the history_chronology verifier (A2, 2026-10-06). The year 1999 CE falls in the 20th
 century. Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import history_chronology as HC
+from concordance_core.verifiers import history_chronology as HC
 
 
 def test_century_assignment():

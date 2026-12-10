@@ -157,10 +157,10 @@ it belongs to.
 A store's name is bound to its public key on V3's side, by the operator:
 
 ```
-python -m concordance notary register <store> <public_key> [--data-dir D]
-python -m concordance notary retire <store> [--data-dir D]
-python -m concordance notary list [--data-dir D]
-python -m concordance notary verify <store> [--key <V3 public key>] [--data-dir D]
+python -m concordance_core notary register <store> <public_key> [--data-dir D]
+python -m concordance_core notary retire <store> [--data-dir D]
+python -m concordance_core notary list [--data-dir D]
+python -m concordance_core notary verify <store> [--key <V3 public key>] [--data-dir D]
 ```
 
 `--data-dir` defaults to `CONCORDANCE_DATA_DIR`; with neither, the command refuses rather than guess, and it refuses

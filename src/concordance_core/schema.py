@@ -326,7 +326,7 @@ def schema_for(domain: str) -> Dict[str, Any]:
     # unrecognised local (input_fields empty), so no domain loses its schema.
     inp = a.get("input_fields") or a["fields"]
     props = {f: {"type": ["number", "string", "boolean", "array", "object"]} for f in inp}
-    return {"domain": d if mod not in _V.VERIFIERS.get("_core", ()) and not mod.startswith("concordance.") else a["module"],
+    return {"domain": d if mod not in _V.VERIFIERS.get("_core", ()) and not mod.startswith(__package__ + ".") else a["module"],
             "artifact_key": a["artifact_key"],
             "packet": {"type": "object", "properties": {a["artifact_key"] or "SPEC": {
                 "type": "object", "properties": props, "additionalProperties": True}}},
@@ -341,7 +341,7 @@ def schema_for(domain: str) -> Dict[str, Any]:
 
 def _named(mod_path: str) -> str:
     """The domain a caller names a module by: a core module by its own name, a plugin by the name it registered."""
-    if mod_path.startswith("concordance."):
+    if mod_path.startswith(__package__ + "."):
         return mod_path.rsplit(".", 1)[-1]
     return next(k for k, v in sorted(_V.VERIFIERS.items()) if v == mod_path)
 

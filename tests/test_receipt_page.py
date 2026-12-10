@@ -4,9 +4,9 @@ import copy
 import json
 import sys
 from pathlib import Path
-from concordance import cas, http_api, receipts
-from concordance.config import EngineConfig
-from concordance.mcp.server import _call_tool
+from concordance_core import cas, http_api, receipts
+from concordance_core.config import EngineConfig
+from concordance_core.mcp.server import _call_tool
 
 # the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home
 _FIXTURES = str(Path(__file__).resolve().parent / "fixtures")

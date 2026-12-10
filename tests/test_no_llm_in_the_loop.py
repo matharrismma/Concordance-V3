@@ -12,10 +12,10 @@ That has always been true by construction — there is no model-client import an
 but a guarantee that lives only in prose can be broken by one convenient import in a hurry (the exact
 seam an external `check` wrapper filled with an LLM, which 401'd and reminded us the dependency is not
 ours and not needed). This test makes the guarantee enforced: the whole serving engine (every module
-under src/concordance — core AND every door) is parsed, and if any module imports a hosted-or-local
+under src/concordance_core — core AND every door) is parsed, and if any module imports a hosted-or-local
 model client, or calls a model's generate endpoint, CI goes red.
 
-Scope is the RUNTIME loop (src/concordance). Build-time seeders under tools/ are not the loop and are
+Scope is the RUNTIME loop (src/concordance_core). Build-time seeders under tools/ are not the loop and are
 not guarded here. AST-based on purpose: the codebase says "no LLM", "conduit, not oracle", "no model"
 all over its prose and docstrings — those must never trip the guard, and only real imports/calls do.
 """
@@ -24,7 +24,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-ENGINE = Path(__file__).resolve().parent.parent / "src" / "concordance"
+ENGINE = Path(__file__).resolve().parent.parent / "src" / "concordance_core"
 
 # Single-token import roots that put a model in the loop — hosted LLM clients, local runners, and the
 # ML frameworks a neural model would ride in on. None are present; the guard keeps it that way.

@@ -1,4 +1,4 @@
-"""Run 2026-11-11-exact-integers, step fix-b: THE RULE (src/concordance/verifiers/_integer.py) closes every other
+"""Run 2026-11-11-exact-integers, step fix-b: THE RULE (src/concordance_core/verifiers/_integer.py) closes every other
 lossy integer read in the verifiers, so THE PROBE and THE WALK each find nothing and both known lists are empty.
 
 Step fix-a2 closed six files (tests/test_exact_integers.py); this step closes the forty others the lists held, and
@@ -29,7 +29,7 @@ from pathlib import Path
 
 import pytest
 
-from concordance.derivation import verify, verify_derivation
+from concordance_core.derivation import verify, verify_derivation
 
 ROOT = Path(__file__).resolve().parent.parent
 H, B, E, I = "HOLDS", "BROKEN", "SYSTEM_ERROR", "INCOMPLETE"
@@ -323,7 +323,7 @@ def test_each_crafted_case_reads_by_the_rule(site, case, given, base, now):
 
 def test_the_determinism_check_reads_its_trial_count_by_the_rule():
     """computer_science.py:verify_determinism:int(spec.get("trials", 3))#1: 2.5 trials ran as 2 at the base."""
-    from concordance.verifiers import computer_science as CS
+    from concordance_core.verifiers import computer_science as CS
     code = "def f(x):\n    return x * 2\n"
     spec = {"code": code, "function_name": "f", "test_cases": [{"args": [1]}]}
     r = CS.verify_determinism(dict(spec, trials=2.5))
@@ -333,7 +333,7 @@ def test_the_determinism_check_reads_its_trial_count_by_the_rule():
 
 def test_a_polynomial_reads_its_coefficients_by_the_rule():
     """polynomial.py:rational_roots:int(v)#1 and _divisors:int(n)#1: [1, -5.5, 6] was read as [1, -5, 6] (roots 2, 3)."""
-    from concordance.verifiers import polynomial as PO
+    from concordance_core.verifiers import polynomial as PO
     with pytest.raises(ValueError, match=r"coeffs is not a whole number: -5\.5"):
         PO.rational_roots([1, -5.5, 6])
     with pytest.raises(ValueError):
@@ -344,7 +344,7 @@ def test_a_polynomial_reads_its_coefficients_by_the_rule():
 def test_a_word_count_claim_reads_by_the_rule(monkeypatch):
     """linguistics.py:verify_word_count:int(claimed_count)#1 and int(actual)#1, with the corpus stubbed: a claimed
     count of 3.5 was read as 3 at the base; the corpus's own count reads exactly."""
-    from concordance.verifiers import linguistics as LI
+    from concordance_core.verifiers import linguistics as LI
     monkeypatch.setattr(LI, "_word_study", lambda strongs: {"occurrence_count": 3.0})
     monkeypatch.setattr(LI, "_layer0_unavailable", lambda result: False)
     def status(claimed):
@@ -416,7 +416,7 @@ def test_mathematics_reads_its_own_integers_as_before(params, want):
 
 def test_the_numpy_scan_reads_its_own_floors_as_before():
     """riemann_accel.py:_np_z:int(m.max())#1: m is the int64 array of floors, read through operator.index."""
-    from concordance.verifiers import riemann_accel as RA
+    from concordance_core.verifiers import riemann_accel as RA
     if RA._numpy() is False:
         pytest.skip("numpy absent")
     ts = [600.0 + 0.37 * i for i in range(50)]
@@ -425,13 +425,13 @@ def test_the_numpy_scan_reads_its_own_floors_as_before():
 
 def test_the_si_units_parser_reads_its_exponent_digits_as_before():
     """si_units.py:_atom:int(m.group(2) or 1)#1."""
-    from concordance.verifiers import si_units as SI
+    from concordance_core.verifiers import si_units as SI
     assert SI.parse("m^3") == ({"m": 3}, 1.0) and SI.convert(1.0, "km^2", "m^2") == 1000000.0
 
 
 def test_the_stated_precision_reads_its_exponent_digits_as_before():
     """base.py:stated_precision:int(m.group(3) or 0)#1."""
-    from concordance.verifiers import base as BA
+    from concordance_core.verifiers import base as BA
     assert [BA.stated_precision(x) for x in ("2.5e-3", "1.20E+4", "300", "7")] == [
         (2, 5e-05), (3, 50.0), (1, 50.0), (1, 0.5)]
 
@@ -485,14 +485,14 @@ def test_the_occupant_load_rounds_a_real_quotient_up():
 def test_the_power_analysis_rounds_the_required_n_up():
     """n = ceil(2 ((z_a/2 + z_b) / d)^2) + 1: 62.79 at d 0.5, so 64 per group. Read through the verifier itself, not
     the 8 s verify window: its first read imports scipy.stats, which a cold Python 3.12 took past the window."""
-    from concordance.verifiers import biology as BI
+    from concordance_core.verifiers import biology as BI
     def n_per_group(n):
         return str(BI.verify_sample_size_powered({"power_analysis": {"effect_size": 0.5, "n_per_group": n}}).status)
     assert n_per_group(64) == "CONFIRMED" and n_per_group(63) == "MISMATCH"
 
 
 def test_the_repeat_factor_is_whole_windows_plus_one():
-    from concordance.verifiers import computer_science as CS
+    from concordance_core.verifiers import computer_science as CS
     assert CS._repeat_factor(0.2, 0.03) == 7 and CS._repeat_factor(0.2, 0.15) == 2 and CS._repeat_factor(0.2, 0.0) == 10
 
 
@@ -507,7 +507,7 @@ def test_paint_and_tiles_round_a_real_quotient_up():
 def test_the_julian_day_floors_as_meeus_writes_it():
     """Meeus, Astronomical Algorithms, examples 7.a and 7.b, with the day's fraction: 1957 Oct 4.81 (Gregorian) is
     JD 2436116.31 and 333 Jan 27.5 (Julian) is JD 1842713.0; each JD reads back as its calendar date."""
-    from concordance.verifiers import ephemeris as EP
+    from concordance_core.verifiers import ephemeris as EP
     assert abs(EP._julian_day(1957, 10, 4.81) - 2436116.31) < 1e-6 and EP._jd_to_iso_date(2436116.31) == "1957-10-04"
     assert abs(EP._julian_day(333, 1, 27.5) - 1842713.0) < 1e-6 and EP._jd_to_iso_date(1842713.0) == "0333-01-27"
     assert EP._jd_to_iso_date(2451544.75) == "2000-01-01"
@@ -522,7 +522,7 @@ def test_the_issuance_par_rounds_up_to_its_step():
 
 def test_the_c_table_covers_every_main_sum_below_its_height():
     import math
-    from concordance.verifiers import riemann_accel as RA
+    from concordance_core.verifiers import riemann_accel as RA
     assert RA._table_size(1000.5) == 13 and RA._table_size(20.0) == 2
     for tmax in (600.37, 1000.5, 2500.25):
         longest = max(math.floor(math.sqrt(t / RA._TWO_PI)) for t in (tmax * k / 100 for k in range(1, 101)))

@@ -30,19 +30,19 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import benchmark  # noqa: E402
-from concordance import schema  # noqa: E402
-from concordance import verifiers as V  # noqa: E402
-from concordance.compute import _UNITS as FACTORS  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
-from concordance.derivation import verify_derivation  # noqa: E402
-from concordance.mcp.server import _call_tool  # noqa: E402
-from concordance.verifiers import acoustics  # noqa: E402
-from concordance.verifiers import log_scale as LS  # noqa: E402
-from concordance.verifiers import product_law as PL  # noqa: E402
-from concordance.verifiers import si_units as U  # noqa: E402
+from concordance_core import schema  # noqa: E402
+from concordance_core import verifiers as V  # noqa: E402
+from concordance_core.compute import _UNITS as FACTORS  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+from concordance_core.derivation import verify_derivation  # noqa: E402
+from concordance_core.mcp.server import _call_tool  # noqa: E402
+from concordance_core.verifiers import acoustics  # noqa: E402
+from concordance_core.verifiers import log_scale as LS  # noqa: E402
+from concordance_core.verifiers import product_law as PL  # noqa: E402
+from concordance_core.verifiers import si_units as U  # noqa: E402
 
 C = EngineConfig()
-CORE = sorted({v for v in V.VERIFIERS.values() if v.startswith("concordance.")})
+CORE = sorted({v for v in V.VERIFIERS.values() if v.startswith("concordance_core.")})
 # the one law-recording branch no benchmark claim runs: fibre loss from the two powers
 EXTRA = [{"domain": "optics", "spec": {"OPT_VERIFY": {"power_in_mw": 10.0, "power_out_mw": 1.0, "claimed_loss_db": 10.0}}},
          # an angle conversion records a law of its own (units._PI_CONVERSION), and no benchmark case converts an angle
@@ -302,7 +302,7 @@ def test_by_law_takes_a_domain_by_any_name_it_goes_by_and_ignores_one_it_does_no
 
 
 def test_a_cry_for_help_is_never_answered_with_a_law(monkeypatch):
-    import concordance.text as text
+    import concordance_core.text as text
     monkeypatch.setattr(text, "is_crisis", lambda t: True)
     r = lookup("log scale decibel ratio")
     assert r["crisis"] is True and r["by_law"] == {} and r["schemas"] == {}
@@ -323,9 +323,9 @@ def test_a_reply_is_the_callers_own_copy():
 
 
 def test_asking_by_law_loads_no_mathematics_library_and_no_module_that_records_no_law():
-    code = ("import sys; from concordance import schema; r = schema.by_law('log scale and product of powers'); "
+    code = ("import sys; from concordance_core import schema; r = schema.by_law('log scale and product of powers'); "
             "print(sorted(r), [m for m in ('sympy', 'scipy', 'numpy', 'mpmath') if m in sys.modules], "
-            "'concordance.verifiers.real_estate' in sys.modules, 'concordance.verifiers.acoustics' in sys.modules)")
+            "'concordance_core.verifiers.real_estate' in sys.modules, 'concordance_core.verifiers.acoustics' in sys.modules)")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120,
                          env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
     assert out.stdout.strip() == "['log_scale', 'product_of_powers'] [] False True", out.stdout + out.stderr
@@ -361,7 +361,7 @@ import nh_fake_bare as BL
 import nh_fake_law as FL
 import nh_fake_noform as NL
 from nh_fake_law import law as build
-from concordance.verifiers.base import band, bound
+from concordance_core.verifiers.base import band, bound
 
 K = 3
 UNIT = "kg"

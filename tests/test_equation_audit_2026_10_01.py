@@ -5,8 +5,8 @@ stays closed. No test anywhere referenced v_source_mps or claimed_drop_pct befor
 the two WRONG findings lived in unpinned branches.
 """
 
-from concordance.verifiers import acoustics, photonics, energy, thermodynamics, nuclear_physics
-from concordance.verifiers import physics, astronomy
+from concordance_core.verifiers import acoustics, photonics, energy, thermodynamics, nuclear_physics
+from concordance_core.verifiers import physics, astronomy
 
 
 # ── WRONG 1: acoustics.doppler_shift — source sign contradicted its own convention ────────

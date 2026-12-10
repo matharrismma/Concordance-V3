@@ -1,7 +1,7 @@
 """Unit-pin the probability verifier (A2, 2026-10-06). Binomial(10,3,0.5)=0.1172; E[X]=2.3 for
 outcomes [1,2,3] with p [0.2,0.3,0.5]."""
 from __future__ import annotations
-from concordance.verifiers import probability as P
+from concordance_core.verifiers import probability as P
 
 
 def test_binomial_probability():

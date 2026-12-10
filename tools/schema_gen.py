@@ -4,7 +4,7 @@
     PYTHONPATH=src python tools/schema_gen.py --check    # exit 1 if any domain lacks an artifact key or fields
 """
 import json, sys
-from concordance import schema, verifiers as V
+from concordance_core import schema, verifiers as V
 
 V._load_plugins()
 mods = sorted({v.rsplit(".", 1)[-1] for v in V.VERIFIERS.values()})

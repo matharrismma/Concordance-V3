@@ -18,9 +18,9 @@ import random
 
 import pytest
 
-from concordance import receipts
-from concordance.derivation import verify_derivation
-from concordance.verifiers import (acoustics, archaeology, astronomy, chemistry, cybersecurity, ecology, electrical,
+from concordance_core import receipts
+from concordance_core.derivation import verify_derivation
+from concordance_core.verifiers import (acoustics, archaeology, astronomy, chemistry, cybersecurity, ecology, electrical,
                                    electrochemistry, geology, information_theory, log_scale as LS, meteorology,
                                    music_theory, neuroscience, nuclear_physics, optics, photography, photonics,
                                    quantum_computing, sports_analytics, thermal_scale, thermodynamics)

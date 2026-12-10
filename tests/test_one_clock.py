@@ -1,6 +1,6 @@
 """THE ONE CLOCK (2026-12-04).
 
-Every part of the core that needs the instant reads concordance/clock.py. Before this the host's clock was read
+Every part of the core that needs the instant reads concordance_core/clock.py. Before this the host's clock was read
 separately in eight modules. Two things are pinned here:
 
   * no module of the package but clock.py reads the host's clock for itself (every source file is parsed);
@@ -18,11 +18,11 @@ from pathlib import Path
 
 import pytest
 
-from concordance import clock, engine, ledger, notary, telemetry
-from concordance.config import EngineConfig
-from concordance.derivation import verify_derivation
-from concordance.mcp import server as S
-from concordance.verifiers import spec as registered
+from concordance_core import clock, engine, ledger, notary, telemetry
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import verify_derivation
+from concordance_core.mcp import server as S
+from concordance_core.verifiers import spec as registered
 
 PKG = Path(clock.__file__).resolve().parent
 T0 = 1796411251                                   # 2026-12-04T19:07:31Z
@@ -98,20 +98,20 @@ def host_clock_reads(source: str):
 
 
 def one_clock_reads(source: str, rel: str):
-    """Every place `source` reads concordance/clock.py: {(file, function, what it reads)}."""
+    """Every place `source` reads concordance_core/clock.py: {(file, function, what it reads)}."""
     tree = ast.parse(source)
     names, out = set(), set()
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             mod = node.module or ""
             for a in node.names:
-                if a.name == "clock" and ((node.level and not mod) or (not node.level and mod == "concordance")):
+                if a.name == "clock" and ((node.level and not mod) or (not node.level and mod == "concordance_core")):
                     names.add(a.asname or "clock")
-                elif mod.split(".")[-1] == "clock" and (node.level or mod.startswith("concordance")):
+                elif mod.split(".")[-1] == "clock" and (node.level or mod.startswith("concordance_core")):
                     out.add((rel, "<import>", a.name))          # from .clock import now: a reader by another road
         elif isinstance(node, ast.Import):
             for a in node.names:
-                if a.name == "concordance.clock":
+                if a.name == "concordance_core.clock":
                     out.add((rel, "<import>", a.asname or a.name))
 
     def visit(node, func):
@@ -188,11 +188,11 @@ def test_a_span_or_a_given_instant_is_not_taken_for_the_clock(source):
 def test_a_read_of_the_one_clock_is_seen_by_every_road():
     assert one_clock_reads("from . import cas, clock as _clock\ndef f():\n    return _clock.now()\n", "a.py") == {("a.py", "f", "now")}
     assert one_clock_reads("from .. import clock\nx = clock.stated\n", "v/a.py") == {("v/a.py", "<module>", "stated")}
-    assert one_clock_reads("from concordance import clock\nclass A:\n    def g(self):\n        return clock.utc(5)\n",
+    assert one_clock_reads("from concordance_core import clock\nclass A:\n    def g(self):\n        return clock.utc(5)\n",
                            "a.py") == {("a.py", "g", "utc")}
     assert one_clock_reads("from .clock import now\n", "a.py") == {("a.py", "<import>", "now")}
-    assert one_clock_reads("from concordance.clock import stated as s\n", "a.py") == {("a.py", "<import>", "stated")}
-    assert one_clock_reads("import concordance.clock\n", "a.py") == {("a.py", "<import>", "concordance.clock")}
+    assert one_clock_reads("from concordance_core.clock import stated as s\n", "a.py") == {("a.py", "<import>", "stated")}
+    assert one_clock_reads("import concordance_core.clock\n", "a.py") == {("a.py", "<import>", "concordance_core.clock")}
     assert one_clock_reads("from .chess import clock\nx = clock.now\n", "a.py") == set()       # another module's name
     assert one_clock_reads("import time\nx = time.monotonic()\n", "a.py") == set()
 

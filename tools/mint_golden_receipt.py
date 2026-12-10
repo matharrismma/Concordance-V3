@@ -16,9 +16,9 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance import cas, signing, transparency as T  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
-from concordance.mcp import server as S  # noqa: E402
+from concordance_core import cas, signing, transparency as T  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+from concordance_core.mcp import server as S  # noqa: E402
 
 priv, _pub = signing.generate_keypair()
 os.environ["CONCORDANCE_ISSUER_KEY"] = priv

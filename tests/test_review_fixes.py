@@ -17,8 +17,8 @@ _FIXTURES = str(_ROOT / "tests" / "fixtures")
 if _FIXTURES not in sys.path:
     sys.path.insert(0, _FIXTURES)
 
-from concordance.verifiers import energy, calendar_time, medicine  # noqa: E402
-from concordance import derivation  # noqa: E402
+from concordance_core.verifiers import energy, calendar_time, medicine  # noqa: E402
+from concordance_core import derivation  # noqa: E402
 from derivation_tier import GAP_DEPENDENCY  # noqa: E402
 
 
@@ -89,7 +89,7 @@ def test_computer_science_refuses_code_exec_by_default():
     returns an ERROR that names the refusal, never CONFIRMED. conftest.py sets the var for the rest
     of the suite (so the runner is exercised where it matters); this test clears it to prove the
     secure default still holds. Uses os.environ (not monkeypatch) so it also runs as a script."""
-    from concordance.verifiers import computer_science as cs  # noqa: PLC0415
+    from concordance_core.verifiers import computer_science as cs  # noqa: PLC0415
     spec = {"function_name": "square", "code": "def square(n):\n    return n * n",
             "test_cases": [{"args": [3], "expected": 9}]}
     prior = os.environ.pop("CONCORDANCE_ALLOW_CODE_EXEC", None)

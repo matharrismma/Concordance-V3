@@ -26,9 +26,9 @@ sys.path.insert(0, str(ROOT / "tests" / "fixtures"))
 
 import benchmark  # noqa: E402
 import derivation_tier  # noqa: E402
-from concordance import http_api  # noqa: E402
-from concordance.verifiers import mathematics as M  # noqa: E402
-from concordance.verifiers import physics as P  # noqa: E402
+from concordance_core import http_api  # noqa: E402
+from concordance_core.verifiers import mathematics as M  # noqa: E402
+from concordance_core.verifiers import physics as P  # noqa: E402
 from parse_tripwire import tripwire  # noqa: E402
 
 pytestmark = pytest.mark.filterwarnings("ignore")
