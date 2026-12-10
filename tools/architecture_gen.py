@@ -6,7 +6,6 @@ import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from concordance import capabilities, tool_registry, __version__
-from concordance import verifiers as V
 
 cap = capabilities.statement()
 core = [l.split()[0] for l in open(os.path.join(ROOT, "CORE_MODULES.txt")) if not l.startswith("#")]

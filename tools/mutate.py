@@ -6,7 +6,7 @@ Picks N verifier modules at random, flips ONE arithmetic operator (or comparison
 benchmark in a subprocess, and reports whether the mutation was DETECTED (any FP or FN, or an exception).
 Restores every file. Exit 1 if any mutation went undetected.
 """
-import glob, os, random, re, subprocess, sys
+import glob, os, random, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src", "concordance", "verifiers")
@@ -35,7 +35,7 @@ def mutate_once(path: str, rnd: random.Random):
         return None, None
     t = rnd.choice(good)
     lines = src.splitlines(keepends=True)
-    (r0, c0), (r1, c1) = t.start, t.end
+    (r0, c0), c1 = t.start, t.end[1]
     line = lines[r0 - 1]
     lines[r0 - 1] = line[:c0] + OP_FLIPS[t.string] + line[c1:]
     return "".join(lines), f"line {r0}: {t.string!r} -> {OP_FLIPS[t.string]!r}"

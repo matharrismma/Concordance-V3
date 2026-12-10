@@ -40,7 +40,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List
 
-from .base import band, merge_checks, VerifierResult, na, confirm, mismatch, error, clamp_tol
+from .base import band, merge_checks, VerifierResult, na, confirm, error, clamp_tol
 from .base import dispatch
 from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
 

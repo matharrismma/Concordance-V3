@@ -18,7 +18,6 @@ no LLM client; the demo in tools/ shows stub writers.
 from __future__ import annotations
 
 import copy
-import json
 from typing import Any, Dict, List, Optional, Protocol
 
 from ..derivation import verify_derivation

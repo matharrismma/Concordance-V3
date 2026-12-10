@@ -74,7 +74,7 @@ def test_receipt_page_shows_the_band(tmp_path, monkeypatch):
     from concordance import http_api
     r = S._call_tool("verify", {"steps": [{"id": "m", "domain": "public_finance", "spec": PKT}]}, EngineConfig())
     h = r["seal"]["content_hash"]
-    html = http_api._receipt_html(cas.fetch(h), h).decode()
+    html = http_api._receipt_html(cas.fetch(h), h)[2].decode()
     assert "must lie in" in html and "monthly_pi" in html and "survived" in html
 
 
@@ -146,7 +146,7 @@ def test_margin_and_trace_read_like_an_otdr(tmp_path, monkeypatch):
     rec = cas.fetch(r["seal"]["content_hash"])
     assert rec["gate_results"][0]["details"]["budget"]["worst_step"] == "bad"
     from concordance import http_api
-    html = http_api._receipt_html(rec, r["seal"]["content_hash"]).decode()
+    html = http_api._receipt_html(rec, r["seal"]["content_hash"])[2].decode()
     assert "Link budget: chain fails at bad" in html and "margin:" in html
     # a clean chain reports its tightest splice
     r2 = S._call_tool("verify", {"steps": copy.deepcopy(CLEAN)}, EngineConfig())

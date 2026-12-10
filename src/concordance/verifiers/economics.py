@@ -46,7 +46,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
+from .base import VerifierResult, na, mismatch, error, clamp_tol, band
 from .base import held_in_range  # a formula's verdict only inside its range
 from . import product_law as _law  # one law behind every value that is a product of powers
 

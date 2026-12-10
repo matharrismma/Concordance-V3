@@ -291,7 +291,6 @@ def verify_rectangle_properties(spec: Dict[str, Any]) -> VerifierResult:
 
 def verify_sphere_properties(spec: Dict[str, Any]) -> VerifierResult:
     """V = (4/3)πr³ ;  A = 4πr²."""
-    import math
     name = "geometry.sphere"
     r = spec.get("sphere_radius")
     if r is None:

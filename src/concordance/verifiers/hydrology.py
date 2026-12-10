@@ -26,10 +26,9 @@ HYD_VERIFY shape (any subset):
     }
 """
 from __future__ import annotations
-import math
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import VerifierResult, na, error, clamp_tol, band
 from .base import dispatch  # declarative run() driver
 from .base import where_it_holds  # a verdict says where its law holds
 
@@ -53,7 +52,6 @@ def verify_manning_velocity(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "n>0, R>0, S>=0 required")
     actual = (1.0 / nf) * (Rf ** (2.0 / 3.0)) * (Sf ** 0.5)
     rel_tol = clamp_tol(spec, "tolerance_relative", 0.01)
-    diff = abs(actual - c)
     threshold = max(1e-6, rel_tol * actual) if actual > 0 else 1e-6
     data = {"n": nf, "R_m": Rf, "S": Sf,
             "formula": "V = (1/n)·R^(2/3)·S^(1/2)  [SI]"}
@@ -76,7 +74,6 @@ def verify_darcy_velocity(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "hydraulic conductivity must be non-negative")
     actual = Kf * ig
     rel_tol = clamp_tol(spec, "tolerance_relative", 0.01)
-    diff = abs(actual - c)
     threshold = max(1e-15, rel_tol * abs(actual)) if actual != 0 else 1e-15
     data = {"K_m_s": Kf, "i": ig,
             "formula": "q = K · i  (Darcy's law, magnitude)"}
@@ -103,7 +100,6 @@ def verify_rational_runoff(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "rainfall intensity and area must be non-negative")
     actual = Cf * If * Af
     rel_tol = clamp_tol(spec, "tolerance_relative", 0.01)
-    diff = abs(actual - c)
     threshold = max(1e-6, rel_tol * actual) if actual > 0 else 1e-6
     data = {"C": Cf, "i": If, "A": Af,
             "formula": "Q = C · i · A  (rational method)"}
@@ -130,7 +126,6 @@ def verify_bernoulli_head(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "fluid density must be positive")
     actual = zf + pf / (rf * _G) + (vf * vf) / (2 * _G)
     rel_tol = clamp_tol(spec, "tolerance_relative", 0.01)
-    diff = abs(actual - c)
     threshold = max(1e-3, rel_tol * abs(actual)) if actual != 0 else 1e-3
     data = {"z_m": zf, "p_pa": pf, "v_m_s": vf, "rho_kg_m3": rf,
             "formula": "h = z + p/(ρg) + v²/(2g)"}

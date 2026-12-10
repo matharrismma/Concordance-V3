@@ -2,8 +2,6 @@
 alphabets, through the verifier and through the front door. No corpus: the syllable check with no corpus declines."""
 from __future__ import annotations
 
-import os
-import tempfile
 
 # v3: no process-wide env mutation at import (it starved every later test of data/); wordcraft declines
 # the syllable check when the corpus is absent regardless, which is what these tests exercise.

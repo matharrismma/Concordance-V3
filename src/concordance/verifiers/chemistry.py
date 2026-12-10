@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from fractions import Fraction
 from typing import Dict, List, Tuple, Any
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, literal_is_claim, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, literal_is_claim
 from .base import outside_range  # a formula's verdict only inside its range
 from . import alpha_scale as _ascale  # alpha-anchored atomic energy scale
 from . import thermal_scale as _thermal  # k_B-anchored Boltzmann factor
@@ -671,7 +671,6 @@ def verify_enantiomeric_excess(spec: Dict[str, Any]) -> VerifierResult:
     if total == 0:
         return error(name, "no enantiomers present (R + S = 0)")
     actual = abs(rf - sf) / total * 100.0
-    diff = abs(actual - c)
     threshold = max(0.1, 1e-3 * abs(actual))
     data = {"r": rf, "s": sf, "formula": "ee = |R − S| / (R + S) × 100%"}
     return band(name, actual, c, threshold, "ee_percent", data, fmt="{:.4g}", unit="%")

@@ -28,7 +28,7 @@ MET_VERIFY shape (any subset):
 from __future__ import annotations
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
 from .base import outside_range  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 from ._integer import _exact_bool  # THE RULE (verifiers/_integer.py)

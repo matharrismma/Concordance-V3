@@ -1,6 +1,6 @@
 """compose — receipts that stand on receipts. Driven by the SYNTHETIC memo (invented company, invented
 numbers): no real deal is used anywhere in this repository."""
-import copy, json, sys
+import copy, sys
 from pathlib import Path
 from concordance import cas, compose, http_api
 from concordance.config import EngineConfig
@@ -61,7 +61,7 @@ def test_tree_page_renders_steps_binds_and_parents():
     v1 = compose.seal_document(DOC, C)
     v2 = compose.seal_document(dict(DOC, title="v2", parents=[v1["root"]]), C)
     rec = cas.fetch(v2["root"])
-    html = http_api._document_html(rec, v2["root"]).decode()
+    html = http_api._document_html(rec, v2["root"])[2].decode()
     assert html.count('class="step"') == 3 and "rests on: par" in html and "rests on: debt" in html
     assert "par.actual_par" in html                       # binds travel to the page so re-check propagates
     assert f'/s/{v1["root"]}?html=1' in html              # the parent is a link

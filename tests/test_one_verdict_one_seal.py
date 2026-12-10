@@ -147,5 +147,5 @@ def test_a_record_sealed_before_keeps_its_hash_and_its_page(tmp_path, monkeypatc
     back = S._call_tool("seal_fetch", {"hash": old}, C)
     assert back["verifier_results"][0]["data"]["bucket"]["verified_at"] == 1796414620.3277464
     assert back["gate_results"][0]["details"]["budget"]["bucket_hits"] == 1 and cas.content_hash_of(back) == old
-    assert "Served from the bucket" in http_api._receipt_html(back, old).decode()
-    assert "Served from the bucket" not in http_api._receipt_html(cas.fetch(now), now).decode()
+    assert "Served from the bucket" in http_api._receipt_html(back, old)[2].decode()
+    assert "Served from the bucket" not in http_api._receipt_html(cas.fetch(now), now)[2].decode()

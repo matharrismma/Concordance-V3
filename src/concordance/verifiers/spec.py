@@ -41,10 +41,10 @@ import json
 import math
 import os
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Set
 
 from .. import clock as _clock
-from .base import VerifierResult, band, clamp_tol, confirm, error, merge_checks, mismatch, na
+from .base import VerifierResult, band, clamp_tol, confirm, error, merge_checks
 
 SPEC_FILE = "verifier_specs.jsonl"
 MAX_EXPR = 400

@@ -20,7 +20,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, band, bound, merge_checks
+from .base import VerifierResult, na, confirm, mismatch, error, band
 from .base import dispatch  # declarative run() driver
 from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
 

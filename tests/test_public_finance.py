@@ -1,6 +1,4 @@
 """public_finance — goldens from the 2026-10-20 scribe prototype rounds (operator ground truth, truth.py)."""
-import math
-import pytest
 from concordance.verifiers import public_finance as PF
 from concordance.derivation import verify_derivation
 

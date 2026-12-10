@@ -24,7 +24,7 @@ NEURO_VERIFY packet (any subset):
 from __future__ import annotations
 from typing import Any, Dict, List
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks
+from .base import VerifierResult, na, error, clamp_tol, band
 from .base import dispatch
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference)
 
