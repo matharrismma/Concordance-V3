@@ -160,6 +160,17 @@ mydomain = "mypkg.mydomain"` exposing `run(packet) -> list[VerifierResult]`. Sch
 your code (`tools/schema_gen.py --check`); the benchmark requires a labelled true/false pair per domain
 (`data/domain_goldens.json`, `tools/benchmark.py --check`).
 
+Hand over a library. How a word sounds, where it came from and what Strong's lexicon says of a number are looked up, not
+computed, and the core ships no such text: those checks decline until a host gives them one.
+
+```python
+from concordance_core import library
+library.use(mine)      # an object with pronunciations(word), etymologies(word) and strongs(number)
+```
+
+`src/concordance_core/library.py` says what each returns. With one in use those claims get verdicts, each naming the
+source, and nothing is memoised, since the library is in neither the packet nor the code.
+
 ## Gates (CI runs all of them)
 
 ```

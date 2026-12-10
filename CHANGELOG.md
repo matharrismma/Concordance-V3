@@ -5,6 +5,24 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A host can hand the engine a library (2026-12-10): `library.use(...)`, an object that answers how a word sounds, where
+  it came from and what Strong's lexicon says of a number. The word-sound, word-origin, morphology and Strong's checks
+  had been looking for modules of the application this core was split from, which are not here, so they declined
+  every claim that did not carry its own pronunciation or etymology. With a library they decide it. With none,
+  they still decline, and the reason given says there is none. A library that cannot be read is ERROR, never a miss. A
+  read in a cell that needs it is read again by the front, which holds it. No verdict is memoised while one is in use.
+  The card parsers in `wordcraft` are gone with the lookups they served. `tests/test_library.py`.
+- The Strong's checks say what a lexicon proves and no more (2026-12-10). No library had ever reached them here, so these
+  answers were the older engine's, found on its lexicon before this one was given it. A gloss HOLDS when every word of it
+  that means something stands in the definition, whole: "the horse" held for H430 on the word "the", and "hatred or
+  love" for G26 on half of it. Two numbers are cognate where the lexicon derives one from the other: G25 was found inside
+  G2564, and two words that both begin with a preposition were confirmed. Where the lexicon does not say, the claim is
+  declined; it was called wrong. A Hebrew romanization that differs is declined (elohim, hesed and ruach were called
+  wrong). An occurrence count is judged only in a text the library holds whole, and the verdict names the text.
+- A word claim that was read and not settled keeps its step open (2026-12-10). `{"word": "table", "claimed_letters": 5,
+  "claimed_syllables": 9}` HELD on its letters, and nobody had read its syllables. It is INCOMPLETE now, and the reason
+  names what was not settled (`verifiers.base.not_settled`). The word and Strong's checks use it.
+- "butter ends with an r sound" holds (2026-12-10): ARPABET writes that r and its vowel as one sound, ER.
 - The package is `concordance-core`, imported as `concordance_core` (2026-12-10). It was `concordance`, which is an
   unrelated project on PyPI and also the package concordance-2 imports, so no process could hold both engines. Change
   `import concordance` to `import concordance_core` and `python -m concordance` to `python -m concordance_core`. What

@@ -2,8 +2,8 @@
 
 What a word's letters say is arithmetic, and arithmetic is what this engine seals: how many letters, vowels and
 consonants a word has; whether two words are anagrams; whether a word is a palindrome; how many edits apart two
-words are (Levenshtein); how many syllables and phonemes a word has, read off the corpus's own pronunciation shelf
-(the CMU Pronouncing Dictionary, ARPABET: one stress digit per vowel, one syllable per vowel); how many letters an
+words are (Levenshtein); how many syllables and phonemes a word has, read off a pronunciation
+(ARPABET, as the CMU Pronouncing Dictionary writes it: one stress digit per vowel, one syllable per vowel); how many letters an
 alphabet has (a sourced table); what the plural of a noun is (an irregular table plus the regular rule — a noun not
 in the table whose claimed plural is not the regular one is DECLINED, never called wrong); and where a letter ranks in
 English letter frequency (a sourced order). Nothing here reads meaning; meaning is the lexicon's route (define,
@@ -16,10 +16,10 @@ WORD_VERIFY packet shape (any subset of fields):
      "alphabet": "hebrew", "claimed_alphabet_letters": 22,
      "singular": "child", "claimed_plural": "children",
      "letter": "e", "claimed_rank": 1,
-     # phonics (the pronunciation shelf; `pronunciation`/`pronunciation_a`/`pronunciation_b` may be given instead)
+     # phonics (read from the host's library; `pronunciation`/`pronunciation_a`/`pronunciation_b` may be given instead)
      "claimed_rhyme": true, "claimed_homophone": true, "claimed_stress_syllable": 2,
      "claimed_silent": true, "claimed_vowel_sound": "long a", "claimed_edge_sound": "f", "position": "first",
-     # etymology (the etymology shelf — Webster 1913; `etymology` may be given instead)
+     # etymology (read from the host's library; `etymology` may be given instead)
      "claimed_language": "latin", "claimed_source_word": "salarium", "claimed_gloss": "little mouse", "claimed_origin": true}
 Phonics and etymology (Matt, 2026-10-08: "Etymology and phonics") are documented at their section below.
 """
@@ -28,7 +28,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from .base import VerifierResult, na, confirm, mismatch, error, dispatch, band, merge_checks
+from .. import library as _library
+from .base import VerifierResult, na, confirm, mismatch, error, dispatch, band, merge_checks, not_settled
 from ._integer import _claimed_integer, _exact_bool  # THE RULE (verifiers/_integer.py): every count claimed here is a claimed result
 
 # the explicit golden the domain gate derives its true/false pair from (numbers and booleans only: a string claim
@@ -138,68 +139,17 @@ def arpabet_counts(pron: str) -> Tuple[int, int]:
     return syll, len(toks)
 
 
-def arpabet_from_body(body: str) -> Optional[str]:
-    """The FIRST pronunciation in a pronunciation card's body: "word: pronounced (ARPABET) S T R EH1 NG K TH; also
-    S T R EH1 NG TH. From the CMU ..." -> "S T R EH1 NG K TH". Stops at ';' (a variant follows) or '.'."""
-    m = re.search(r"\(ARPABET\)\s+([A-Z0-9 ]+?)\s*(?:;|\.|$)", str(body or ""))
-    return m.group(1).strip() if m else None
+def _sounds(word: Any) -> Tuple[List[str], str]:
+    """Every pronunciation the host's library holds for a word, the usual one first, and whose they are."""
+    library = _library.current()
+    held = library.pronunciations(str(word)) if library is not None else None
+    return held or ([], "")
 
 
-_SLUG = re.compile(r"[^a-z0-9]+")
-
-
-def _card_id(prefix: str, word: str) -> str:
-    """The deterministic id the source shelves mint: card_src_pron_<slug>, card_src_etym_<slug>."""
-    return prefix + _SLUG.sub("_", str(word or "").strip().lower()).strip("_")
-
-
-def _shelf_card_of(word: str, shelf: str, prefix: str, must_have: str) -> Optional[Dict[str, Any]]:
-    """The keeping's card for `word` on `shelf`, or None when the word is not held (or no corpus is loaded — a cold
-    tool, a test). The shelves name their cards deterministically, so the card is read by its id first — ranking
-    is not a lookup (live 2026-10-08: "encyclopedia" surfaced only "encyclopedias" in the top twelve); search
-    stays as the fallback for a word whose id is spelt differently. Never raises."""
-    try:
-        from .. import corpus as _corpus
-        if not _corpus.loaded():
-            return None          # a cold process never starts the corpus build inside a verify budget: declined
-        c = _corpus.default_corpus()
-        w = str(word or "").strip().lower()
-        cid = _card_id(prefix, w)
-        direct = c.full(cid) if c.has(cid) else None
-        hits = ([direct] if direct else []) + list(c.search(w, limit=12, include_witness=False) or [])
-        for h in hits:
-            hid = h.get("id") if isinstance(h, dict) else None
-            if not hid:
-                continue
-            card = h if (direct is not None and h is direct) else (c.full(hid) or {})
-            if (card.get("shelf") or "") != shelf:
-                continue
-            if str(card.get("title") or card.get("subject") or "").strip().lower() != w:
-                continue
-            if must_have in str(card.get("body") or ""):
-                return card
-    except Exception:  # noqa: BLE001 — a lookup that fails is a miss, never a verdict
-        return None
-    return None
-
-
-def etymology_of(word: str) -> List[str]:
-    """The etymology texts Webster 1913 holds for a word (the bracketed [ … ] derivations), or [] when
-    the word is not on the corpus's etymology shelf (or no corpus is loaded). Found, never generated —
-    the peer of `define` (meaning) and `pronounce` (sound), reading the etymology shelf."""
-    card = _shelf_card_of(str(word or ""), "etymology", "card_src_etym_", "etymology")
-    return etymologies_from_body(str(card.get("body") or "")) if card else []
-
-
-def _pronunciation_of(word: str) -> Optional[Tuple[str, str]]:
-    """(ARPABET, source label) — the FIRST pronunciation on the corpus's pronunciation shelf, or None."""
-    card = _shelf_card_of(word, "pronunciation", "card_src_pron_", "(ARPABET)")
-    if not card:
-        return None
-    pron = arpabet_from_body(str(card.get("body") or ""))
-    if not pron:
-        return None
-    return pron, str((card.get("source") or {}).get("label") or "CMU Pronouncing Dictionary")
+def _not_held(name: str, what: str, word: Any, instead: str) -> VerifierResult:
+    why = f"no library is in use here, so the {what} of {word!r} cannot be looked up" if _library.current() is None \
+        else f"the library in use holds no {what} of {word!r}"
+    return not_settled(name, f"{why}, and the claim carries no `{instead}` to read instead")
 
 
 def verify_letters(spec: Dict[str, Any]) -> VerifierResult:
@@ -281,10 +231,10 @@ def verify_syllables(spec: Dict[str, Any]) -> VerifierResult:
     pron = spec.get("pronunciation")
     source = "pronunciation given in the spec"
     if not pron:
-        found = _pronunciation_of(str(w))
-        if not found:
-            return na(name, f"{w!r} is not on the corpus's pronunciation shelf (or no corpus is loaded) — declined, not judged")
-        pron, source = found
+        prons, source = _sounds(w)
+        if not prons:
+            return _not_held(name, "pronunciation", w, "pronunciation")
+        pron = prons[0]
     syll, phon = arpabet_counts(pron)
     data = {"word": w, "pronunciation": pron, "actual_syllables": syll, "actual_phonemes": phon, "source": source,
             "convention": "ARPABET: one syllable per vowel phoneme (each carries a stress digit); phonemes = tokens"}
@@ -317,7 +267,7 @@ def verify_alphabet(spec: Dict[str, Any]) -> VerifierResult:
     key = re.sub(r"\s+", " ", str(alpha).strip().lower())
     entry = ALPHABETS.get(key)
     if entry is None:
-        return na(name, f"the {alpha!r} alphabet is not in the table — declined, not judged")
+        return not_settled(name, f"the {alpha!r} alphabet is not in the table")
     try:                                   # a claimed count (THE RULE)
         c = _claimed_integer(claimed, "claimed_alphabet_letters", as_number=True)
     except (TypeError, ValueError) as e:
@@ -345,7 +295,7 @@ def verify_plural(spec: Dict[str, Any]) -> VerifierResult:
         return mismatch(name, f"the plural of {s!r} is {IRREGULAR_PLURALS[s]!r} (irregular), claimed {c!r}", data)
     if c == reg:
         return confirm(name, f"the plural of {s!r} is {c!r} by the regular rule (matches claim)", data)
-    return na(name, f"{s!r} is not in the irregular table and the regular rule gives {reg!r}, not {c!r} — declined, not judged "
+    return not_settled(name, f"{s!r} is not in the irregular table and the regular rule gives {reg!r}, not {c!r} "
                     "(a noun with a plural the table does not hold is never called wrong)")
 
 
@@ -377,9 +327,9 @@ def verify_letter_rank(spec: Dict[str, Any]) -> VerifierResult:
 # has more of than the pronunciation sounds (a letter inside a digraph, a vowel letter other than a final e after a
 # consonant, and y or w used as vowels are DECLINED, never judged; a letter whose sound another letter of the word
 # also makes is declined rather than called sounded); the long/short VOWEL names of phonics map to ARPABET vowels; the
-# FIRST and LAST sounds are the first and last phonemes. Any held variant pronunciation counts for a claim; a word not
-# on the shelf (or no corpus) is declined. A spec may carry `pronunciation` / `pronunciation_a` / `pronunciation_b`
-# (a string, variants split by ';') so the checks run without a corpus.
+# FIRST and LAST sounds are the first and last phonemes. Any held variant pronunciation counts for a claim; a word no
+# library holds is declined. A spec may carry `pronunciation` / `pronunciation_a` / `pronunciation_b`
+# (a string, variants split by ';') so the checks run without a library.
 
 _STRESS_RE = re.compile(r"\d")
 DIGRAPHS = ("ch", "sh", "th", "ph", "wh", "gh", "ck", "qu", "ng", "dg")
@@ -409,21 +359,6 @@ SOUND_NAMES: Dict[str, Tuple[str, ...]] = {
     "p": ("P",), "r": ("R",), "t": ("T",), "w": ("W",), "y": ("Y",), "h": ("HH",), "sh": ("SH",), "ch": ("CH",),
     "th": ("TH", "DH"), "ng": ("NG",), "zh": ("ZH",),
 }
-
-
-def arpabet_variants_from_body(body: str) -> List[str]:
-    """Every pronunciation in a pronunciation card's body — the first, then those after '; also'."""
-    s = str(body or "")
-    if "(ARPABET)" not in s:
-        return []
-    seg = s.split("(ARPABET)", 1)[1].strip()
-    seg = re.split(r"\.\s|\.$", seg, maxsplit=1)[0]
-    out: List[str] = []
-    for part in re.split(r";\s*also\s+|,\s*", seg):
-        p = re.sub(r"\s+", " ", part.strip())
-        if p and re.fullmatch(r"[A-Z]{1,2}[0-2]?(?: [A-Z]{1,2}[0-2]?)*", p) and p not in out:
-            out.append(p)
-    return out
 
 
 def strip_stress(pron: str) -> List[str]:
@@ -462,23 +397,15 @@ def verify_morphology(spec: Dict[str, Any]) -> VerifierResult:
     data = {"word": word, "prefixes": pre, "root": root, "suffixes": suf, "reconstruction": recon,
             "convention": "strict concatenation; a spelling change (e.g. happy->happi) is NOT verified here"}
     if recon != word:
-        return na(name, f"'{word}' is not the plain concatenation {seg} = '{recon}' — a spelling change or a "
+        return not_settled(name, f"'{word}' is not the plain concatenation {seg} = '{recon}' — a spelling change or a "
                         f"non-concatenative form, which this strict check does not confirm", data)
-    pron = _pronunciation_of(root)
-    if pron is None:
-        try:
-            from .. import corpus as _corpus
-            loaded = _corpus.loaded()
-        except Exception:  # noqa: BLE001
-            loaded = False
-        if not loaded:
-            return na(name, "the pronunciation shelf is not loaded in this process; the root cannot be "
-                            "confirmed a real word here", data)
-        return na(name, f"the pieces concatenate to '{word}', but the root '{root}' is not on the "
-                        f"pronunciation shelf, so it cannot be confirmed a real word", data)
-    data["root_source"] = pron[1]
+    prons, source = _sounds(root)
+    if not prons:
+        why = "no library is in use here" if _library.current() is None else "the library in use holds no pronunciation of it"
+        return not_settled(name, f"the pieces concatenate to '{word}', but whether '{root}' is a real word is not known: {why}", data)
+    data["root_source"] = source
     return confirm(name, f"'{word}' = {seg}: every affix is in the inventory, the root '{root}' is a real "
-                   f"word ({pron[1]}), and the pieces concatenate exactly", data)
+                   f"word ({source}), and the pieces concatenate exactly", data)
 
 
 def rhyme_tail(pron: str) -> List[str]:
@@ -510,20 +437,10 @@ def _spec_prons(spec: Dict[str, Any], key: str) -> Optional[List[str]]:
     return parts or None
 
 
-def _prons_for(spec: Dict[str, Any], word_key: str, pron_key: str) -> Tuple[Optional[List[str]], str]:
-    """Every pronunciation of spec[word_key]: from the spec when given, else from the pronunciation shelf."""
+def _prons_for(spec: Dict[str, Any], word_key: str, pron_key: str) -> Tuple[List[str], str]:
+    """Every pronunciation of spec[word_key]: from the spec when given, else from the host's library."""
     given = _spec_prons(spec, pron_key)
-    if given:
-        return given, "pronunciation given in the spec"
-    card = _shelf_card_of(str(spec.get(word_key)), "pronunciation", "card_src_pron_", "(ARPABET)")
-    if not card:
-        return None, ""
-    vs = arpabet_variants_from_body(str(card.get("body") or ""))
-    return (vs or None), str((card.get("source") or {}).get("label") or "CMU Pronouncing Dictionary")
-
-
-def _declined_word(name: str, word: Any) -> VerifierResult:
-    return na(name, f"{word!r} is not on the corpus's pronunciation shelf (or no corpus is loaded) — declined, not judged")
+    return (given, "pronunciation given in the spec") if given else _sounds(spec.get(word_key))
 
 
 def verify_rhyme(spec: Dict[str, Any]) -> VerifierResult:
@@ -533,10 +450,10 @@ def verify_rhyme(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     pa, sa = _prons_for(spec, "word_a", "pronunciation_a")
     if not pa:
-        return _declined_word(name, a)
+        return _not_held(name, "pronunciation", a, "pronunciation_a")
     pb, _sb = _prons_for(spec, "word_b", "pronunciation_b")
     if not pb:
-        return _declined_word(name, b)
+        return _not_held(name, "pronunciation", b, "pronunciation_b")
     pairs = [(x, y) for x in pa for y in pb if rhyme_tail(x) and rhyme_tail(x) == rhyme_tail(y)]
     actual = bool(pairs)
     x, y = pairs[0] if pairs else (pa[0], pb[0])
@@ -559,10 +476,10 @@ def verify_homophone(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     pa, sa = _prons_for(spec, "word_a", "pronunciation_a")
     if not pa:
-        return _declined_word(name, a)
+        return _not_held(name, "pronunciation", a, "pronunciation_a")
     pb, _sb = _prons_for(spec, "word_b", "pronunciation_b")
     if not pb:
-        return _declined_word(name, b)
+        return _not_held(name, "pronunciation", b, "pronunciation_b")
     pairs = [(x, y) for x in pa for y in pb if strip_stress(x) == strip_stress(y)]
     actual = bool(pairs)
     x, y = pairs[0] if pairs else (pa[0], pb[0])
@@ -586,14 +503,14 @@ def verify_stress(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, str(e))
     prons, src = _prons_for(spec, "word", "pronunciation")
     if not prons:
-        return _declined_word(name, w)
+        return _not_held(name, "pronunciation", w, "pronunciation")
     rows = []
     for p in prons:
         n_syll, _n = arpabet_counts(p)
         want = c if c > 0 else n_syll + 1 + c
         rows.append((p, stressed_syllable(p), n_syll, want))
     if all(r[1] == 0 for r in rows):
-        return na(name, f"{w!r} = {prons[0]}: no primary stress is marked — declined")
+        return not_settled(name, f"{w!r} = {prons[0]}: no primary stress is marked")
     hit = [r for r in rows if r[1] and r[1] == r[3]]
     p, actual, n_syll, want = hit[0] if hit else rows[0]
     data = {"word": w, "pronunciation": p, "actual_stress_syllable": actual, "syllables": n_syll, "claimed": claimed,
@@ -645,10 +562,10 @@ def verify_silent_letter(spec: Dict[str, Any]) -> VerifierResult:
     if len(L) != 1 or not L.isalpha():
         return na(name, f"{letter!r} is not a single letter")
     if L not in _letters(w):
-        return na(name, f"{w!r} has no letter {L!r} — declined")
+        return not_settled(name, f"{w!r} has no letter {L!r}")
     prons, src = _prons_for(spec, "word", "pronunciation")
     if not prons:
-        return _declined_word(name, w)
+        return _not_held(name, "pronunciation", w, "pronunciation")
     verdicts = [(p, _silent_in(str(w), L, p)) for p in prons]
     known = [(p, v) for p, v in verdicts if v is not None]
     data = {"word": w, "letter": L, "pronunciations": prons, "claimed_silent": _exact_bool(claimed, "claimed_silent"), "source": src,
@@ -656,7 +573,7 @@ def verify_silent_letter(spec: Dict[str, Any]) -> VerifierResult:
                            "letters inside a digraph (ch sh th ph wh gh ck qu ng dg), vowel letters other than a final e after a "
                            "consonant, y or w as vowels, and a letter whose sound another letter also makes are declined")}
     if not known:
-        return na(name, f"the {L!r} in {w!r} ({prons[0]}) is not judged by the convention — declined, not judged", data)
+        return not_settled(name, f"the convention does not judge the {L!r} in {w!r} ({prons[0]})", data)
     want = _exact_bool(claimed, "claimed_silent")
     hit = [(p, v) for p, v in known if v == want]
     if hit:
@@ -675,11 +592,11 @@ def verify_vowel_sound(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     key = re.sub(r"\s+", " ", str(snd).strip().lower())
     if key not in VOWEL_SOUNDS:
-        return na(name, f"{snd!r} is not a vowel sound the convention names — declined")
+        return not_settled(name, f"{snd!r} is not a vowel sound the convention names")
     claimed = spec.get("claimed", True)
     prons, src = _prons_for(spec, "word", "pronunciation")
     if not prons:
-        return _declined_word(name, w)
+        return _not_held(name, "pronunciation", w, "pronunciation")
     want = VOWEL_SOUNDS[key]
 
     def has(p: str) -> bool:
@@ -711,13 +628,13 @@ def verify_edge_sound(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     key = re.sub(r"\s+", " ", str(snd).strip().lower().strip("/"))
     if key not in SOUND_NAMES:
-        return na(name, f"{snd!r} is not a sound the convention names — declined")
+        return not_settled(name, f"{snd!r} is not a sound the convention names")
     pos = str(spec.get("position") or "first").lower()
     claimed = spec.get("claimed", True)
     prons, src = _prons_for(spec, "word", "pronunciation")
     if not prons:
-        return _declined_word(name, w)
-    want = SOUND_NAMES[key]
+        return _not_held(name, "pronunciation", w, "pronunciation")
+    want = SOUND_NAMES[key] + (("ER",) if key == "r" and pos == "last" else ())     # "butter" ends in ER, an r and its vowel in one
     hits = [p for p in prons if strip_stress(p) and (strip_stress(p)[-1] if pos == "last" else strip_stress(p)[0]) in want]
     actual = bool(hits)
     p = hits[0] if hits else prons[0]
@@ -777,7 +694,6 @@ for _fam, _abbrs in (
 _ABBR_RE = re.compile(r"\b(" + "|".join(sorted(LANG_FAMILY, key=len, reverse=True)) + r")\.")
 _BARE_RE = re.compile(r"\b(Bengalee|Bengali|Tamil|Malay)\b")
 _DERIVATION_CUT = re.compile(r"\b(?:cf\.|Cf\.|akin to|Akin to|See\b|see\b|compare\b)")
-ETYMOLOGY_SOURCE = "Webster's Revised Unabridged Dictionary (1913), Project Gutenberg eBook #29765 — public domain"
 ETYMOLOGY_CONVENTION = ("Webster's abbreviations (L. Latin, LL. Late Latin, Gr. Greek, F. French, OF. Old French, AS. Anglo-Saxon, "
                         "OE. Old English, ME. Middle English, Icel. Icelandic = the Old Norse of the sagas, G. German, D. Dutch, It. Italian, "
                         "Sp. Spanish, Ar. Arabic, Heb. Hebrew, Skr. Sanskrit ...); 'cf.' and 'akin to' compare cognates and do not derive")
@@ -809,11 +725,6 @@ def _form_in(form: str, text: str) -> bool:
     return len(f) >= 5 and any(len(w) >= 5 and (w.startswith(f[:5]) and f.startswith(w[:5])) and (w.startswith(f) or f.startswith(w)) for w in words)
 
 
-def etymologies_from_body(body: str) -> List[str]:
-    """The etymology texts held in an etymology card's body: everything between [ and ]."""
-    return [e.strip() for e in re.findall(r"\[(.*?)\]", str(body or "")) if e.strip()]
-
-
 def _judge_origin(etym: str, lang: str, form: Optional[str], gloss: Optional[str]) -> Tuple[str, str]:
     """('yes' | 'no' | 'na', reason) for ONE etymology text against a claimed language (and form / gloss)."""
     der = derivation_part(etym)
@@ -842,7 +753,7 @@ def verify_origin(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     key = re.sub(r"\s+", " ", str(lang).strip().lower())
     if key not in LANG_ABBR:
-        return na(name, f"{lang!r} is not a language the convention names — declined")
+        return not_settled(name, f"{lang!r} is not a language the convention names")
     claimed = _exact_bool(spec.get("claimed_origin"), "claimed_origin", default=True)
     form = spec.get("claimed_source_word")
     gloss = spec.get("claimed_gloss")
@@ -851,13 +762,12 @@ def verify_origin(spec: Dict[str, Any]) -> VerifierResult:
         etyms = [str(e).strip() for e in (given if isinstance(given, (list, tuple)) else [given]) if str(e).strip()]
         src = "etymology given in the spec"
     else:
-        card = _shelf_card_of(str(w), "etymology", "card_src_etym_", "etymology")
-        if not card:
-            return na(name, f"{w!r} is not on the corpus's etymology shelf (or no corpus is loaded) — declined, not judged")
-        etyms = etymologies_from_body(str(card.get("body") or ""))
-        src = str((card.get("source") or {}).get("label") or ETYMOLOGY_SOURCE)
+        library = _library.current()
+        etyms, src = (library.etymologies(str(w)) if library is not None else None) or ([], "")
+        if not etyms:
+            return _not_held(name, "etymology", w, "etymology")
     if not etyms:
-        return na(name, f"{w!r}: no etymology held — declined")
+        return not_settled(name, f"the claim's own etymology of {w!r} is empty")
     judged = [_judge_origin(e, key, str(form) if form is not None else None, str(gloss) if gloss is not None else None) for e in etyms]
     data = {"word": w, "claimed_language": key, "claimed_origin": claimed, "claimed_source_word": form, "claimed_gloss": gloss,
             "etymologies": etyms, "source": src, "convention": ETYMOLOGY_CONVENTION}
@@ -868,12 +778,12 @@ def verify_origin(spec: Dict[str, Any]) -> VerifierResult:
             return confirm(name, f"{w!r} comes from {key}: {yes[0]} (matches claim; {src})", data)
         if no and len(no) == len(judged):
             return mismatch(name, f"{w!r}: {no[0]} ({src})", data)
-        return na(name, f"{w!r}: {judged[0][1]} — declined, not judged ({src})", data)
+        return not_settled(name, f"{w!r}: {judged[0][1]} ({src})", data)
     if yes:
         return mismatch(name, f"{w!r} does come from {key}: {yes[0]} — claimed it does not ({src})", data)
     if no and len(no) == len(judged):
         return confirm(name, f"{w!r} does not come from {key}: {no[0]} (matches claim; {src})", data)
-    return na(name, f"{w!r}: {judged[0][1]} — declined, not judged ({src})", data)
+    return not_settled(name, f"{w!r}: {judged[0][1]} ({src})", data)
 
 _RULES = [
     (lambda wv: "word" in wv and any(k in wv for k in ("claimed_letters", "claimed_vowels", "claimed_consonants")), verify_letters),

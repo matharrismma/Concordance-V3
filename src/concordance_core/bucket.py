@@ -9,7 +9,8 @@ changed verifier, or a changed module it stands on, can never serve a stale verd
 this is buckets composed — a band is a neighborhood of buckets, a chain is buckets linked by `uses`,
 a document is a bucket of chains.
 
-    CONCORDANCE_MEMO=0 disables lookups and stores (every step recomputes).
+    CONCORDANCE_MEMO=0 disables lookups and stores (every step recomputes), and so does a host's library while one is in
+    use: what it answers is in neither the packet nor the code, so the key could not say which library gave the verdict.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set
 
-from . import __version__, cas, clock as _clock
+from . import __version__, cas, clock as _clock, library as _library
 from .validate import canonical_json_bytes, sha256_bytes
 
 _MEMO_STATUSES = frozenset({"CONFIRMED", "MISMATCH", "NOT_APPLICABLE"})   # never ERROR: a timeout is not a verdict
@@ -174,6 +175,8 @@ def through(domain: str, spec_hash: str, compute: Callable[[], Dict[str, Any]]) 
     'served from bucket, verified <then>' rather than pretending it recomputed."""
     if not enabled():
         return dict(compute(), memo={"hit": False, "key": None, "reason": "memo disabled"})
+    if _library.current() is not None:
+        return dict(compute(), memo={"hit": False, "key": None, "reason": "a library is in use"})
     key = key_for(domain, spec_hash)
     if key is None:
         return dict(compute(), memo={"hit": False, "key": None, "reason": "verifier not fingerprintable"})

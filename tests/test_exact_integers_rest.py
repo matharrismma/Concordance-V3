@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -342,11 +343,11 @@ def test_a_polynomial_reads_its_coefficients_by_the_rule():
 
 
 def test_a_word_count_claim_reads_by_the_rule(monkeypatch):
-    """linguistics.py:verify_word_count:int(claimed_count)#1 and int(actual)#1, with the corpus stubbed: a claimed
+    """linguistics.py:verify_word_count:int(claimed_count)#1 and int(actual)#1, from a library's entry: a claimed
     count of 3.5 was read as 3 at the base; the corpus's own count reads exactly."""
+    from concordance_core import library
     from concordance_core.verifiers import linguistics as LI
-    monkeypatch.setattr(LI, "_word_study", lambda strongs: {"occurrence_count": 3.0})
-    monkeypatch.setattr(LI, "_layer0_unavailable", lambda result: False)
+    monkeypatch.setattr(library, "_held", SimpleNamespace(strongs=lambda number: {"word": "x", "occurrence_count": 3.0}))
     def status(claimed):
         return str(LI.verify_word_count("G26", claimed).status)
     assert status(3) == "CONFIRMED" and status(3.5) == "MISMATCH" and status(True) == "ERROR"

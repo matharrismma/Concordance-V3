@@ -4,23 +4,25 @@ Strengthens the scripture / source-hierarchy path with deterministic checks
 on original-language claims. Per `00_CANON/PRIMARY_RULESET.md §5`: original
 source languages first; English is explanatory only. The linguistics
 verifier puts that rule into computational form by checking claims against
-Strong's lexicon (Layer 0 bridge between original-language text and the
-WEB English translation).
+Strong's lexicon, which joins the original-language text to the English.
 
 Checks performed:
 
   * `linguistics.strongs_resolution` — a Strong's number resolves to a
     real lexicon entry (G1-G5624 Greek NT, H1-H8674 Hebrew OT).
   * `linguistics.word_count` — a claimed occurrence count matches the
-    corpus count for that Strong's number.
+    count for that Strong's number in a text the library holds whole.
   * `linguistics.transliteration` — a claimed Romanization matches the
     lexicon's transliteration (after diacritic-stripping normalization).
-  * `linguistics.gloss_consistency` — a claimed English gloss has at
-    least one substantive (≥3-char) token in common with the Strong's
-    short / KJV definition.
-  * `linguistics.cognate` — two Strong's numbers share a derivational
-    root (either appears in the other's `derivation` field, or their
-    lemmas share a common 4-char prefix after diacritic stripping).
+    Hebrew has many schemes (hesed, chesed, checed), so a Hebrew one
+    that differs is declined and never called wrong.
+  * `linguistics.gloss_consistency` — every word of a claimed English
+    gloss stands in the lexicon's definition; with some of them there
+    and some not it is declined.
+  * `linguistics.cognate` — the lexicon derives one of two Strong's
+    numbers from the other. Where it does not say so it is declined:
+    words that begin alike may share only a preposition, and two words
+    from one root need not name each other.
 
 LING_VERIFY packet shape (any subset of fields, all optional):
     {
@@ -31,18 +33,16 @@ LING_VERIFY packet shape (any subset of fields, all optional):
       "cognate_pair": ["G25", "G26"],         # for cognate (independent)
     }
 
-Layer 0 dependence: this verifier delegates lookup to
-`scripture.word_study(strongs)`. If the Layer 0 source has not been
-provisioned (no `lw/00_source/web/web.db` etc.) the lookup returns
-`source_missing` and every linguistics check returns NOT_APPLICABLE
-rather than ERROR — same graceful-degradation contract scripture uses.
+The lexicon is the host's (library.py): the core ships none, and with no library in use every check that reads it
+returns NOT_APPLICABLE.
 """
 from __future__ import annotations
 import re
 import unicodedata
 from typing import Any, Dict, List, Optional
 
-from .base import VerifierResult, na, confirm, mismatch, error, band
+from .. import library as _library
+from .base import VerifierResult, na, confirm, mismatch, error, band, not_settled
 from ._integer import _claimed_integer, _exact_integer, _exact_bool  # THE RULE (verifiers/_integer.py)
 
 
@@ -68,40 +68,17 @@ def _is_valid_strongs(s: Any) -> bool:
     return bool(s and _STRONGS_PATTERN.match(str(s)))
 
 
-def _word_study(strongs: str) -> Dict[str, Any]:
-    """Look up a Strong's number via the scripture verifier's helper.
-
-    Imported lazily so this module loads even when scripture's Layer 0
-    hooks aren't available (e.g. during unit tests that exercise
-    transliteration normalization without touching the DB).
-    """
-    try:
-        from . import scripture as _scr          # provided by the .org application's verifier pack
-    except ImportError:
-        return {}                                  # Layer 0 unavailable in the core -> NOT_APPLICABLE
-    return _scr.word_study(strongs) or {}
+def _entry(strongs: str) -> Optional[Dict[str, Any]]:
+    """The host's lexicon entry for a Strong's number. None with no library in use, for a number it does not hold, and
+    for an entry that says nothing of the word itself."""
+    library = _library.current()
+    info = (library.strongs(str(strongs)) if library is not None else None) or {}
+    return info if any(info.get(k) for k in ("word", "transliteration", "definition", "derivation")) else None
 
 
-def _layer0_unavailable(info: Dict[str, Any]) -> bool:
-    """True when the lexicon lookup returned no usable content.
-
-    The scripture layer's `word_study` returns ``status='source_missing'``
-    when the WEB / Strong's database isn't provisioned, and
-    ``status='not_found'`` when it couldn't find verse occurrences in the
-    corpus — but the latter case can still have a populated lexicon entry
-    (word, transliteration, definition, derivation), which is exactly what
-    the linguistics verifier needs. Treat 'source_missing' as fatal; for
-    everything else, fall back to checking whether at least one lexicon
-    field is populated.
-    """
-    if not info:
-        return True
-    if info.get("status") == "source_missing":
-        return True
-    if (info.get("word") or info.get("transliteration")
-            or info.get("definition") or info.get("derivation")):
-        return False
-    return True
+def _no_entry(name: str, strongs: str) -> VerifierResult:
+    return not_settled(name, "no library is in use here, so %s cannot be looked up" % strongs if _library.current() is None
+                         else f"the library in use says nothing of {strongs}")
 
 
 def verify_strongs_resolution(strongs: str) -> VerifierResult:
@@ -115,11 +92,11 @@ def verify_strongs_resolution(strongs: str) -> VerifierResult:
                         f"(expected 'G####' for Greek NT or 'H####' for Hebrew OT)",
                         {"strongs": strongs})
     try:
-        result = _word_study(strongs)
+        result = _entry(strongs)
     except Exception as e:
-        return error(name, f"word_study failed: {type(e).__name__}: {e}")
-    if _layer0_unavailable(result):
-        return na(name, f"Strong's data unavailable for {strongs}")
+        return error(name, f"the library could not be read: {type(e).__name__}: {e}")
+    if result is None:
+        return _no_entry(name, strongs)
     word = result.get("word") or ""
     translit = result.get("transliteration") or ""
     if word or translit:
@@ -133,7 +110,7 @@ def verify_strongs_resolution(strongs: str) -> VerifierResult:
 
 
 def verify_word_count(strongs: str, claimed_count: Any) -> VerifierResult:
-    """A claimed occurrence count must match the corpus count."""
+    """A claimed occurrence count must match the count in the text the library names."""
     name = "linguistics.word_count"
     if not strongs or claimed_count is None:
         return na(name)
@@ -146,23 +123,24 @@ def verify_word_count(strongs: str, claimed_count: Any) -> VerifierResult:
     except (TypeError, ValueError) as e:
         return error(name, str(e))
     try:
-        result = _word_study(strongs)
+        result = _entry(strongs)
     except Exception as e:
-        return error(name, f"word_study failed: {type(e).__name__}: {e}")
-    if _layer0_unavailable(result):
-        return na(name, f"Strong's data unavailable for {strongs}")
+        return error(name, f"the library could not be read: {type(e).__name__}: {e}")
+    if result is None:
+        return _no_entry(name, strongs)
     actual = result.get("occurrence_count")
     if actual is None:
-        return na(name, f"no occurrence_count available for {strongs}")
+        return not_settled(name, f"the library holds no whole count of {strongs}")
+    text = str(result.get("counted_in") or "the library's text")
     if isinstance(actual, bool) or not isinstance(actual, (int, float)):
-        return mismatch(name, f"{strongs} claimed {claimed} occurrences, corpus has {actual!r}",
+        return mismatch(name, f"{strongs} claimed {claimed} occurrences, {text} has {actual!r}",
                         {"strongs": strongs, "claimed": claimed, "actual": actual})
-    actual_i = _exact_integer(actual) if float(actual).is_integer() else actual     # the corpus's own count
+    actual_i = _exact_integer(actual) if float(actual).is_integer() else actual     # the library's own count
     r = band(name, actual_i, claimed, 0, "count", {"strongs": strongs, "claimed": claimed, "actual": actual_i},
              fmt="{:.15g}")
     if r.status == "ERROR":
         return r
-    return (confirm if r.passed else mismatch)(name, f"{strongs} occurrences in the corpus: {r.detail}", r.data)
+    return (confirm if r.passed else mismatch)(name, f"{strongs} occurrences in {text}: {r.detail}", r.data)
 
 
 def verify_transliteration(strongs: str, claimed: str) -> VerifierResult:
@@ -175,29 +153,47 @@ def verify_transliteration(strongs: str, claimed: str) -> VerifierResult:
                         f"{strongs!r} is not a valid Strong's identifier",
                         {"strongs": strongs})
     try:
-        result = _word_study(strongs)
+        result = _entry(strongs)
     except Exception as e:
-        return error(name, f"word_study failed: {type(e).__name__}: {e}")
-    if _layer0_unavailable(result):
-        return na(name, "Strong's data unavailable")
+        return error(name, f"the library could not be read: {type(e).__name__}: {e}")
+    if result is None:
+        return _no_entry(name, strongs)
     actual = result.get("transliteration") or ""
     if not actual:
-        defn = result.get("definition") or {}
-        if isinstance(defn, dict):
-            actual = defn.get("translit") or ""
-    if not actual:
-        return na(name, f"no transliteration available for {strongs}")
+        return not_settled(name, f"the library holds no transliteration of {strongs}")
     if _normalize_translit(claimed) == _normalize_translit(actual):
         return confirm(name,
                        f"{strongs} transliteration {claimed!r} matches lexicon {actual!r}",
                        {"strongs": strongs, "claimed": claimed, "lexicon": actual})
+    if str(strongs)[0] in "Hh":
+        return not_settled(name, f"{strongs}: the lexicon writes {actual!r} and the claim {claimed!r}, and Hebrew is "
+                                   "romanized by many schemes", {"strongs": strongs, "lexicon": actual})
     return mismatch(name,
                     f"{strongs} claimed transliteration {claimed!r} != lexicon {actual!r}",
                     {"strongs": strongs, "claimed": claimed, "lexicon": actual})
 
 
+# Words that carry no meaning of their own, so finding one in a definition says nothing about a gloss.
+_GLUE = frozenset("the and for with from that this into unto upon his her its their who which are was were being".split())
+
+
+def _words(text: Any) -> List[str]:
+    """The words of an English gloss that mean something: "to love the ox" -> ["love"]."""
+    return [w for w in re.findall(r"[a-z]{3,}", str(text or "").lower()) if w not in _GLUE]
+
+
+def _forms(w: str) -> set:
+    """An English word with its regular endings: love, loves, loved, loving. Whole words, so "war" is not in "ware"."""
+    if w.endswith("e"):
+        return {w, w + "s", w + "d", w[:-1] + "ing"}
+    if re.search(r"[^aeiou]y$", w):
+        return {w, w[:-1] + "ies", w[:-1] + "ied", w + "ing"}
+    doubled = w + w[-1] if re.fullmatch(r"[^aeiou]*[aeiou][^aeiouwxy]", w) else w
+    return {w, w + ("es" if re.search(r"(?:s|x|z|ch|sh|o)$", w) else "s"), doubled + "ed", doubled + "ing"}
+
+
 def verify_gloss(strongs: str, claimed_gloss: str) -> VerifierResult:
-    """Token overlap between claimed gloss and lexicon definition."""
+    """Every word of the claimed gloss stands in the lexicon's definition. Some and not all: declined."""
     name = "linguistics.gloss_consistency"
     if not strongs or not claimed_gloss:
         return na(name)
@@ -206,90 +202,67 @@ def verify_gloss(strongs: str, claimed_gloss: str) -> VerifierResult:
                         f"{strongs!r} is not a valid Strong's identifier",
                         {"strongs": strongs})
     try:
-        result = _word_study(strongs)
+        result = _entry(strongs)
     except Exception as e:
-        return error(name, f"word_study failed: {type(e).__name__}: {e}")
-    if _layer0_unavailable(result):
-        return na(name, "Strong's data unavailable")
-    defn = result.get("definition") or {}
-    haystack_parts = []
-    if isinstance(defn, dict):
-        haystack_parts.append(defn.get("strongs_def", "") or "")
-        haystack_parts.append(defn.get("kjv_def", "") or "")
-    haystack = " ".join(haystack_parts).lower()
-    needle = str(claimed_gloss).lower().strip()
-    tokens = re.findall(r"[a-z]{3,}", needle)
-    if not tokens:
-        return na(name, "claimed_gloss has no substantive tokens (≥3 chars)")
-    matched = [t for t in tokens if t in haystack]
+        return error(name, f"the library could not be read: {type(e).__name__}: {e}")
+    if result is None:
+        return _no_entry(name, strongs)
+    haystack = str(result.get("definition") or "").lower()
+    claimed, held = _words(claimed_gloss), set(_words(haystack))
+    if not claimed:
+        return not_settled(name, f"{claimed_gloss!r} has no word of 3 letters or more that means something on its own")
+    matched = [w for w in claimed if _forms(w) & held or any(w in _forms(h) for h in held)]
+    if matched and len(matched) < len(claimed):
+        return not_settled(name, f"{strongs}: the lexicon's definition says part of {claimed_gloss!r} and not the rest", {"strongs": strongs, "claimed": claimed_gloss, "lexicon_excerpt": haystack[:200]})
     if matched:
-        return confirm(name,
-                       f"{strongs} gloss {claimed_gloss!r} matches lexicon "
-                       f"(token overlap: {matched})",
-                       {"strongs": strongs, "claimed": claimed_gloss,
-                        "matched_tokens": matched})
+        return confirm(name, f"{strongs} gloss {claimed_gloss!r} stands in the lexicon's definition",
+                       {"strongs": strongs, "claimed": claimed_gloss, "lexicon_excerpt": haystack[:200]})
     return mismatch(name,
-                    f"{strongs} claimed gloss {claimed_gloss!r} has no token overlap "
-                    f"with lexicon definition",
+                    f"{strongs} claimed gloss {claimed_gloss!r}: no word of it stands in the lexicon's definition",
                     {"strongs": strongs, "claimed": claimed_gloss,
                      "lexicon_excerpt": haystack[:200]})
 
 
-def _root_prefix(s: Optional[str], n: int = 4) -> str:
-    """First n chars of a word after lowercasing + stripping combining marks.
+_UNSURE = re.compile(r"\b(?:perhaps|probabl[ey]|possibly|apparently|uncertain)\b", re.I)
 
-    Used as a rough cognate signal when neither side's `derivation` field
-    explicitly names the other.
-    """
-    if not s:
-        return ""
-    nfkd = unicodedata.normalize("NFKD", str(s))
-    no_marks = "".join(c for c in nfkd if not unicodedata.combining(c))
-    return no_marks.lower()[:n]
+
+def _derives_with(derivation: str, number: str) -> bool:
+    """Does a lexicon's derivation build the word on this number? A whole number (G25 is not in "from G2564"), outside a
+    "compare", and in a derivation the lexicon is sure of."""
+    said = re.sub(r"\bcompare\b[^;)]*", "", derivation, flags=re.I)
+    return bool(re.search(rf"\b{number}\b", said)) and not _UNSURE.search(said)
 
 
 def verify_cognate(pair: List[str]) -> VerifierResult:
-    """Two Strong's are cognate if either's derivation references the other,
-    or their lemmas share a common 4-char prefix after normalization."""
+    """Two Strong's numbers are cognate where the lexicon derives either from the other. Anything else is declined."""
     name = "linguistics.cognate"
     if not pair or not isinstance(pair, (list, tuple)) or len(pair) < 2:
         return na(name)
-    a, b = pair[0], pair[1]
+    a, b = str(pair[0]).upper(), str(pair[1]).upper()
     if not _is_valid_strongs(a) or not _is_valid_strongs(b):
         return mismatch(name,
                         f"cognate pair members must be valid Strong's identifiers, "
                         f"got {a!r} and {b!r}",
                         {"a": a, "b": b})
     try:
-        info_a = _word_study(a)
-        info_b = _word_study(b)
+        info_a = _entry(a)
+        info_b = _entry(b)
     except Exception as e:
-        return error(name, f"word_study failed: {type(e).__name__}: {e}")
-    if _layer0_unavailable(info_a):
-        return na(name, f"Strong's data unavailable for {a}")
-    if _layer0_unavailable(info_b):
-        return na(name, f"Strong's data unavailable for {b}")
+        return error(name, f"the library could not be read: {type(e).__name__}: {e}")
+    if info_a is None:
+        return _no_entry(name, a)
+    if info_b is None:
+        return _no_entry(name, b)
     deriv_a = info_a.get("derivation") or ""
     deriv_b = info_b.get("derivation") or ""
     word_a = info_a.get("word") or ""
     word_b = info_b.get("word") or ""
-    a_in_b = a in deriv_b
-    b_in_a = b in deriv_a
-    same_root = bool(word_a and word_b and _root_prefix(word_a) == _root_prefix(word_b))
-    reasons = []
-    if a_in_b:
-        reasons.append(f"{b} derivation references {a}")
-    if b_in_a:
-        reasons.append(f"{a} derivation references {b}")
-    if same_root and not (a_in_b or b_in_a):
-        reasons.append(f"{word_a!r} and {word_b!r} share a 4-char root prefix")
     data = {"a": a, "b": b, "word_a": word_a, "word_b": word_b,
             "derivation_a": deriv_a, "derivation_b": deriv_b}
-    if reasons:
-        return confirm(name, "cognate: " + "; ".join(reasons), data)
-    return mismatch(name,
-                    f"{a} ({word_a!r}) and {b} ({word_b!r}) show no shared root in either derivation",
-                    data)
+    for child, parent, derivation in ((b, a, deriv_b), (a, b, deriv_a)):
+        if _derives_with(derivation, parent):
+            return confirm(name, f"cognate: the lexicon derives {child} with {parent}: {derivation.strip()!r}", data)
+    return not_settled(name, f"the lexicon does not plainly derive {a} ({word_a!r}) or {b} ({word_b!r}) from the other", data)
 
 
 def verify_transliteration_normalized_match(a: str, b: str) -> VerifierResult:

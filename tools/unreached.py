@@ -4,8 +4,8 @@
 """
 import ast, json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# Reasons a function may stay unreached, stated: policy (no code execution), data-bound (needs the .org
-# corpus / Strong's / WordNet / the combat grammar), or over the wall-clock budget. Anything else is a gap.
+# Reasons a function may stay unreached, stated: policy (no code execution), data-bound (needs a host's
+# library, WordNet, or the combat grammar; tests/test_library.py runs those a library answers, true and false), or over the wall-clock budget. Anything else is a gap.
 # Benchmark v2.3.0 (2026-12-07) gave a golden pair to each of the 30 checks added after v2.2.0 froze, and to
 # elliptic_curves.bsd_formula, whose reason said over budget: on the curve 11a3 it reads in a fraction of a second.
 ALLOWED = {
@@ -15,13 +15,13 @@ ALLOWED = {
     "computer_science.space_complexity": "policy: executes caller code",
     "computer_science.determinism": "policy: executes caller code",
     "number_theory.li_criterion": "over budget: Li coefficients exceed the 8 s verify window",
-    "linguistics.strongs_resolution": "data-bound: Strong's lexicon lives with the .org app",
+    "linguistics.strongs_resolution": "data-bound: reads Strong's lexicon from a host's library",
     "linguistics.word_count": "data-bound: Strong's", "linguistics.transliteration": "data-bound: Strong's",
     "linguistics.gloss": "data-bound: Strong's", "linguistics.cognate": "data-bound: Strong's",
     "linguistics.semantic_relation": "data-bound: WordNet thesaurus.db lives with the .org app",
     "retrieval.recall_of_known": "data-bound: needs a corpus", "retrieval.rank_of_target": "data-bound: needs a corpus",
     "retrieval.no_false_silence": "data-bound: needs a corpus",
-    "wordcraft.morphology": "data-bound: pronunciation/etymology shelves live with the .org app",
+    "wordcraft.morphology": "data-bound: reads the root's pronunciation from a host's library",
     "pressure_fighting.card": "data-bound: the combat grammar's card tables",
     "governance.domain_profile": "called by the engine's gate path, not by a verifier packet",
 }
