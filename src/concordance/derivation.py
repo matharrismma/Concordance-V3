@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import threading as _threading
+import time as _time
 from typing import Any, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Tuple
 
 from . import cells as _cells
@@ -108,6 +109,10 @@ def _need_fields(need: Any) -> set:
 # so a pathological-but-small expression cannot pin a request thread forever.
 _MAX_SPEC_CHARS = int(os.environ.get("CONCORDANCE_MAX_EXPR_CHARS", "4000") or 4000)
 _VERIFY_TIMEOUT_S = float(os.environ.get("CONCORDANCE_VERIFY_TIMEOUT_S", "8") or 8)
+# One request's share of the clock. The window above bounds one step, and a body holds thousands: without this, one caller
+# could hold a worker for hours. A step reached after it is spent reads as ours (ERROR), never as false, and the memo
+# keeps no answer for it.
+_DERIVATION_BUDGET_S = float(os.environ.get("CONCORDANCE_DERIVATION_BUDGET_S") or max(30.0, 4 * _VERIFY_TIMEOUT_S))
 
 
 def _too_large(what: str) -> Dict[str, str]:
@@ -778,6 +783,7 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "means": "the engine was given nothing to check — this says nothing about any claim"}
 
     from . import bucket as _bucket
+    spent_at = _time.monotonic() + _DERIVATION_BUDGET_S
     k = len(steps)
     # ── what the listing fixes before anything runs ──
     ids = [str(step.get("id") or f"s{i}") for i, step in enumerate(steps)]
@@ -1013,7 +1019,12 @@ def verify_derivation(steps: List[Dict[str, Any]]) -> Dict[str, Any]:
                     # the smallest bucket: exactly these bytes under exactly this verifier — a hit is served
                     spec = checked[i] = _built(i, resolved, limits)
                     fed[i] = [(str(path), str(ref), j) for path, ref, j, _ in limits]
-                    sr[i] = _bucket.through(domains[i], _spec_hash(spec), lambda: verify_step(domains[i], spec))
+                    if _time.monotonic() > spent_at:
+                        sr[i] = {"status": "ERROR", "data": {}, "detail":
+                                 f"not checked: the {_DERIVATION_BUDGET_S:g} s one request may take were spent on the "
+                                 "steps before it. Send the rest on their own."}
+                    else:
+                        sr[i] = _bucket.through(domains[i], _spec_hash(spec), lambda: verify_step(domains[i], spec))
                     if fed[i] and sr[i].get("status") == "CONFIRMED":
                         # a limit fixes no value, so nothing built on one can be confirmed: the check is at fault
                         sr[i] = {"status": "ERROR", "data": {},

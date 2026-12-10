@@ -439,6 +439,10 @@ def handle(request: dict, config: EngineConfig, session: Optional[Dict[str, Any]
            profile: Optional[str] = None) -> Optional[dict]:
     rid = request.get("id")
     method = request.get("method")
+    params = request.get("params")
+    if not isinstance(method, str) or not isinstance(params or {}, dict):
+        return {"jsonrpc": "2.0", "id": rid, "error": {
+            "code": -32600, "message": "a request names its method in words and carries its params as an object"}}
     if method == "initialize":
         negotiated = negotiate_protocol_version((request.get("params") or {}).get("protocolVersion"))
         return {"jsonrpc": "2.0", "id": rid, "result": {
@@ -450,7 +454,7 @@ def handle(request: dict, config: EngineConfig, session: Optional[Dict[str, Any]
     if method == "tools/call":
         p = request.get("params") or {}
         name, args = p.get("name"), p.get("arguments") or {}
-        if name not in _registry.BY_NAME:
+        if not isinstance(name, str) or name not in _registry.BY_NAME:
             return {"jsonrpc": "2.0", "id": rid, "error": {"code": -32602, "message": f"unknown tool: {name}",
                                                           "data": {"tools": list(_registry.NAMES)}}}
         try:

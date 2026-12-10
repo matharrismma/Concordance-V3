@@ -13,6 +13,8 @@
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import http.client
 import json
 import os
@@ -20,6 +22,7 @@ import re
 import socket
 import threading
 import time
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -116,7 +119,24 @@ def _narrow_html(ref: Dict[str, Any]) -> str:
     return f'<p class="muted">{line}.</p>' + (f'<ul class="bands">{rows}</ul>' if rows else "")
 
 
-def _receipt_html(rec: Dict[str, Any], h: str) -> bytes:
+def _js(value: Any) -> str:
+    """A value written into a page's script. Inside <script> the browser looks for "</script" before it reads any JavaScript,
+    strings included, so a step named with that text ended the script and began its own (2026-12-10)."""
+    return (json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
+
+
+def _page(html: str, script: str) -> Tuple[int, Dict[str, str], bytes]:
+    """A receipt page carries text strangers wrote, on the address the whole site is served from. Escaping is what keeps it
+    text; this is the second lock: the browser runs the one script whose hash is named here, and asks only this site."""
+    allowed = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+    return 200, {
+        "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff",
+        "Content-Security-Policy": f"default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{allowed}'; "
+                                   "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+    }, f"{html}<script>{script}</script></html>".encode()
+
+
+def _receipt_html(rec: Dict[str, Any], h: str) -> Tuple[int, Dict[str, str], bytes]:
     """The receipt as a page a person can read — and re-check. Each step's packet (filed beside the seal
     under its spec_hash) is shown as editable inputs; "Re-check" posts the edited packet to /verify with
     seal=0 and shows the fresh verdict. The sealed record itself is never changed by this page."""
@@ -154,7 +174,7 @@ def _receipt_html(rec: Dict[str, Any], h: str) -> bytes:
   {_narrow_html(st['refutations'])}
   {('<form class="recheck">' + fields + '<button type="submit">Re-check with these inputs</button><output></output></form>') if art else '<p class="muted">The packet for this step was not kept beside the seal.</p>'}
 </section>""")
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    return _page(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Receipt {esc(h[:12])}</title>
 <style>
 :root{{--bg:#fff;--fg:#1a1a1a;--mut:#666;--ok:#1f7a3a;--bad:#a12626;--line:#ddd}}
@@ -179,24 +199,24 @@ output{{grid-column:1/-1;white-space:pre-wrap;font-size:.9rem}}
 {_provenance_html(rec)}
 {''.join(blocks)}
 <p class="muted">Checks arithmetic and formula application only — never whether a correct result is safe, lawful, or suitable.</p>
-<script>
-document.querySelectorAll('form.recheck').forEach(f=>{{
-  f.addEventListener('submit',async e=>{{
+""", """
+document.querySelectorAll('form.recheck').forEach(f=>{
+  f.addEventListener('submit',async e=>{
     e.preventDefault(); const sec=f.closest('.step'); const out=f.querySelector('output'); out.textContent='checking…';
-    const art={{}}; for(const inp of f.querySelectorAll('input')){{ let v=inp.value.trim(); try{{ v=JSON.parse(v);}}catch(_e){{}} art[inp.name]=v; }}
-    const key=sec.dataset.key; let spec; try{{ spec=JSON.parse(sec.dataset.wrap||'{{}}'); }}catch(_e){{ spec={{}}; }}
+    const art={}; for(const inp of f.querySelectorAll('input')){ let v=inp.value.trim(); try{ v=JSON.parse(v);}catch(_e){} art[inp.name]=v; }
+    const key=sec.dataset.key; let spec; try{ spec=JSON.parse(sec.dataset.wrap||'{}'); }catch(_e){ spec={}; }
     if(key) spec[key]=art; else spec=art;
-    try{{
-      const r=await fetch('/verify?seal=0',{{method:'POST',headers:{{'content-type':'application/json'}},body:JSON.stringify({{steps:[{{id:'r',domain:sec.dataset.domain,spec}}]}})}});
-      const j=await r.json(); const t=(j.trail&&j.trail[0])||{{}};
+    try{
+      const r=await fetch('/verify?seal=0',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({steps:[{id:'r',domain:sec.dataset.domain,spec}]})});
+      const j=await r.json(); const t=(j.trail&&j.trail[0])||{};
       out.textContent=(j.verdict||'?')+' — '+(t.detail||JSON.stringify(j.problems||j).slice(0,300));
-    }}catch(err){{ out.textContent='could not reach /verify: '+err; }}
-  }});
-}});
-</script></html>""".encode()
+    }catch(err){ out.textContent='could not reach /verify: '+err; }
+  });
+});
+""")
 
 
-def _document_html(rec: Dict[str, Any], h: str) -> bytes:
+def _document_html(rec: Dict[str, Any], h: str) -> Tuple[int, Dict[str, str], bytes]:
     """A document root as a tree: each step, what it rests on, its packet (from the spec sidecar), the
     parents it stands on. Re-check re-runs the WHOLE chain from the edited inputs (seal=0): a change
     upstream is felt downstream, exactly as in the sealed derivation."""
@@ -228,7 +248,7 @@ def _document_html(rec: Dict[str, Any], h: str) -> bytes:
         pr = _compose.fetch_document(p)
         parents += f'<li><a href="/s/{esc(p)}?html=1">{esc(pr.get("title") if pr else p[:16] + "…")}</a> <span class="v {esc(pr.get("verdict") if pr else "")}">{esc(pr.get("verdict") if pr else "seal")}</span></li>'
     verdict = esc(rec.get("verdict", ""))
-    return f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    return _page(f"""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{esc(rec.get('title') or 'Document')} — {esc(h[:12])}</title>
 <style>
 :root{{--bg:#fff;--fg:#1a1a1a;--mut:#666;--ok:#1f7a3a;--bad:#a12626;--line:#ddd}}
@@ -254,10 +274,9 @@ button{{font:inherit;padding:.45rem .9rem;border-radius:.4rem;border:1px solid v
 <button id="recheck">Re-check the whole chain with these inputs</button>
 <div id="out"></div>
 <p class="muted">Checks arithmetic and formula application only — never whether a correct result is safe, lawful, or suitable. Re-checking never alters this record.</p>
-<script>
-const USES = {json.dumps({str(st.get('id')): list(st.get('uses') or []) for st in steps})};
-const BINDS = {json.dumps(rec.get('binds') or {})};
-const ORIG = {json.dumps([{"id": st.get("id"), "domain": st.get("domain")} for st in steps])};
+""", f"""
+const USES = {_js({str(st.get('id')): list(st.get('uses') or []) for st in steps})};
+const BINDS = {_js(rec.get('binds') or {})};
 document.getElementById('recheck').addEventListener('click', async () => {{
   const out = document.getElementById('out'); out.textContent = 'checking…';
   const steps = [];
@@ -276,7 +295,11 @@ document.getElementById('recheck').addEventListener('click', async () => {{
     out.textContent = [j.verdict || '?'].concat((j.trail || []).map(t => '  ' + t.id + ': ' + t.status + ' - ' + (t.detail || ''))).join(String.fromCharCode(10)) + (j.problems ? ' ' + JSON.stringify(j.problems).slice(0, 400) : '');
   }} catch (err) {{ out.textContent = 'could not reach /verify: ' + err; }}
 }});
-</script></html>""".encode()
+""")
+
+
+_CALLS = frozenset({"/verify", "/discern", "/audit", "/scribe"})
+_GET_ONLY = frozenset({"/", "/capabilities", "/ledger/verify", "/seal", "/seals", "/find"})
 
 
 def _notary_path(path: str) -> bool:
@@ -304,8 +327,9 @@ def route(method: str, path: str, query: Dict[str, Any], body: Dict[str, Any], h
             return _json(404 if "error" in rec else 200, rec)
         if path == "/seals":                                  # v2-compatible: GET /seals?limit=N
             from . import ledger as _ledger
-            lim = max(1, min(200, int(query.get("limit", ["20"])[0] or 20)))
-            entries = [e for e in _ledger.list_precedents() if len(str(e.get("record_hash") or "")) == 64][-lim:][::-1]
+            asked = str(query.get("limit", ["20"])[0])
+            lim = max(1, min(200, int(asked))) if asked.isascii() and asked.isdigit() and len(asked) < 10 else 20
+            entries = _ledger.newest_precedents(lim)
             return _json(200, {"note": "most recent sealed records (newest first); record_hash is the CAS content hash",
                                "count": len(entries),
                                "seals": [{"content_hash": e.get("record_hash"), "summary": e.get("summary"),
@@ -324,15 +348,17 @@ def route(method: str, path: str, query: Dict[str, Any], body: Dict[str, Any], h
                 return _json(404, rec)
             if query.get("html"):
                 if rec.get("kind") == "document":
-                    return 200, {"Content-Type": "text/html; charset=utf-8"}, _document_html(rec, m.group(1))
-                return 200, {"Content-Type": "text/html; charset=utf-8"}, _receipt_html(rec, m.group(1))
+                    return _document_html(rec, m.group(1))
+                return _receipt_html(rec, m.group(1))
             return _json(200, rec)
         if path == "/":
             return _json(200, {"engine": "concordance", "routes": __doc__.strip().splitlines()[2:]})
+        if path in _CALLS:
+            return _wrong_method(path, "POST")
         return _json(404, {"error": "not found"})
     if method == "POST":
         name = path.strip("/")
-        if name in ("verify", "discern", "audit", "scribe"):
+        if "/" + name in _CALLS:
             args = dict(body)
             refusal = _mcp.check_arguments(name, args)          # judged as sent, before ?seal is folded in
             if refusal:
@@ -343,35 +369,78 @@ def route(method: str, path: str, query: Dict[str, Any], body: Dict[str, Any], h
                 return _json(200, _mcp._call_tool(name, args, _CONFIG))
             except Exception as e:  # noqa: BLE001
                 return _json(500, {"error": "tool error", "code": "INTERNAL_FAILURE", "detail": type(e).__name__})
+        if path in _GET_ONLY:
+            return _wrong_method(path, "GET")
         return _json(404, {"error": "not found"})
     return 405, {"Allow": "GET, POST"}, b""
 
 
+def _wrong_method(path: str, takes: str) -> Tuple[int, Dict[str, str], bytes]:
+    status, headers, out = _json(405, {"error": f"{path} takes {takes}", "code": "METHOD_NOT_ALLOWED"})
+    return status, {**headers, "Allow": takes}, out
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "concordance/3"
+    sys_version = ""                    # the Python version is nobody's business
+    timeout = 60                        # seconds a silent socket may hold its thread; a check in progress is not timed by it
+
+    def _read(self) -> Tuple[bytes, Optional[Tuple[int, Dict[str, str], bytes]]]:
+        """(the body, None), or (b"", the refusal). A length is a whole number or the request is refused: int() of any
+        other text raised, and a read of a negative one waited for ever."""
+        if self.headers.get("Transfer-Encoding"):
+            return b"", _json(411, {"error": "send a Content-Length; a chunked body is not read", "code": "LENGTH_REQUIRED"})
+        stated = (self.headers.get("Content-Length") or "0").strip()
+        if not (stated.isascii() and stated.isdigit()):
+            return b"", _json(400, {"error": "Content-Length is not a whole number", "code": "BAD_REQUEST"})
+        if len(stated) > 12 or int(stated) > MAX_BODY:
+            return b"", _json(413, {"error": f"the body is over {MAX_BODY} bytes", "code": "TOO_LARGE"})
+        return self.rfile.read(int(stated)), None
+
+    def _answer(self, method: str) -> Tuple[int, Dict[str, str], bytes]:
+        raw, refusal = self._read()
+        if refusal:
+            return refusal
+        u = urlsplit(self.path)
+        body: Dict[str, Any] = {}
+        # /mcp and /notary read the raw bytes themselves; /notary refuses a deep or broken body by its own rules
+        if method == "POST" and raw and not u.path.startswith("/mcp") and not _notary_path(u.path):
+            try:
+                body = json.loads(raw)
+            except (ValueError, RecursionError):
+                return _json(400, {"error": "the body is not JSON", "code": "BAD_REQUEST"})
+            if not isinstance(body, dict):
+                return _json(400, {"error": "the body is not a JSON object", "code": "BAD_REQUEST"})
+        return route(method, u.path, parse_qs(u.query), body, self.headers, raw, u.query)
+
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except ConnectionError:                      # a kept-open connection closed by its caller: no request, no fault
+            self.close_connection = True
 
     def _serve(self, method: str) -> None:
-        u = urlsplit(self.path)
-        n = int(self.headers.get("Content-Length") or 0)
-        raw = self.rfile.read(min(n, MAX_BODY)) if n else b""
         try:
-            # /mcp and /notary read the raw bytes themselves; /notary refuses a deep or broken body by its own rules
-            parse = method == "POST" and not u.path.startswith("/mcp") and not _notary_path(u.path)
-            body = json.loads(raw or b"{}") if parse else {}
-            if not isinstance(body, dict):
-                body = {}
-        except ValueError:
-            body = {}
-        status, hdrs, out = route(method, u.path, parse_qs(u.query), body, self.headers, raw, u.query)
+            status, hdrs, out = self._answer("GET" if method == "HEAD" else method)
+        except (ConnectionError, TimeoutError):      # the caller went away
+            self.close_connection = True
+            return
+        except Exception:                            # ours: the log gets the traceback, the caller gets an answer
+            traceback.print_exc()
+            status, hdrs, out = _json(500, {"error": "internal error", "code": "INTERNAL_FAILURE"})
         self.send_response(status)
         for k, v in hdrs.items():
             self.send_header(k, v)
         self.send_header("Content-Length", str(len(out)))
         self.end_headers()
-        self.wfile.write(out)
+        if method != "HEAD":
+            self.wfile.write(out)
 
     def do_GET(self):     # noqa: N802
         self._serve("GET")
+
+    def do_HEAD(self):    # noqa: N802
+        self._serve("HEAD")
 
     def do_POST(self):    # noqa: N802
         self._serve("POST")
