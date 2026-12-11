@@ -13,7 +13,7 @@ import importlib
 import math
 import re
 from types import ModuleType
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from .base import VerifierResult, VerifierStatus, claims_not_read, confirm, error, is_claim, mismatch, na
 
@@ -219,39 +219,43 @@ def _get_witness_module(domain: str) -> Optional[ModuleType]:
 
 
 def run_for_domain(domain: str, packet, surface: str = "secular") -> List[VerifierResult]:
-    """Run the verifiers for this domain, and name any claim the packet makes that none of them read. An input that is
-    not a finite number judges nothing: every confirmation or counterexample drawn from such a packet is an error."""
+    """Run the verifiers for this domain, and name any claim the packet makes that none of them read. A packet with a
+    number that is not finite outside its named claims confirms nothing: every confirmation drawn from it is an error
+    (infinite load and inverter ratings 'fit', 2026-12-11). Where that number is NaN, no number at all, a counterexample
+    is an error too. Where it is infinite, a counterexample stands: a field not named as a claim may still hold one
+    (`to_value`, `true_value`, a conservation's `after`), and a claim of infinity is false."""
     d = (domain or "").lower()
     results = _read(d, packet)
     results = results + claims_not_read(f"{d}.every_claim", lambda swapped: _read(d, swapped), packet, results)
     bad = not_finite_inputs(packet, text=not (VERIFIERS.get(d) or "").endswith(".mathematics"))
     if not bad:
         return results
-    why = (", ".join(bad) + (" is" if len(bad) == 1 else " are") + " not a finite number, and a check takes finite "
-           "numbers: nothing is judged from this packet")
-    return [error(f"{d}.inputs", why)] + [error(r.name, why) if r.status in ("CONFIRMED", "MISMATCH") else r
-                                          for r in results]
+    why = (", ".join(p for p, _ in bad) + (" is" if len(bad) == 1 else " are") + " not a finite number, and a check "
+           "takes finite numbers: nothing is confirmed from this packet")
+    voided = ("CONFIRMED", "MISMATCH") if any(nan for _, nan in bad) else ("CONFIRMED",)
+    return [error(f"{d}.inputs", why)] + [error(r.name, why) if r.status in voided else r for r in results]
 
 
-_NOT_FINITE_TEXT = re.compile(r"^\s*[+-]?(?:inf(?:inity)?|nan)\s*$", re.I)
+_NOT_FINITE_TEXT = re.compile(r"^\s*[+-]?(?:(inf(?:inity)?)|nan)\s*$", re.I)
 
 
-def not_finite_inputs(packet, text: bool = True) -> List[str]:
-    """Where the packet's INPUTS hold a number that is not finite: a float inf or nan, or (with `text`) a string that
-    float() reads as one, "Infinity" or " nan ". Claim fields are left to their checks, where a claim of infinity
-    against a finite value is a counterexample (base.band). The mathematics forms read strings as expressions, where
-    'inf' is the symbol ∞, so they are asked with text=False. At most eight paths, in packet order."""
-    out: List[str] = []
+def not_finite_inputs(packet, text: bool = True) -> List[Tuple[str, bool]]:
+    """Where the packet's INPUTS hold a number that is not finite, as (path, is NaN): a float inf or nan, or (with
+    `text`) a string that float() reads as one, "Infinity" or " nan ". Claim fields are left to their checks, where a
+    claim of infinity against a finite value is a counterexample (base.band). The mathematics forms read strings as
+    expressions, where 'inf' is the symbol ∞, so they are asked with text=False. At most eight, in packet order."""
+    out: List[Tuple[str, bool]] = []
 
     def walk(o, path):
         if len(out) >= 8 or isinstance(o, bool):
             return
         if isinstance(o, float):
             if not math.isfinite(o):
-                out.append(path or "the packet")
+                out.append((path or "the packet", math.isnan(o)))
         elif isinstance(o, str):
-            if text and _NOT_FINITE_TEXT.match(o):
-                out.append(path or "the packet")
+            m = _NOT_FINITE_TEXT.match(o) if text else None
+            if m:
+                out.append((path or "the packet", m.group(1) is None))
         elif isinstance(o, dict):
             for k, v in o.items():
                 if not is_claim(k):

@@ -69,7 +69,9 @@ def seal_document(doc: Dict[str, Any], config: Optional[EngineConfig] = None, *,
     # document with a false sentence beside one right sum was sealed HOLDS). Labels around references ("Par {par};
     # DSCR {dscr}.") say nothing of their own.
     from . import audit
-    unchecked = [s.strip(" .;!?\n") for s in audit.whole_sentences(re.sub(r"\{[^{}]*\}", " ", text), True, True)
+    # a placeholder the redactor left ("[IP_1]") is read as its word, never as a number
+    body = redact.PLACEHOLDER_RE.sub(lambda m: m.group(1).lower(), re.sub(r"\{[^{}]*\}", " ", text))
+    unchecked = [s.strip(" .;!?\n") for s in audit.whole_sentences(body, True, True)
                  if audit.sentence_says_something(s)]
     verdict = sealed.get("verdict")
     if unchecked and verdict == "HOLDS":

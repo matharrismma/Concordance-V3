@@ -9,10 +9,12 @@ and the receipt format. See `docs/VERSIONING.md`.
   mis-built packets, as a careless or hostile agent would; each fault it found is pinned in `tests/test_adversarial_inputs.py`.
   A bearing claim more than a full turn from the true one was confirmed, because the circular difference went negative:
   10,000° and Infinity both matched 158°. A claim outside 0 to 360 is now outside the formula's range, and a claim that is
-  not finite is false. An input that is not a finite number (a float inf or nan, or text that reads as one) judges nothing:
-  every confirmation or counterexample drawn from such a packet becomes an error naming the field
-  (`verifiers.not_finite_inputs`, run by `verifiers.run_for_domain`); infinite load and inverter ratings had passed. The
-  mathematics forms read text as expressions, where `inf` is the symbol, so only their floats are judged. F = m·a and
+  not finite is false. A packet with a number that is not finite outside its named claims (a float inf or nan, or text
+  that reads as one) confirms nothing: every confirmation drawn from it becomes an error naming the field
+  (`verifiers.not_finite_inputs`, run by `verifiers.run_for_domain`); infinite load and inverter ratings had passed. NaN
+  is no number at all, so a counterexample drawn from it is an error too; an infinite value may sit in a field that is a
+  claim without the name (`to_value`, `true_value`), so a counterexample from it stands, as before. The mathematics
+  forms read text as expressions, where `inf` is the symbol, so only their floats are judged. F = m·a and
   ½mv² take a positive mass. An abatement share past 100% or a negative full tax is outside the formula's range (a
   negative step had priced a negative payment). A schedule with one id twice, a prerequisite that names no task or a
   negative duration is refused, and so is a linear constraint on a variable with no stated value, which was read as 0.
