@@ -163,6 +163,34 @@ def test_both_capacities_of_an_atom_are_checked_when_both_are_claimed():
     assert status(18, 10) == "CONFIRMED" and status(18, 12) == "MISMATCH" and status(20, 10) == "MISMATCH"
 
 
-def test_not_a_number_is_no_matrix_s_eigenvalue():
-    nan = float("nan")
-    assert _status("spectral", {"SPECTRAL_VERIFY": {"matrix": [[2, 0], [0, 3]], "claimed_eigenvalues": [nan, nan]}}) == "MISMATCH"
+@pytest.mark.parametrize("domain, packet", [
+    ("spectral", {"SPECTRAL_VERIFY": {"matrix": [[2, 0], [0, 3]], "claimed_eigenvalues": [float("nan"), float("nan")]}}),
+    ("geometry", {"GEOM_VERIFY": {"circle_radius": 5.0, "claimed_circle_area": float("nan")}}),
+    ("medicine", {"MED_VERIFY": {"weight_kg": 70.0, "height_m": 1.75, "claimed_bmi": float("nan")}}),
+    ("physics", {"PHYS_VERIFY": {"claimed_planck_length_m": float("nan")}}),
+    ("trajectory", {"STAT_VERIFY": {"trajectory": {"successes": 9, "trials": 10, "confidence": 0.95, "claimed_floor": float("nan")}}}),
+])
+def test_not_a_number_is_never_the_right_answer(domain, packet):
+    """Each asked whether the claim was too far off, and nothing is too far from what is not a number."""
+    assert _status(domain, packet) == "MISMATCH"
+
+
+def test_a_claimed_atomic_number_that_is_no_whole_number_is_not_passed_over():
+    assert _status("periodic_table", {"PT_VERIFY": {"symbol": "Fe", "claimed_atomic_number": "many"}}) == "ERROR"
+
+
+@pytest.mark.parametrize("domain, key, spec, claim", [
+    ("agriculture", "AG_VERIFY", {"rotation": ["corn", "soybean"]}, "claimed_rotation_compatible"),
+    ("sound_law", "SOUNDLAW_VERIFY", {"pairs": [["pater", "father"], ["pisces", "fish"]], "source_onset": "p",
+                                       "target_onset": "f"}, "claimed_regular"),
+])
+def test_a_claimed_no_is_read_as_no(domain, key, spec, claim):
+    """Both confirmed what they found whichever way it was claimed. With nothing claimed the claim is yes."""
+    assert _status(domain, {key: spec}) == _status(domain, {key: {**spec, claim: True}}) == "CONFIRMED"
+    assert _status(domain, {key: {**spec, claim: False}}) == "MISMATCH"
+
+
+def test_a_rotation_claimed_not_compatible_that_is_not_holds():
+    spec = {"rotation": ["corn", "wheat"], "claimed_rotation_compatible": False}
+    assert _status("agriculture", {"AG_VERIFY": spec}) == "CONFIRMED"
+    assert _status("agriculture", {"AG_VERIFY": {**spec, "claimed_rotation_compatible": True}}) == "MISMATCH"

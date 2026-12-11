@@ -28,6 +28,35 @@ def test_missing_artifact_key_is_named():
     r = _call_tool("verify", {"steps": [{"id": "x", "domain": "medicine", "spec": {
         "weight_kg": 70, "dose_mg_per_kg": 5, "claimed_dose_mg": 350}}]}, C)
     assert r["verdict"] == "SCHEMA_ERROR" and r["problems"][0]["field"] == "MED_VERIFY"
+    assert {"weight_kg", "dose_mg_per_kg"} <= set(r["problems"][0]["known_fields"])      # one reply is enough to fix it
+
+
+def test_a_math_mode_names_what_it_reads():
+    """Callers guess {expression, expected} and {left, right}: both came back as INCOMPLETE with nothing to go on."""
+    for mode, guess, reads in (("numeric", {"expression": "17*23", "expected": 391}, {"numeric_expr", "claimed_value"}),
+                               ("equality", {"left": "17*23", "right": "391"}, {"expr_a", "expr_b"})):
+        r = _call_tool("verify", {"mode": mode, "params": guess}, C)
+        assert r["verdict"] == "SCHEMA_ERROR" and reads <= set(r["problems"][0]["known_fields"]), r
+        assert r["seal"] is None
+
+
+def test_an_unknown_mode_in_a_step_is_the_callers_to_fix_not_a_failure_of_ours():
+    for spec, said in (({"mode": "sum", "params": {}}, "unknown mode 'sum'"), ({"params": {"expr_a": "1"}}, "no mode was sent"),
+                       ({"expr_a": "1", "expr_b": "1"}, "no mode was sent")):
+        r = _call_tool("verify", {"steps": [{"id": "x", "domain": "mathematics", "spec": spec}]}, C)
+        p = r["problems"][0]
+        assert r["verdict"] == "SCHEMA_ERROR" and p["problem"] == said and "numeric" in p["allowed"]
+
+
+def test_a_name_never_withholds_a_verdict():
+    """A word beside a settled claim looks misspelt: `variables` in an inequality, and `named`, which our own text reader
+    writes. The claim is settled, so the verdict is what comes back."""
+    for claimed, verdict in ((18.015, "HOLDS"), (19.5, "BROKEN")):
+        r = _call_tool("verify", {"claim": f"the molar mass of water is {claimed} g/mol", "seal": False}, C)
+        assert r["verdict"] == verdict
+    r = _call_tool("verify", {"mode": "inequality", "params": {"lhs": "2**10", "op": ">", "rhs": "1000", "variables": []},
+                              "seal": False}, C)
+    assert r["verdict"] == "HOLDS", r
 
 
 def test_unknown_domain_is_named_with_nearest():

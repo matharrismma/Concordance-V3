@@ -3973,7 +3973,7 @@ def _material_fragments(norm: str, quotes: List[str], locate) -> List[str]:
     return out
 
 
-def audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True) -> Dict[str, Any]:
+def audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True, attach=None) -> Dict[str, Any]:
     """Extract -> compose the stated chain -> decline what the text does not assert -> verify the rest as one
     derivation -> attach one seal to that fragment -> say what was NOT checked.
 
@@ -4106,13 +4106,15 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
                     **{kk: vv for kk, vv in a.items() if kk != "step"}}
                    for a in (dres.get("asks") or [])]
     if seal and dsteps:
-        from . import receipts
+        if attach is None:
+            from .receipts import attach
         dom = checked[0]["domain"]
         # `index` carries the bounded-seal choice: the explicit /verify door indexes the receipt card into
         # the live corpus (True); the high-frequency ambient /ask audit seals durably but does NOT (False),
         # so a visible re-checkable seal on every checked turn never bloats the corpus (Jevons governor).
         # The seal covers the checked fragment only — never the text around it.
-        sealed = receipts.attach(dres, config=config, domain=dom, enabled=True, index=index, card=card)
+        # A host that keeps its own receipts hands over its own `attach` (the same arguments as receipts.attach).
+        sealed = attach(dres, config=config, domain=dom, enabled=True, index=index, card=card)
         if sealed.get("seal"):
             out["seal"] = sealed["seal"]
     return out

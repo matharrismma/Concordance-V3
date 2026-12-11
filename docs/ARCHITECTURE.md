@@ -28,14 +28,14 @@
 
 ```
 plain text ──airlock (de-identify)──▶ audit.extract (tight spans) ──▶ steps
-packet ─────schema.validate_steps ──▶ derivation.verify_derivation ──▶ verifiers.run_for_domain
+packet ─────────────────────────────▶ derivation.verify_derivation ──▶ verifiers.run_for_domain
                                                    │
                                       receipts.attach ──▶ cas (seal) ──▶ ledger (chain)
 ```
 
 `verify {claim}` is checked only where an extractor recognised a span; `coverage.unchecked_text`
-names the rest. `verify {steps}` validates every packet against the generated schema first and
-returns `SCHEMA_ERROR` naming the field (and its nearest valid name) on a mismatch.
+names the rest. `verify {steps}` checks every packet. Where nothing settled a claim and
+its packet does not match the generated schema, it returns `SCHEMA_ERROR` naming the fields.
 
 ## Modules
 

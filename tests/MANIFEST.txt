@@ -166,6 +166,7 @@ test_parse_route.py
 test_peaks_within_limits.py
 test_periodic_table.py
 test_philosophy.py
+test_phonics_etymology.py
 test_photography.py
 test_photonics.py
 test_physical_constants.py
@@ -206,6 +207,7 @@ test_retrieval_verifier.py
 test_review_fixes.py
 test_rhetoric.py
 test_riemann_accel.py
+test_riemann_fft.py
 test_riemann_li.py
 test_schema_covers_goldens.py
 test_schema_error.py
@@ -223,6 +225,7 @@ test_stated_precision.py
 test_stated_window.py
 test_statistics.py
 test_stdlib_only.py
+test_syntax.py
 test_the_doubles_are_asked_again.py
 test_the_engines_own_rounding.py
 test_the_advice_says_what_is_true.py

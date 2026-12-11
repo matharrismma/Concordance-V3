@@ -322,33 +322,25 @@ def _answer(name: str, args: dict, config: EngineConfig) -> Any:
         seal_on = args.get("seal", True) is not False
         from .. import airlock as _airlock
         if isinstance(args.get("document"), dict):
-            from .. import compose as _compose, schema as _schema2
+            from .. import compose as _compose
             # in-door: titles, labels, prose and claim text are de-identified before anything is checked or
             # sealed; numbers are untouched. The root record binds to the stripped form.
             doc, held = _airlock.strip_fields(args["document"])
-            bad = _schema2.validate_steps(doc.get("steps") or [])
-            if bad:
-                return {"verdict": "SCHEMA_ERROR", "root": None, "problems": bad,
-                        "means": "a step's packet did not match its domain's schema; nothing was sealed"}
             out = _compose.seal_document(doc, config, seal=seal_on)
             return _with_context(_with_not_used(out, doc.get("steps"), doc), held)
         claim = str(args.get("claim") or "").strip()
-        if claim and not isinstance(args.get("steps"), list) and not args.get("mode"):
+        if args.get("claim") is not None and not isinstance(args.get("steps"), list) and not args.get("mode"):
             return _verify_plain(claim, config, seal_on, args.get("domain"))
         held, steps = _airlock.Held({}), None
         if isinstance(args.get("steps"), list):
             steps, held = _airlock.strip_fields(args["steps"])
-            bad = _schema.validate_steps(steps)
-            if bad:
-                return {"verdict": "SCHEMA_ERROR", "trail": [], "seal": None, "problems": bad,
-                        "means": "a packet did not match its domain's schema; nothing was verified. Fix the named "
-                                 "fields (find_verifier returns the schema) and resend."}
-            res = verify_derivation(steps)
-            dom = str(steps[0].get("domain") or "mathematics") if steps else "mathematics"
-        else:
-            res = verify_derivation([{"id": "b", "domain": "mathematics",
-                                      "spec": {"mode": args.get("mode"), "params": args.get("params", {})}}])
-            dom = "mathematics"
+        asked = steps if steps is not None else [{"id": "b", "domain": "mathematics", "spec": {
+            "mode": args.get("mode"), "params": args.get("params", {})}}]
+        res = verify_derivation(asked)
+        wrong = _schema.refused(asked, res["verdict"])
+        if wrong:
+            return wrong
+        dom = str(asked[0].get("domain") or "mathematics") if asked else "mathematics"
         sealed = receipts.attach(res, config=config, domain=dom, enabled=seal_on)
         return _with_context(_with_not_used(sealed, steps), held)      # named beside the record, after the seal
     if name == "discern":

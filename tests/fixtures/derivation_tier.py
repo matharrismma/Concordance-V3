@@ -19,8 +19,8 @@ rows() names each listing once:
     doc / text        the document (compose, the MCP document path) or the text (audit) the path is given
 
 A source that sealed (compose.seal_document(DOC, C), the default seal of the MCP tool) is scored here with
-seal=False: the verdict is computed before anything is sealed. EXCLUDED holds the one derivation that needs a
-stubbed verifier, with the reason. tests/test_derivation_tier.py scores the rows, and captures every listing the
+seal=False: the verdict is computed before anything is sealed. EXCLUDED holds the two that are
+no row, each with its reason. tests/test_derivation_tier.py scores the rows, and captures every listing the
 sources pass (tests/fixtures/derivation_capture.py) and requires each to be held here or generated from a held
 listing by every test that passed it.
 """
@@ -306,6 +306,10 @@ COMPOSE_DOC = {"title": "Synthetic bond memo", "steps": [
      "spec": {"RE_VERIFY": {"net_operating_income": 1_500_000, "annual_debt_service": 0, "claimed_dscr": 1.5093}},
      "bind": {"RE_VERIFY.annual_debt_service": "debt.annual_pi"}},
 ], "text": "Par {par}; P&I {debt}; DSCR {dscr}."}
+# test_verify_tool_takes_a_document_and_validates_its_packets: one field misspelt, so the gross-up cannot be checked
+COMPOSE_DOC_MISSPELT = copy.deepcopy(COMPOSE_DOC)
+_gross_up = COMPOSE_DOC_MISSPELT["steps"][0]["spec"][PF]
+_gross_up["net_proceds"] = _gross_up.pop("net_proceeds")
 # test_an_upstream_change_breaks_the_root_and_starves_what_rested_on_it: the gross-up changed
 COMPOSE_DOC_UPSTREAM_CHANGED = copy.deepcopy(COMPOSE_DOC)
 COMPOSE_DOC_UPSTREAM_CHANGED["steps"][0]["spec"][PF]["issuance_cost_pct"] = 0.03
@@ -372,6 +376,9 @@ EXCLUDED = [
      "used_by": [_LAWS + "test_a_repeated_id_costs_work_in_proportion_to_the_body"],
      "reason": "needs a stubbed verifier: its test replaces derivation.verify_step with a stub that confirms every "
                "step (each spec is {'n': i}, no real packet), so its verdict is the stub's, not the verifiers'"},
+    {"name": "COMPOSE_DOC_MISSPELT", "steps": COMPOSE_DOC_MISSPELT["steps"], "used_by": [_COMPOSE4[3]],
+     "reason": "answered with SCHEMA_ERROR: the caller is told which name to change, and never sees this derivation's "
+               "verdict or halt, so there is nothing for a row to hold"},
 ]
 
 

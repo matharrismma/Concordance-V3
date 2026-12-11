@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from . import cas, receipts
+from . import cas, receipts, schema
 from .config import EngineConfig
 from .derivation import verify_derivation
 from .validate import canonical_json_bytes, sha256_bytes
@@ -51,6 +51,9 @@ def seal_document(doc: Dict[str, Any], config: Optional[EngineConfig] = None, *,
             return {"verdict": "SCHEMA_ERROR", "root": None,
                     "problems": [{"field": "parents", "problem": f"parent seal not held: {p[:16]}…"}]}
     res = verify_derivation(steps)
+    wrong = schema.refused(steps, res["verdict"])
+    if wrong:
+        return {"verdict": "SCHEMA_ERROR", "root": None, "problems": wrong["problems"], "means": wrong["means"]}
     dom = str(steps[0].get("domain") or "mathematics")
     sealed = receipts.attach(res, config=config, domain=dom, enabled=seal)
     tree = _tree(sealed.get("trail") or [])

@@ -478,8 +478,12 @@ def _count_above_np(start: float, b: float, h: float, carry_t, carry_v, block: i
     done = 0
     while done < n_total:
         k = min(block, n_total - done)
-        ts = np.minimum(start + (done + np.arange(k)) * h, b)
-        vs = np.asarray(riemann_accel.z_array(ts), float)
+        t_lo = start + done * h
+        if t_lo + (k - 1) * h <= b:
+            ts, vs = riemann_accel.uniform_grid(t_lo, h, k), riemann_accel.z_uniform(t_lo, h, k)
+        else:                                        # the last block ends at b, off the grid
+            ts = np.minimum(t_lo + np.arange(k) * h, b)
+            vs = np.asarray(riemann_accel.z_array(ts), float)
         if carry_t is not None:
             ts = np.concatenate(([carry_t], ts))
             vs = np.concatenate(([carry_v], vs))

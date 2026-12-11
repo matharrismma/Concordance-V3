@@ -124,15 +124,22 @@ def _py_z(ts: Sequence[float]) -> List[float]:
     return [nt._rs_z(float(t)) for t in ts]
 
 
-def _np_z(ts):
+def _theta_and_correction(ts):
+    """theta(t), m = floor(sqrt(t / 2 pi)) and the first Riemann-Siegel correction over an array of heights: one
+    definition, so the point-by-point sum and the blocked one below cannot drift apart."""
     np = _numpy()
-    ts = np.ascontiguousarray(ts, dtype=float)
     a = np.sqrt(ts / _TWO_PI)
     m = np.floor(a).astype(np.int64)
     th = ts / 2 * np.log(ts / _TWO_PI) - ts / 2 - math.pi / 8 + 1.0 / (48 * ts) + 7.0 / (5760 * ts ** 3)
     p = a - m
     c0 = np.cos(_TWO_PI * (p * p - p - 1.0 / 16.0)) / np.cos(_TWO_PI * p)
-    corr = np.where(m % 2 == 1, 1.0, -1.0) * a ** -0.5 * c0
+    return th, m, np.where(m % 2 == 1, 1.0, -1.0) * a ** -0.5 * c0
+
+
+def _np_z(ts):
+    np = _numpy()
+    ts = np.ascontiguousarray(ts, dtype=float)
+    th, m, corr = _theta_and_correction(ts)
     out = np.empty_like(ts)
     mmax = operator.index(m.max()) if ts.size else 0     # m is already int64
     logn = np.log(np.arange(1, mmax + 1, dtype=float)) if mmax else np.empty(0)
@@ -191,6 +198,71 @@ def z_array(ts):
     return _py_z(ts)
 
 
+# ── the blocked main sum ────────────────────────────────────────────────────────────────────────
+# On a uniform grid t_j = t_0 + j h, over a block where m does not change, the main sum is a type-1 nonuniform Fourier
+# transform, m frequencies in and n heights out:
+#
+#     Z(t_j) = 2 Re[ e^{i theta_j} F_j ] + corr_j,   F_j = sum_k a_k e^{-i j w_k},   w_k = h log k
+#
+# so O(n m) becomes O(M log M + m q): each a_k is spread over q points of a grid of M by a Gaussian, one FFT is taken, and
+# the Gaussian is divided out again. j is counted from the block's middle: from its edge the division overflows. It is a
+# speed, never a verdict: the same first-order formula, and the scan still counts again exactly near every zero.
+_FFT_MIN_N = 1 << 12          # below this the transform costs more than it saves
+_FFT_MIN_M = 64               # below this the direct sum is already cheap
+_FFT_Q = 24                   # q: how many grid points one frequency is spread over
+_FFT_SIGMA = 2                # M is this many times the block, rounded up to a power of two
+_FFT_TAU = 1.25               # the Gaussian's width; q and this were set against the direct sum
+
+
+def uniform_grid(t0: float, h: float, n: int):
+    """The grid t0 + j h. The one place it is built, so the heights summed and the heights counted are the same bits."""
+    return t0 + h * _numpy().arange(n, dtype=float)
+
+
+def m_run(t0: float, h: float, nmax: int) -> int:
+    """How many grid points from t0, nmax at most, share t0's m. It is constant on [2 pi m^2, 2 pi (m + 1)^2)."""
+    np = _numpy()
+    m = np.floor(np.sqrt(t0 / _TWO_PI))
+    return max(1, min(nmax, operator.index(np.floor((_TWO_PI * (m + 1) ** 2 - t0) / h).astype(np.int64))))
+
+
+def _fft_z(ts, h: float):
+    """Z over a uniform grid ts, h apart, on which m does not change."""
+    np = _numpy()
+    n = ts.size
+    th, m, corr = _theta_and_correction(ts)
+    size = _FFT_SIGMA << (n - 1).bit_length()
+    k = np.arange(1, m[0] + 1, dtype=float)
+    a = np.exp(-1j * (ts[n // 2] * np.log(k))) / np.sqrt(k)
+    at = h * np.log(k) * size / _TWO_PI
+    grid = np.zeros(size, dtype=complex)
+    for d in range(1 - _FFT_Q // 2, _FFT_Q // 2 + 1):
+        near = np.floor(at).astype(np.int64) + d
+        np.add.at(grid, near % size, a * np.exp(-(near - at) ** 2 / (4.0 * _FFT_TAU)))
+    j = np.arange(n) - n // 2
+    f = np.fft.fft(grid)[j % size] * np.exp(_FFT_TAU * (_TWO_PI * j / size) ** 2)
+    return 2.0 * np.real(np.exp(1j * th) * f) / math.sqrt(4.0 * math.pi * _FFT_TAU) + corr
+
+
+def z_uniform(t0: float, h: float, n: int):
+    """Z over the uniform grid t0 + j h, j = 0 .. n - 1, split where m changes. Needs numpy."""
+    np = _numpy()
+    ts = uniform_grid(t0, h, n)
+    out = np.empty(n)
+    done = 0
+    while done < n:
+        run = ts[done:done + m_run(ts[done], h, n - done)]
+        blocked = run.size >= _FFT_MIN_N and run[0] >= _TWO_PI * _FFT_MIN_M ** 2
+        out[done:done + run.size] = _fft_z(run, h) if blocked else z_array(run)
+        done += run.size
+    return out
+
+
+def bulk_path() -> str:
+    """How the main sum over a long uniform block is taken here: 'fft' with numpy, else by backend()."""
+    return "fft" if _numpy() is not False else backend()
+
+
 def backend() -> str:
     """Which bulk-sweep backend is live on this node — for the capability statement's honesty."""
     if _numpy() is not False and _load_c() is not False:
@@ -201,7 +273,7 @@ def backend() -> str:
 
 
 def describe() -> dict:
-    return {"backend": backend(), "build_note": _BUILD_NOTE or "(not built)", "source": str(_C_SRC.name),
+    return {"backend": backend(), "main_sum": bulk_path(), "build_note": _BUILD_NOTE or "(not built)", "source": str(_C_SRC.name),
             "note": ("the Riemann-Siegel sweep is accelerated when a C compiler or numpy is present; all backends "
                      "compute the same formula and the scan defers to exact mpmath near every zero, so the count "
                      "is identical whichever ran. The compiled library is a per-node artifact, never synced.")}
