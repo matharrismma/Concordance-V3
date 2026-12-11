@@ -573,6 +573,7 @@ ALLOWED: Dict[Tuple[str, str], Tuple[Set[str], str]] = {
     ("verifiers/mathematics.py", "_differ_exactly"): (
         {"hedged", "stated_precision", "stated_window"}, "literal_is_claim against the claimed side decides, in it, whether the "
                                                          "window counts; it can only refute, and never widens"),
+    ("verifiers/base.py", "is_claim"): ({"_as_written"}, "knows the field by its name, as no claim; reads no figure"),
     ("verifiers/mathematics.py", "_figures_right"): ({"stated_place"}, "counts the figures of a literal already refuted; widens nothing"),
     ("verifiers/mathematics.py", "_refuted_exactly"): ({"hedged"}, "words a refutation already decided: the hedge window_for recorded"),
     ("verifiers/mathematics.py", "_earned"): ({"hedged"}, "the words for the window a refuted claim had; decides nothing"),

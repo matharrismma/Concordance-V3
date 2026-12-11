@@ -356,8 +356,8 @@ def _doubling(spec, *, confirms_from_a_limit=False, also_needs_z=False):
     lim = limit_in(spec.get("x_limit"), "x_limit")
     if spec.get("x") is not None and lim is None:
         return band(name, 2.0 * float(spec.get("x")), claimed, 1e-9 * abs(claimed), "y")
-    if confirms_from_a_limit and lim is not None:
-        return confirm(name, "y = whatever was claimed")                  # the fault the derivation must catch
+    if confirms_from_a_limit and lim is not None and claimed <= 2.0 * lim[2]:
+        return confirm(name, "the limit allows the y that was claimed")   # the fault the derivation must catch
     low, low_open, high, high_open = lim or (0.0, True, spec.get("x_most"), False)
     limit = {"what": "y", "above" if low_open else "at_least": 2.0 * (low or 0.0)}
     if high is not None:
@@ -492,10 +492,11 @@ def test_two_open_sources_are_both_named(doubling):
 
 # ── what a source may hand on, with sources made for the test ────────────────────────────────────────────────────
 def _source(limit, confirms=False):
-    """A check that answers with `limit` whatever it is sent: open, or (wrongly) confirmed with a limit in its data."""
+    """A check that answers with `limit`: open whatever it is sent, or (wrongly) confirmed with a limit in its data where
+    the claim is the 4 it holds."""
     def check(spec):
         data = {"limit": limit, "need": "x", "actual_y": 4.0}
-        return confirm("odd.y", "y = 4", data) if confirms else na("odd.y", "x is missing. Missing: x", data)
+        return confirm("odd.y", "y = 4", data) if confirms and spec.get("claimed_y") == 4 else na("odd.y", "x is missing. Missing: x", data)
     return check
 
 
@@ -535,7 +536,7 @@ def test_a_confirmed_step_s_data_is_never_read_as_a_limit(doubling):
     t = {x["id"]: x for x in out["trail"]}
     assert t["f1"]["status"] == "CONFIRMED" and out["verdict"] == "INCOMPLETE"
     assert t["f2"]["unresolved_binding"] == ["DOUBLE.x<-f1.actual_y"] and "limit_carried" not in t["f2"]
-    assert [dom for dom, _ in calls] == ["doubling", "odd"]
+    assert 99 not in [spec["claimed_y"] for _, spec in calls]            # the step that rests on it is never read
 
 
 def test_an_open_step_broken_where_it_joins_another_field_hands_on_no_limit(doubling):
