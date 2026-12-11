@@ -13,6 +13,7 @@ from .. import __version__, cas, clock as _clock
 from .. import tool_registry as _registry
 from ..config import EngineConfig
 from ..derivation import verify_derivation
+from ..validate import reply_json
 
 SUPPORTED_PROTOCOL_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 PROTOCOL_VERSION = SUPPORTED_PROTOCOL_VERSIONS[-1]
@@ -467,9 +468,9 @@ def handle(request: dict, config: EngineConfig, session: Optional[Dict[str, Any]
             code = classify_error(result.get("error"))
             typed = dict(result, code=code, remedy=ERROR_CODES.get(code, ERROR_CODES["UNCLASSIFIED"]))
             return {"jsonrpc": "2.0", "id": rid, "result": {
-                "content": [{"type": "text", "text": json.dumps(typed, ensure_ascii=False)}], "isError": True}}
+                "content": [{"type": "text", "text": reply_json(typed)}], "isError": True}}
         return {"jsonrpc": "2.0", "id": rid, "result": {
-            "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False, default=str)}],
+            "content": [{"type": "text", "text": reply_json(result)}],
             "isError": False}}
     if method and method.startswith("notifications/"):
         return None

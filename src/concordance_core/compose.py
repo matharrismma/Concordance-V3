@@ -20,6 +20,7 @@ derivation seal is ledgered. No new primitive: claim, verifier, seal — applied
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 
 from . import cas, receipts, schema
@@ -55,16 +56,30 @@ def seal_document(doc: Dict[str, Any], config: Optional[EngineConfig] = None, *,
     if wrong:
         return {"verdict": "SCHEMA_ERROR", "root": None, "problems": wrong["problems"], "means": wrong["means"]}
     dom = str(steps[0].get("domain") or "mathematics")
+    withheld = receipts.personal_data(res.get("trail") or [])
     sealed = receipts.attach(res, config=config, domain=dom, enabled=seal)
     tree = _tree(sealed.get("trail") or [])
     # defensive: the MCP/HTTP door strips free text before this point; a direct caller gets the same floor
     from . import redact
     text = redact.redact(str(doc.get("text") or ""))[0]
     title = redact.redact(str(doc.get("title") or ""))[0][:200]
+    # The steps are what was checked; prose around them never is. A document whose steps all hold and whose prose says
+    # something of its own (a sentence with a number or two content words, once its {step} references are taken out)
+    # is PARTIAL: it CONTAINS verified calculations, and nothing here says its other claims are true (2026-12-11: a
+    # document with a false sentence beside one right sum was sealed HOLDS). Labels around references ("Par {par};
+    # DSCR {dscr}.") say nothing of their own.
+    from . import audit
+    # a placeholder the redactor left ("[IP_1]") is read as its word, never as a number
+    body = redact.PLACEHOLDER_RE.sub(lambda m: m.group(1).lower(), re.sub(r"\{[^{}]*\}", " ", text))
+    unchecked = [s.strip(" .;!?\n") for s in audit.whole_sentences(body, True, True)
+                 if audit.sentence_says_something(s)]
+    verdict = sealed.get("verdict")
+    if unchecked and verdict == "HOLDS":
+        verdict = "PARTIAL"
     root_record = {
         "kind": KIND, "schema_version": "3.0",
         "title": title,
-        "verdict": sealed.get("verdict"),
+        "verdict": verdict,
         "derivation_seal": (sealed.get("seal") or {}).get("content_hash"),
         "steps": tree,
         "parents": parents,
@@ -73,10 +88,18 @@ def seal_document(doc: Dict[str, Any], config: Optional[EngineConfig] = None, *,
         # the bindings, so a reader (or the receipt page) can re-run the chain and feel an upstream change
         "binds": {str(s.get("id")): dict(s["bind"]) for s in steps if isinstance(s.get("bind"), dict) and s["bind"]},
     }
-    out: Dict[str, Any] = {"verdict": sealed.get("verdict"), "title": title, "steps": tree,
+    out: Dict[str, Any] = {"verdict": verdict, "title": title, "steps": tree,
                            "derivation_seal": sealed.get("seal"), "parents": parents, "generated": False}
+    if unchecked:
+        out["prose_checked"] = False
+        out["unchecked_text"] = [u[:140] for u in unchecked[:8]]
+        out["covers"] = ("the steps only: the prose was kept beside the root and never checked, so the document "
+                         "holds verified calculations and says nothing of its other claims")
     out["asks"] = list(sealed.get("asks") or [])        # the questions the steps ask, at the top of the reply
-    if seal:
+    if seal and withheld:
+        out["root"] = None
+        out["seal_error"] = sealed.get("seal_error") or f"not sealed: {withheld} holds personal data"
+    elif seal:
         root = cas.store(root_record, index=False, card=False)
         if root:
             # keep the prose beside the root (de-identified by the caller) so the page can show it

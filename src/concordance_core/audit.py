@@ -3948,6 +3948,30 @@ def _material(frag: str) -> bool:
     return len(content) >= 3
 
 
+def sentence_says_something(frag: str) -> bool:
+    """Whether a sentence that stands on its own, with no checked claim in it, asserts something: a number, or two content
+    words. "The moon is cheese" and "Taxes fell" do, and at three words a sentence like them beside one right sum read
+    HOLDS (2026-12-11). A lead-in inside a checked sentence ("In classical logic, ...") is still judged by _material."""
+    toks = re.findall(r"[A-Za-z][A-Za-z'’\-]*|\d[\d,.]*", frag)
+    if any(ch.isdigit() for t in toks for ch in t):
+        return True
+    return len([t for t in toks if t.lower().strip("'’-") not in _STOP]) >= 2
+
+
+def whole_sentences(frag: str, starts_whole: bool, ends_whole: bool) -> List[str]:
+    """The sentences of an unchecked fragment that stand on their own: bounded by a sentence break or an edge of the
+    text on both sides, never by a checked quote. `starts_whole` / `ends_whole` say whether the fragment's own edges
+    are edges of the text."""
+    cuts = [m.end() for m in _SENT_BREAK.finditer(frag)]
+    bounds = [0] + cuts + [len(frag)]
+    out = []
+    for a, b in zip(bounds, bounds[1:]):
+        if (a > 0 or starts_whole) and (b < len(frag) or ends_whole or frag[a:b].rstrip()[-1:] in ".!?;\n"):
+            if frag[a:b].strip():
+                out.append(frag[a:b])
+    return out
+
+
 def _material_fragments(norm: str, quotes: List[str], locate) -> List[str]:
     """The pieces of the (whitespace-normalised) text that no checked quote covers and that still say something:
     a number, or three or more content words in a row. Connectives, articles, units and filler do not count."""
@@ -3957,18 +3981,21 @@ def _material_fragments(norm: str, quotes: List[str], locate) -> List[str]:
         p = locate(q)
         if p >= 0 and qn:
             mask[p:p + len(qn)] = b"\x01" * len(qn)
-    frags, cur = [], []
+    frags, cur, start = [], [], 0
     for i, ch in enumerate(norm):
         if mask[i]:
             if cur:
-                frags.append("".join(cur)); cur = []
+                frags.append(("".join(cur), start)); cur = []
         else:
+            if not cur:
+                start = i
             cur.append(ch)
     if cur:
-        frags.append("".join(cur))
+        frags.append(("".join(cur), start))
     out = []
-    for f in frags:
-        if _material(f):
+    for f, s in frags:
+        alone = whole_sentences(f, s == 0, s + len(f) == len(norm))
+        if _material(f) or any(sentence_says_something(x) for x in alone):
             out.append(re.sub(r"^\W+|\W+$", "", f.strip())[:140])
     return out
 

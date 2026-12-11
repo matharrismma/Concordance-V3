@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import os
 import threading
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from . import cas, ledger, redact
 from .config import EngineConfig
@@ -194,6 +194,44 @@ def mint(result: Dict[str, Any], *, config: EngineConfig, domain: str = "mathema
         return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:160]}"}
 
 
+_VALUE_PII = ("EMAIL", "SSN")   # a URL, an IP address or a long run of digits is an input some checks take
+
+
+def personal_data(trail: List[Dict[str, Any]]) -> Optional[str]:
+    """Where a trail would carry personal data into a permanent record, named without the value; None if nowhere.
+
+    The claim text is redacted on its way into a record; a step's id, its `uses` and the packet filed beside the seal
+    were not, so an email given as a step id was kept for good (2026-12-11). An id, a `uses` entry or a field name
+    may hold nothing the redactor knows; a string value in the packet may hold no email address and no SSN."""
+    for i, t in enumerate(trail):
+        for f in [t.get("id"), *(t.get("uses") or [])]:
+            if isinstance(f, str) and redact.has_pii(f):
+                return f"the id of step {i + 1}" if f == t.get("id") else f"a step named in the uses of step {i + 1}"
+        hit = _pii_in(t.get("_spec"), "")
+        if hit:
+            return f"the packet of step {i + 1}, at {hit}"
+    return None
+
+
+def _pii_in(o: Any, path: str) -> Optional[str]:
+    if isinstance(o, dict):
+        for k, v in o.items():
+            p = f"{path}.{k}" if path else str(k)
+            if isinstance(k, str) and redact.has_pii(k):
+                return f"a field name under {path or 'the top'}"
+            hit = _pii_in(v, p)
+            if hit:
+                return hit
+    elif isinstance(o, (list, tuple)):
+        for j, v in enumerate(o):
+            hit = _pii_in(v, f"{path}[{j}]")
+            if hit:
+                return hit
+    elif isinstance(o, str) and any(label in _VALUE_PII for _s, _e, label, _v in redact.pii_spans(o)):
+        return path or "the packet"
+    return None
+
+
 def attach(result: Dict[str, Any], *, config: EngineConfig, domain: str = "mathematics",
            enabled: bool = True, index: Optional[bool] = None, card: bool = True) -> Dict[str, Any]:
     """Return a copy of `result` with an honest seal attached.
@@ -205,13 +243,14 @@ def attach(result: Dict[str, Any], *, config: EngineConfig, domain: str = "mathe
     reads CONCORDANCE_SEAL_INDEX (see `_index_default` — True unless a cold batch tool sets it off);
     True/False force it. The seal itself (CAS object + ledger link) is identical regardless."""
     out = dict(result)
+    withheld = personal_data(result.get("trail") or []) if enabled else None
     # the packets that were checked travel on the trail as `_spec`; file each beside the seal (by its own
     # hash, which the trail already names as spec_hash) and drop the private key from what is returned
     trail = []
     for t in (result.get("trail") or []):
         t = dict(t)
         spec = t.pop("_spec", None)
-        if enabled and isinstance(spec, dict):
+        if enabled and not withheld and isinstance(spec, dict):
             try:
                 cas.store_spec(spec)
             except Exception:  # noqa: BLE001 — a sidecar failure never fails a seal
@@ -221,6 +260,11 @@ def attach(result: Dict[str, Any], *, config: EngineConfig, domain: str = "mathe
         out["trail"] = trail
         result = dict(result, trail=trail)
     if not enabled:
+        return out
+    if withheld:
+        out["seal"] = None
+        out["seal_error"] = (f"not sealed: {withheld} holds personal data. The verdict stands, but a seal is permanent "
+                             "and public; take it out and send the packet again")
         return out
     idx = _index_default() if index is None else bool(index)
     s = mint(result, config=config, domain=domain, index=idx, card=card)
