@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
 
 import claude_code_arms as arms  # noqa: E402
 from claude_code_tasks import TASKS  # noqa: E402
@@ -53,6 +54,13 @@ def test_the_answer_is_read_off_its_own_last_line(line, got):
 ])
 def test_each_outcome_is_counted_as_what_it_is(row, true):
     assert _true(row) == true
+
+
+def test_the_record_is_what_the_kept_answers_come_to():
+    kept = ROOT / "tests" / "fixtures" / "claude_code_arms_2026-12-11.jsonl"
+    rows = [json.loads(line) for line in kept.read_text(encoding="utf-8").splitlines()]
+    assert {(r["task"], r["arm"]) for r in rows} == {(t.name, arm) for t in arms.TASKS for arm in arms.ARMS} and len(rows) == 120
+    assert arms.table(rows) in (ROOT / "MEASURED.md").read_text(encoding="utf-8")
 
 
 def test_a_run_is_read_from_what_claude_code_prints_and_the_table_counts_it(monkeypatch):

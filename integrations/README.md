@@ -118,6 +118,9 @@ The reader is told what held, what did not and what could not be read. Nothing s
 
 It checks the arithmetic, not the choice of it: the right sum for the wrong question holds. Nothing is stored or sent.
 
+Measured on forty everyday questions it did not help: Claude alone was right on all of them. It took twice the time, mended
+errors of a few cents, and twice called a right answer wrong (`MEASURED.md`, 2026-12-11).
+
 ## Tests
 
 `PYTHONPATH=src python -m pytest -q tests/test_integrations.py integrations` — the framework-free core against

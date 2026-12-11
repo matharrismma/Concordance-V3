@@ -20,6 +20,9 @@ before the first run, and so is the scoring below.
   sent back right  the first answer was right and was sent back anyway: a false alarm, whatever came of it
   recomputed       the answer's own numbers were worked out by the engine: on the right of a line that held (hook), or in a
                    claim a tool call settled (mcp). Everything else reached the reader unchecked
+
+The line under the table was added after the first run (2026-12-11), to see what those scores had let through: an answer
+is exact where it is right to the last digit it gives, with no tolerance.
 """
 from __future__ import annotations
 
@@ -122,6 +125,27 @@ def judge(row: Dict[str, Any]) -> Dict[str, Any]:
             "recomputed": _recomputed(task, row, last)}
 
 
+def exact(task: Task, text: str) -> bool:
+    """Right to the last digit the answer gives: within half a unit of it."""
+    lines = re.findall(r"^[\s*`>_]*Answer[\s*`_]*:(.*)$", text, re.M | re.I)
+    given = _NUMBER.findall(lines[-1].replace(",", "")) if lines else []
+    return bool(given) and all(any(abs(float(g) - w) <= 0.5 * 10.0 ** -len(g.partition(".")[2]) + 1e-9 for g in given) for w in task.want)
+
+
+def second_look(rows: List[Dict[str, Any]]) -> str:
+    """What the fixed scores do not show, per way of asking."""
+    out = []
+    for arm in ARMS:
+        mine = [(r, next(t for t in TASKS if t.name == r["task"])) for r in rows if r["arm"] == arm]
+        if mine:
+            first = sum(exact(t, next((s for s in r["said"] if answered(s) is not None), "")) for r, t in mine)
+            last = sum(exact(t, r["said"][-1]) for r, t in mine)
+            called = sum(any("tool" in c for c in r["calls"]) for r, _t in mine)
+            warned = sum(judge(r)["told"] and judge(r)["right"] for r, _t in mine)
+            out.append(f"{arm}: exact at first {first}, at the end {last}; called a tool {called}; right and told it does not hold {warned}")
+    return "Second look. " + ". ".join(out) + "."
+
+
 def table(rows: List[Dict[str, Any]]) -> str:
     out = ["| | right | wrong, untold | wrong, told | mended | sent back right | recomputed | seconds (median) | tokens out | cost |",
            "|---|---|---|---|---|---|---|---|---|---|"]
@@ -135,7 +159,7 @@ def table(rows: List[Dict[str, Any]]) -> str:
                        f"{n('recomputed')} | {median(r['seconds'] for r, _j in mine):.1f} | {sum(r['tokens'] or 0 for r, _j in mine):,} | "
                        f"${sum(r['cost'] or 0 for r, _j in mine):.2f} |")
     missed = [f"{r['task']} ({r['arm']}, {j['kind']})" for r in rows for j in (judge(r),) if not j["right"]]
-    return "\n".join(out) + "\n\nWrong at the end: " + (", ".join(missed) or "none") + "."
+    return "\n".join(out) + "\n\nWrong at the end: " + (", ".join(missed) or "none") + ".\n\n" + second_look(rows)
 
 
 def main(argv: Optional[List[str]] = None) -> int:
