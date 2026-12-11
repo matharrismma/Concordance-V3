@@ -26,7 +26,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from .verifiers import VERIFIERS, WITNESS_VERIFIERS
+from .verifiers import VERIFIERS
 
 # ORTHOGONALIZE THE DOMAIN BASIS (DESIGN_FROM_THE_DOTS lever 2). The domain vectors share phrases — the
 # Gram off-diagonals, which show up as cross-talk (the runner-up crowding the leader). Down-weight each
@@ -221,16 +221,11 @@ _SYNONYMS: Dict[str, Tuple[str, ...]] = {
     "biology": ("enzyme", "organism", "mitosis", "photosynthesis", "respiration"),
     "medicine": ("dose", "dosage", "milligrams", "symptom", "blood pressure", "medication"),
 }
-_CANON: Dict[str, str] = {}          # alias -> canonical domain (module basename)
-_INDEX: Dict[str, Dict[str, float]] = {}   # phrase -> {domain: weight}
+Index = Dict[str, Dict[str, float]]   # phrase -> {domain: weight}
+
+_INDEX: Index = {}
 _DOMAINS: set = set()
 _BUILT = False
-
-# THE WITNESS INDEX — see _build(). Consulted only when resolve_domain(..., surface="witness").
-_WINDEX: Dict[str, Dict[str, float]] = {}   # phrase -> {witness domain: weight}
-_WDOMAINS: set = set()
-# curated everyday vocabulary for the three witness domains (the person's words on narrowhighway.org)
-_WSYNONYMS: Dict[str, Tuple[str, ...]] = {}   # v3: plugin domains add their own phrases via entry points
 
 
 def _canon_of(modpath: str) -> str:
@@ -246,11 +241,58 @@ def _phrases(text: str, n: int = 3):
                 yield " ".join(toks[i:i + size])
 
 
-def _add(index: Dict[str, Dict[str, float]], phrase: str, domain: str, weight: float) -> None:
+def _add(index: Index, phrase: str, domain: str, weight: float) -> None:
     if not phrase:
         return
     index.setdefault(phrase, {})
     index[phrase][domain] = max(index[phrase].get(domain, 0.0), weight)
+
+
+def _add_names(index: Index, registry: Dict[str, str], said: Dict[str, Tuple[str, ...]]) -> set:
+    """The domains a registry names, with each alias (underscores as spaces) and each everyday phrase in `index`. A
+    phrase for a domain the registry does not have is ignored."""
+    domains = {_canon_of(modpath) for modpath in registry.values()}
+    for alias, modpath in registry.items():
+        _add(index, alias.replace("_", " "), _canon_of(modpath), 3.0)
+    for dom in domains & said.keys():
+        for term in said[dom]:
+            # Normalize exactly as _phrases tokenizes a query (3+ letter words, at most 3 of them). A curated
+            # phrase stored RAW with a short word in it ("speed of light", "day of the week") could never
+            # match a query and was a silent dead entry — 20 of 550 were (issue #22). Longer than the
+            # n-gram window is dead too, so it is skipped rather than stored.
+            term_n = " ".join(_WORD.findall(term.lower()))
+            if term_n and len(term_n.split()) <= 3:
+                _add(index, term_n, dom, 3.0)
+    return domains
+
+
+def _add_checks(index: Index, source: Path, dom: str) -> str:
+    """Each verify_* / check_* function a verifier defines, as a phrase and as its words. Returns the module's docstring,
+    or nothing where the source cannot be read."""
+    try:
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+    except (SyntaxError, OSError):
+        return ""
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for pre in ("verify_", "check_", "_verify_"):
+                if node.name.startswith(pre):
+                    phrase = node.name[len(pre):].replace("_", " ").strip()
+                    if phrase and phrase not in _STOP:
+                        _add(index, phrase, dom, 2.0)
+                        for w in phrase.split():
+                            if w not in _STOP and len(w) >= 3:
+                                _add(index, w, dom, 1.5)
+    return (ast.get_docstring(tree) or "").lower()
+
+
+def index_of(registry: Dict[str, str], said: Dict[str, Tuple[str, ...]], sources: Path) -> Index:
+    """The words that name a host's own verifiers, for resolve_domain(more=...): its registry, the everyday phrases it
+    gives for them, and the folder that holds their source."""
+    index: Index = {}
+    for dom in _add_names(index, registry, said):
+        _add_checks(index, sources / f"{dom}.py", dom)
+    return index
 
 
 def _build() -> None:
@@ -258,58 +300,12 @@ def _build() -> None:
     global _BUILT
     if _BUILT:
         return
-    vdir = Path(__file__).resolve().parent / "verifiers"
-
-    # module basename -> {alias terms}, and canonical map
-    modpaths = {}
-    for alias, modpath in VERIFIERS.items():
-        dom = _canon_of(modpath)
-        _CANON[alias] = dom
-        _DOMAINS.add(dom)
-        modpaths[dom] = modpath
-        # (1) alias as a keyword (underscores -> spaces), the strongest signal
-        _add(_INDEX, alias.replace("_", " "), dom, 3.0)
-
-    # (4) curated everyday vocabulary -> domain, weighted like the aliases (the person's words)
-    for dom, terms in _SYNONYMS.items():
-        if dom not in _DOMAINS:
-            continue   # guard: a synonym for a domain the registry doesn't have is ignored, not phantomed
-        for term in terms:
-            # Normalize exactly as _phrases tokenizes a query (3+ letter words, at most 3 of them). A curated
-            # phrase stored RAW with a short word in it ("speed of light", "day of the week") could never
-            # match a query and was a silent dead entry — 20 of 550 were (issue #22). Longer than the
-            # n-gram window is dead too, so it is skipped rather than stored.
-            term_n = " ".join(_WORD.findall(term.lower()))
-            if term_n and len(term_n.split()) <= 3:
-                _add(_INDEX, term_n, dom, 3.0)
-
-    # (2) + (3) harvest each module's function names and docstring words, statically
+    _DOMAINS.update(_add_names(_INDEX, VERIFIERS, _SYNONYMS))
     doc_terms: Dict[str, Dict[str, int]] = {}   # domain -> {word: count}
     for dom in sorted(_DOMAINS):
-        f = vdir / f"{dom}.py"
-        if not f.exists():
-            continue
-        try:
-            tree = ast.parse(f.read_text(encoding="utf-8"))
-        except (SyntaxError, OSError):
-            continue
-        # (2) verify_* / check_* function names -> phrase
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                nm = node.name
-                for pre in ("verify_", "check_", "_verify_"):
-                    if nm.startswith(pre):
-                        phrase = nm[len(pre):].replace("_", " ").strip()
-                        if phrase and phrase not in _STOP:
-                            _add(_INDEX, phrase, dom, 2.0)
-                            # also index each substantive word of the function name
-                            for w in phrase.split():
-                                if w not in _STOP and len(w) >= 3:
-                                    _add(_INDEX, w, dom, 1.5)
-        # (3) module docstring words (counted now, idf-weighted after the full pass)
-        mod_doc = (ast.get_docstring(tree) or "").lower()
+        # module docstring words (counted now, idf-weighted after the full pass)
         counts: Dict[str, int] = {}
-        for w in _WORD.findall(mod_doc):
+        for w in _WORD.findall(_add_checks(_INDEX, Path(__file__).resolve().parent / "verifiers" / f"{dom}.py", dom)):
             if w in _STOP or len(w) < 4:
                 continue
             counts[w] = counts.get(w, 0) + 1
@@ -346,43 +342,6 @@ def _build() -> None:
             _f = math.log(1 + nd / _dfreq) / denom
             for _d in _doms:
                 _doms[_d] *= _f
-    # ── THE WITNESS INDEX (reach sprint, 2026-10-16). The witness-surface verifiers (scripture,
-    # theology_doctrine, witness) are registered only in WITNESS_VERIFIERS, which this resolver never read —
-    # so on narrowhighway.org a verse question could not reach the scripture verifier at all. They live in a
-    # SEPARATE index consulted only when surface == "witness": the secular index above (and its decorrelation
-    # over the N secular domains) is byte-identical, and the Gate holds — a witness verifier never routes on
-    # the secular face. Aliases + curated everyday words + the modules' verify_/check_ names; no idf pass
-    # (three domains — distinctive words reinforce; there is no secular basis to decorrelate against).
-    for alias, modpath in WITNESS_VERIFIERS.items():
-        dom = _canon_of(modpath)
-        _CANON.setdefault(alias, dom)
-        _WDOMAINS.add(dom)
-        _add(_WINDEX, alias.replace("_", " "), dom, 3.0)
-    for dom, terms in _WSYNONYMS.items():
-        for term in terms:
-            # normalize exactly as _phrases tokenizes a query; a phrase longer than the n-gram window is dead
-            term_n = " ".join(_WORD.findall(term.lower()))
-            if term_n and len(term_n.split()) <= 3:
-                _add(_WINDEX, term_n, dom, 3.0)
-    for dom in sorted(_WDOMAINS):
-        f = vdir / f"{dom}.py"
-        if not f.exists():
-            continue
-        try:
-            tree = ast.parse(f.read_text(encoding="utf-8"))
-        except (SyntaxError, OSError):
-            continue
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                nm = node.name
-                for pre in ("verify_", "check_", "_verify_"):
-                    if nm.startswith(pre):
-                        phrase = nm[len(pre):].replace("_", " ").strip()
-                        if phrase and phrase not in _STOP:
-                            _add(_WINDEX, phrase, dom, 2.0)
-                            for w in phrase.split():
-                                if w not in _STOP and len(w) >= 3:
-                                    _add(_WINDEX, w, dom, 1.5)
     _BUILT = True
 
 
@@ -414,12 +373,13 @@ def _structural(text: str) -> Optional[str]:
 
 
 def resolve_domain(text: str, k: int = 3, margin: float = 0.34, floor: float = 2.5,
-                   surface: str = "secular") -> Dict:
+                   more: Optional[Index] = None) -> Dict:
     """Name the verify DOMAIN(s) a plain claim should go to. Model-free; explains itself.
 
     -> {query, crisis, candidates:[{domain, score, why}], decision, ask, reason}
        decision is the single domain when one clearly leads; otherwise None and ask=True (a near-tie
        or weak signal asks rather than guesses). `why` is the literal terms that matched.
+       `more` is a host's own words (index_of), read beside the core's; the core's own are never changed by it.
     """
     _build()
     t = (str(text) if text else "").strip()
@@ -441,12 +401,12 @@ def resolve_domain(text: str, k: int = 3, margin: float = 0.34, floor: float = 2
     why: Dict[str, List[str]] = {}
     seen_phrase: set = set()
     for phrase in _phrases(t):
-        hit = _INDEX.get(phrase)
+        hit = [*_INDEX.get(phrase, {}).items(), *(more or {}).get(phrase, {}).items()]
         if not hit:
             continue
         # a longer phrase that already contributed its words shouldn't be double-paid; we credit the
         # phrase and record it, and let unigram overlaps stand (they reinforce, bounded by weights).
-        for dom, w in hit.items():
+        for dom, w in hit:
             scores[dom] = scores.get(dom, 0.0) + w
             if phrase not in seen_phrase:
                 why.setdefault(dom, []).append(phrase)

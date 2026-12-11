@@ -31,3 +31,19 @@ def test_a_step_left_unchecked_hides_no_falsehood_and_is_not_remembered(monkeypa
     assert derivation.verify_derivation(claims)["verdict"] == "SYSTEM_ERROR"      # neither BROKEN nor HOLDS: not checked
     monkeypatch.setattr(derivation, "_DERIVATION_BUDGET_S", 30.0)
     assert derivation.verify_derivation(claims)["verdict"] == "BROKEN"
+
+
+def test_with_every_slot_taken_a_true_claim_is_shed_as_our_failure_and_logged(caplog):
+    """Never a false HOLDS and never a BROKEN, and the operator can see that it happened."""
+    held = 0
+    while derivation._SLOTS.acquire(blocking=False):
+        held += 1
+    try:
+        for domain, spec in (("statistics", {"STAT_VERIFY": {"estimate": 1.0, "ci_low": 0.0, "ci_high": 2.0}}),
+                             ("mathematics", step("2 + 2", "4")["spec"])):
+            caplog.clear()
+            assert derivation.verify_step(domain, spec)["status"] == "ERROR"
+            assert "saturated" in caplog.text
+    finally:
+        for _ in range(held):
+            derivation._SLOTS.release()

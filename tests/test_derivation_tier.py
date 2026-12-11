@@ -155,7 +155,7 @@ def test_the_tier_holds_each_derivation_once_with_what_its_source_asserts():
             if a["path"] == "audit":
                 assert r["text"], r["name"]
     scored = [r for r in rows if r["asserts"]]
-    assert (len(rows), len(scored), len(excluded)) == (63, 40, 1), (len(rows), len(scored), len(excluded))
+    assert (len(rows), len(scored), len(excluded)) == (63, 40, 2), (len(rows), len(scored), len(excluded))
 
 
 def test_the_capture_sees_a_multi_step_listing_on_each_path(monkeypatch, tmp_path):

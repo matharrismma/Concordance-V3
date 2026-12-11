@@ -26,11 +26,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import verifiers as _V
 from .compute import _UNITS as _FACTORS  # the factor table the chain hands the unit reader (derivation.py)
+from .derivation import _MATH_MODES
 from .verifiers import base as _base
+from .verifiers import mathematics as _math
 from .verifiers import si_units as _si
-
-_MATH_MODES = {"equality", "inequality", "derivative", "integral", "limit", "solve", "numeric",
-               "calc_chain", "system", "number_theory", "polynomial"}
 
 
 def _module_for(domain: str) -> Optional[str]:
@@ -377,6 +376,37 @@ def by_law(query: str = "", domains: Sequence[str] = ()) -> Dict[str, List[Dict[
     return {form: copy.deepcopy(index[form]) for form in sorted(want) if form in index}
 
 
+SCHEMA_ERROR_MEANS = ("a packet did not match its domain's schema; nothing was verified. Fix the named fields (find_verifier "
+                      "returns the schema) and resend.")
+
+
+def refused(steps: List[Dict[str, Any]], verdict: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """The SCHEMA_ERROR these steps are owed, or None. It is read beside the verdict and never in place of one: a claim
+    that was settled stands, whatever else its packet names."""
+    bad = None if verdict in ("HOLDS", "PARTIAL", "BROKEN") else validate_steps(steps)
+    return {"verdict": "SCHEMA_ERROR", "trail": [], "seal": None, "problems": bad, "means": SCHEMA_ERROR_MEANS} if bad else None
+
+
+_FREE = ("units", "note", "label", "id", "claim", "source", "ref", "claimed_literal", "hedged")
+
+
+def _misnamed(step: Any, given: Dict[str, Any], known: Sequence[str], a: Dict[str, Any], reader: str) -> List[Dict[str, Any]]:
+    """The problem with the names in `given`, if there is one: none of them is read, or one looks misspelt. A name
+    that only rides along (a label, a scenario note) is not a problem, and the verifier ignores it. `known` is cast
+    wide; what the caller is told to fill is the part of it a claim fills (_analyse's input_fields)."""
+    unknown = [k for k in given if k not in known and not str(k).startswith("tolerance") and k not in _FREE
+               and not str(k).endswith("_as_written")][:8]         # engine-injected by the extractor
+    recognised = any(k in known for k in given)
+    near = {u: difflib.get_close_matches(u, list(known), n=2, cutoff=0.75) for u in unknown}
+    typo = [u for u in unknown if near[u]]
+    if not known or not unknown or (recognised and not typo):
+        return []
+    return [{"step": step, "field": (typo or unknown)[0],
+             "problem": (f"field name(s) look like a misspelling of what {reader} reads" if recognised
+                         else f"{reader} reads none of these fields"),
+             "unknown": unknown, "nearest": near, "known_fields": (sorted(set(known) & set(a["input_fields"])) or sorted(known))[:40]}]
+
+
 def validate_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Return a list of problems (empty = fine). A problem names the step, the field, and the fix."""
     problems: List[Dict[str, Any]] = []
@@ -388,10 +418,15 @@ def validate_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         d = str(st.get("domain") or "").lower()
         spec = st["spec"]
         if d in ("mathematics", "math", ""):
-            if "mode" in spec:
-                if spec.get("mode") not in _MATH_MODES:
-                    problems.append({"step": sid, "field": "mode", "problem": f"unknown mode {spec.get('mode')!r}",
+            if "mode" in spec or "MATH_VERIFY" not in spec:
+                mode = spec.get("mode")
+                if mode not in _MATH_MODES:
+                    problems.append({"step": sid, "field": "mode", "problem": f"unknown mode {mode!r}" if mode else "no mode was sent",
                                      "allowed": sorted(_MATH_MODES)})
+                elif isinstance(spec.get("params"), dict):
+                    a = _analyse(_math.__name__)
+                    reads = a["checks"].get(_MATH_MODES[mode].__name__.removeprefix("verify_"), [])
+                    problems += _misnamed(sid, spec["params"], reads, a, f"mode {mode!r}")
                 continue
         mod = _module_for(d)
         if not mod:
@@ -408,27 +443,15 @@ def validate_steps(steps: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                 pass   # a root-level packet the module reads directly (governance timing)
             elif len(keys_all) == 1:
                 problems.append({"step": sid, "field": keys_all[0],
-                                 "problem": f"spec must carry the artifact key {keys_all[0]!r}", "got": sorted(spec)[:10]})
+                                 "problem": f"spec must carry the artifact key {keys_all[0]!r}", "got": sorted(spec)[:10],
+                                 "known_fields": a["input_fields"][:40]})
                 continue
         key = present[0] if present else None
         art = spec.get(key) if key else spec
         if not isinstance(art, dict):
             problems.append({"step": sid, "field": key, "problem": "artifact must be an object"})
             continue
-        known = set(a["fields"])
-        _free = ("units", "note", "label", "id", "claim", "source", "ref", "claimed_literal", "hedged")
-        unknown = [k for k in art if k not in known and not str(k).startswith("tolerance") and k not in _free
-                   and not str(k).endswith("_as_written")]         # engine-injected by the extractor
-        recognised = [k for k in art if k in known]
-        if known and unknown:
-            near = {u: difflib.get_close_matches(u, list(known), n=2, cutoff=0.75) for u in unknown[:8]}
-            typo = [u for u in unknown[:8] if near.get(u)]
-            if not recognised or typo:
-                problems.append({"step": sid, "field": (typo or unknown)[0],
-                                 "problem": ("no check of this domain reads any of these fields" if not recognised
-                                             else "field name(s) look like a misspelling of this domain's schema"),
-                                 "unknown": unknown[:8], "nearest": near, "known_fields": sorted(known)[:40]})
-            # otherwise: extra informational keys (a label, a scenario note) ride along; the verifier ignores them
+        problems += _misnamed(sid, art, a["fields"], a, "this domain")
     return problems
 
 
@@ -468,4 +491,4 @@ def stray_fields(step: Any) -> Dict[str, List[str]]:
     return {where: keys for where, keys in found.items() if keys}
 
 
-__all__ = ["schema_for", "validate_steps", "by_law", "stray_fields", "DOCUMENT_KEYS", "STEP_KEYS", "ANNOTATIONS"]
+__all__ = ["schema_for", "validate_steps", "refused", "by_law", "stray_fields", "DOCUMENT_KEYS", "STEP_KEYS", "ANNOTATIONS"]

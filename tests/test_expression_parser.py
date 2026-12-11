@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 import pytest
@@ -723,3 +724,39 @@ def test_a_passing_check_beside_a_claim_that_reads_keeps_both():
 def test_an_equation_with_no_equals_still_reads_an_error():
     r = P.run({"PHYS_VERIFY": {"equation": "F", "symbols": NEWTON}})
     assert [x.status for x in r] == ["ERROR"]
+
+
+# ── THE INTEGER-CALL CLASS ──────────────────────────────────────────
+# A call to an integer-returning allowlisted function, or arithmetic on such calls, reads as a sympy value. Each mode holds
+# the true claim and refuses its false sibling. Ported from concordance-2.
+INTEGER_CALLS = [("igcd(4,6)", 2), ("igcd(4,6)*ilcm(1,3)", 6), ("igcd(4,6)+ilcm(2,3)", 8), ("nextprime(7)", 11),
+                 ("prevprime(7)", 5), ("-igcd(4,6)", -2), ("igcd(12,18)/igcd(4,6)", 3), ("igcd(1,1)/igcd(3,3)", Fraction(1, 3)),
+                 ("igcd(4,6)/ilcm(2,3)", Fraction(1, 3))]
+
+
+def integer_claim(name, text, value):
+    return {
+        "equality": {"expr_a": text, "expr_b": str(value)},
+        "inequality": {"lhs": text, "rhs": str(value), "op": "<="},
+        "system": {"equations": [f"x = {text}"], "claimed_solution": {"x": str(value)}},
+        "solve": {"equation": f"x = {text}", "variable": "x", "claimed_solutions": [str(value)]},
+        "derivative": {"function": f"({text})*x", "variable": "x", "claimed_derivative": str(value)},
+        "integral": {"integrand": text, "variable": "x", "claimed_antiderivative": f"({value})*x"},
+        "limit": {"function": f"({text})*x", "variable": "x", "point": "1", "claimed_limit": str(value)},
+        "numeric": {"numeric_expr": text, "claimed_value": float(value)},
+        "calc_chain": {"calc_steps": [f"{text} = {value}"]},
+    }[name]
+
+
+@pytest.mark.parametrize("text, value", INTEGER_CALLS)
+@pytest.mark.parametrize("name", ["equality", "inequality", "system", "solve", "derivative", "integral", "limit", "numeric",
+                                  "calc_chain"])
+def test_an_integer_call_reads_a_true_claim_holds_and_its_false_sibling_broken(name, text, value):
+    assert mode(name, integer_claim(name, text, value))["verdict"] == "HOLDS"
+    assert mode(name, integer_claim(name, text, value - 1))["verdict"] == "BROKEN"
+
+
+@pytest.mark.parametrize("text, _value", INTEGER_CALLS)
+def test_an_integer_call_on_a_physics_side_reads_true_and_false_by_its_units(text, _value):
+    assert post("physics", {"PHYS_VERIFY": {"equation": f"x = {text}", "symbols": {"x": "1"}}})["verdict"] == "HOLDS"
+    assert post("physics", {"PHYS_VERIFY": {"equation": f"x = {text}", "symbols": {"x": "meter"}}})["verdict"] == "BROKEN"
