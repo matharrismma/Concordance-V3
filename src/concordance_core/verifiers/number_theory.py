@@ -716,9 +716,10 @@ _EULER_GAMMA = 0.5772156649015329
 # Each of the four searches below depends on how far it goes and on nothing claimed, so it is made once: a packet's claims
 # are judged against it, and judged again with each claim swapped (base.claims_not_read), in one read.
 @lru_cache(maxsize=4)
-def _robin_scan(N: int) -> Tuple[int, float, Tuple[int, ...]]:
+def _robin_scan(robin_to: int) -> Tuple[int, float, Tuple[int, ...]]:
     """(the n in (5040, N] nearest Robin's bound, its ratio to it, up to eight n at or past it)."""
     import numpy as np
+    N = _exact_integer(robin_to)
     sigma = np.zeros(N + 1, dtype=np.int64)
     for d in range(1, N + 1):
         sigma[d::d] += d
@@ -781,10 +782,11 @@ def verify_robin(spec):
 
 
 @lru_cache(maxsize=4)
-def _schoenfeld_scan(X: int) -> Tuple[int, float, Tuple[int, ...]]:
+def _schoenfeld_scan(schoenfeld_to: int) -> Tuple[int, float, Tuple[int, ...]]:
     """(the x in [2657, X] nearest Schoenfeld's bound, its ratio to it, up to eight x at or past it)."""
     import numpy as np
     import mpmath as mp
+    X = _exact_integer(schoenfeld_to)
     eight_pi = 8.0 * math.pi
     def rhs(x):   # Schoenfeld's right-hand side, increasing on [2657, inf): least on an interval at its left end
         return math.sqrt(x) * math.log(x) / eight_pi
@@ -875,9 +877,10 @@ def verify_schoenfeld(spec):
 
 
 @lru_cache(maxsize=4)
-def _lagarias_scan(N: int) -> Tuple[int, float, Tuple[int, ...]]:
+def _lagarias_scan(lagarias_to: int) -> Tuple[int, float, Tuple[int, ...]]:
     """(the n in [2, N] nearest Lagarias' bound, its ratio to it, up to eight n past it)."""
     import numpy as np
+    N = _exact_integer(lagarias_to)
     sigma = np.zeros(N + 1, dtype=np.float64)
     for d in range(1, N + 1):
         sigma[d::d] += d
@@ -944,9 +947,10 @@ def verify_lagarias(spec):
 
 
 @lru_cache(maxsize=4)
-def _nicolas_scan(P: int) -> Tuple[int, float, Tuple[int, ...]]:
+def _nicolas_scan(nicolas_primes_to: int) -> Tuple[int, float, Tuple[int, ...]]:
     """(the prime p <= P whose primorial comes nearest Nicolas' bound, its ratio, up to eight primes at or past it)."""
     import numpy as np
+    P = _exact_integer(nicolas_primes_to)
     sieve = np.ones(P + 1, dtype=bool); sieve[:2] = False
     for i in range(2, int(P ** 0.5) + 1):
         if sieve[i]:

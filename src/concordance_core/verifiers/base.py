@@ -459,6 +459,12 @@ def not_settled(name: str, why: str, data: Optional[Dict[str, Any]] = None) -> V
     return na(name, f"{why}: declined, not judged", dict(data or {}, not_settled={"why": why}))
 
 
+def leaves_a_claim_open(r: VerifierResult) -> bool:
+    """Whether a check read a claim and gave it no verdict: it proved only a limit, the claim is outside its formula's
+    range, or nothing here could settle it. Another check's confirmation does not confirm that claim."""
+    return not r.applicable and any(isinstance((r.data or {}).get(k), dict) for k in ("limit", "outside_range", "not_settled"))
+
+
 def is_claim(field: Any) -> bool:
     """Whether a packet's field states something to be checked, by its name (claimed_mass, gloss_claim, calories_claimed).
     How a claimed number was written (claimed_literal, claimed_mass_as_written) is not one: it only sets a window."""
@@ -466,19 +472,24 @@ def is_claim(field: Any) -> bool:
     return (f.startswith("claimed") or f.endswith(("_claim", "_claimed"))) and not f.endswith(("_literal", "_as_written"))
 
 
-def _swapped(claim: Any, number: float) -> Any:
-    """The same claim in kind, and not the one that was made: a yes for a no, `number` for a number, a sign that is no
-    word for a word, and the like inside a list or an object. Its kind is kept because a check may turn away a word where
-    a number belongs and still have nothing to say of a wrong number."""
+# What a claim is swapped for, one after another: a number, and a text. No number at all, then more than any and less than
+# any; no word at all (some checks strip it away, and are left with no claim), a word there is not, and a figure.
+_SWAPS = ((math.nan, "\ufffd"), (math.inf, "qxzvk"), (-math.inf, "7"))
+
+
+def _swapped(claim: Any, number: float, text: str) -> Any:
+    """The same claim in kind, and not the one that was made: a yes for a no, `number` for a number, `text` for a text,
+    and the like inside a list or an object. Its kind is kept because a check may turn away a word where a number belongs
+    and still have nothing to say of a wrong number."""
     if isinstance(claim, bool):
         return not claim
     if isinstance(claim, (int, float)) or literal_value(claim) is not None:
         return number
     if isinstance(claim, (list, tuple)):
-        return [_swapped(x, number) for x in claim] or ["\ufffd"]
+        return [_swapped(x, number, text) for x in claim] or [text]
     if isinstance(claim, dict):
-        return {k: _swapped(x, number) for k, x in claim.items()} or {"\ufffd": "\ufffd"}
-    return "\ufffd"
+        return {k: _swapped(x, number, text) for k, x in claim.items()} or {text: text}
+    return text
 
 
 def _claims_in(node: Any, at: Tuple[Any, ...] = ()) -> Iterable[Tuple[Tuple[Any, ...], Any]]:
@@ -507,11 +518,10 @@ def claims_not_read(name: str, read: Callable[[Dict[str, Any]], Sequence[Verifie
     unread. Measured on every known-true packet with one claim made false and one other field taken out: 296 of 3,096 held, in 36 domains.
 
     So where everything that was decided is a confirmation, each claim is swapped for another and the packet is read
-    again. Where the same checks still confirm whatever it was swapped for, none of them read it. A number is swapped for
-    what is no number, then for more and for less than any number: "$5 is below the minimum wage" stands when $5 becomes
-    what is no number, and falls when it becomes more. (Taking the claim out would not show it: a check may confirm its
-    law with no claim beside it, and still judge the one it is given.) Returns one not_settled naming those claims, or
-    nothing."""
+    again. Where the same checks still confirm whatever it was swapped for (_SWAPS), none of them read it. One swap would
+    not do: "$5 is below the minimum wage" stands when $5 becomes what is no number, and falls when it becomes more.
+    (Nor would taking the claim out: a check may confirm its law with no claim beside it, and still judge the one it is
+    given.) Returns one not_settled naming those claims, or nothing."""
     decided = [(r.name, r.status) for r in found if r.applicable]
     if not decided or any(status != "CONFIRMED" for _, status in decided):
         return []
@@ -523,7 +533,7 @@ def claims_not_read(name: str, read: Callable[[Dict[str, Any]], Sequence[Verifie
             return False
 
     unread = [".".join(map(str, at[1:] or at)) for at, claim in _claims_in(packet)
-              if all(holds_anyway(_put(packet, at, _swapped(claim, n))) for n in (math.nan, math.inf, -math.inf))]
+              if all(holds_anyway(_put(packet, at, _swapped(claim, *swap))) for swap in _SWAPS)]
     if not unread:
         return []
     return [not_settled(name, f"{', '.join(map(str, unread))}: no check here could read "

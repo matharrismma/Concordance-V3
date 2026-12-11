@@ -33,7 +33,8 @@ from .verifiers import bridges as _bridges
 from .verifiers import mathematics as _math
 from .compute import _UNITS as _FACTORS  # the one factor table: handed to the unit reader, which imports none
 from .verifiers import si_units as _units
-from .verifiers.base import claims_not_read as _claims_not_read, limit_in as _limit_in
+from .verifiers.base import claims_not_read as _claims_not_read, leaves_a_claim_open as _leaves_a_claim_open
+from .verifiers.base import limit_in as _limit_in
 
 _log = logging.getLogger("concordance")
 _TERMINAL_FAIL = ("MISMATCH", "ERROR")
@@ -258,8 +259,7 @@ def _reduce_domain_results(results: List[Any]) -> Dict[str, str]:
     its formula's range (`data.outside_range`, verifiers.base.outside_range) leaves it open the same way, with no limit,
     and so does one that read a claim nothing here could settle (`data.not_settled`)."""
     applicable = [r for r in results if r.applicable]
-    open_claims = [r for r in results if not r.applicable and any(
-        isinstance((getattr(r, "data", None) or {}).get(k), dict) for k in ("limit", "outside_range", "not_settled"))]
+    open_claims = [r for r in results if _leaves_a_claim_open(r)]
     if not applicable:
         if not results:
             return {"status": "NOT_APPLICABLE",

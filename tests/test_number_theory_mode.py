@@ -169,11 +169,11 @@ def test_a_spec_holds_one_claim_whichever_two_it_holds(one, other):
 
 @pytest.mark.parametrize("params,want", [
     ({"gcd": [12, 18], "claimed_gcd": 6, "lcm": [4, 6]}, H),            # no claimed value beside it, so no second claim
-    ({"gcd": [12, 18], "claimed_gcd": 6, "claimed_lcm": 99}, H),
-    ({"gcd": [12, 18], "claimed_lcm": 36}, I),                          # no claim at all, as before
+    ({"gcd": [12, 18], "claimed_gcd": 6, "claimed_lcm": 99}, I),        # a claim nobody can read; it held until 2026-12-10
+    ({"gcd": [12, 18], "claimed_lcm": 36}, I),
     ({"gcd": [12, 18]}, I),
 ])
-def test_a_key_with_no_partner_is_no_claim(params, want):
+def test_a_key_with_no_partner_is_not_read(params, want):
     assert verdict(params) == want
 
 

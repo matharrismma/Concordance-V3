@@ -11,8 +11,9 @@ and the receipt format. See `docs/VERSIONING.md`.
   known-true packet made false and one other field taken out, 296 of 3,096 held, in 36 domains; none does now, and every
   true packet still holds. Where everything decided is a confirmation, each claim is swapped for another and the packet is
   read again; a claim that can be swapped for anything without changing the answer was not read, so the step is
-  INCOMPLETE and names it (`verifiers.base.claims_not_read`, run by `verifiers.run_for_domain` and by the math forms). A
-  caller that sent a claim no check reads, and read HOLDS, now reads INCOMPLETE. `tests/test_every_claim.py`.
+  INCOMPLETE and names it (`verifiers.base.claims_not_read`, run by `verifiers.run_for_domain` and by the math forms), and
+  the gates (`engine.validate_packet`) quarantine a packet with a claim left open, where they passed it. A caller that
+  sent a claim no check reads, and read HOLDS, now reads INCOMPLETE. `tests/test_every_claim.py`.
 - An atom's shell and subshell capacities are both checked when both are claimed (2026-12-10); the second was passed over.
   Eigenvalues claimed as not-a-number are refused; they were confirmed.
 - The Robin, Schoenfeld, Lagarias and Nicolas searches and the Turing count of zeros keep their last four results in the
