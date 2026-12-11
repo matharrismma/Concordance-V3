@@ -5,6 +5,19 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A wrong name in a math request is answered with the right ones (2026-12-11). A mode nobody has (`sum`) read SYSTEM_ERROR,
+  as if the failure were ours, and a right mode with guessed fields (`left`, `right`) read INCOMPLETE with nothing to go on.
+  Both are SCHEMA_ERROR now, with the modes or the fields that mode reads, and so is a request with no mode. It is read
+  beside the verdict, never in place of one: a claim that was settled stands, whatever else its packet names
+  (`schema.refused`). A missing artifact key names the fields that go under it. `tests/test_schema_error.py`.
+- A host can keep its own receipts and route its own verifiers (2026-12-11). `audit(..., attach=...)` seals with the host's
+  function, and `domain_resolver.resolve_domain(..., more=index_of(...))` reads a host's words beside this core's, whose
+  answers do not move. The resolver's unused second surface is gone.
+- Plain arithmetic is measured before it is made (2026-12-11): `compute` declines a text over 500 characters, and a power or
+  a product whose exact result would pass the bound the math forms keep. `tests/test_compute.py`.
+- The scan of Riemann's zeros sums a long even block by one Fourier transform (2026-12-11), from concordance-2. The formula is
+  the same and the zeros are still counted one by one near each crossing, so it is a speed and no verdict.
+  `tests/test_riemann_fft.py` holds it to the point-by-point sum.
 - A packet holds only when every claim in it was checked (2026-12-10). A check that lacks an input does not run, and it
   said nothing of the claim it would have tested, so beside another check's confirmation the packet read HOLDS with that
   claim unread: a right decibel level confirmed a wrong harmonic whose number had been left out. With one claim of every

@@ -3,6 +3,8 @@ verify domains, deterministic and model-free. Pins the routing for a handful of 
 (a regression guard, not the full benchmark Matt owns), and the three invariants: crisis is never
 routed to a domain, a no-vocabulary request declines cleanly, and every suggestion explains itself.
 """
+import json
+
 from concordance_core.domain_resolver import resolve_domain
 
 
@@ -64,10 +66,18 @@ def test_plugin_domains_do_not_route_in_the_core():
         assert dr.resolve_domain(q)["decision"] not in {"scripture", "theology_doctrine", "witness"}
 
 
-def test_the_secular_index_is_unchanged_by_the_witness_index():
-    # one query, one answer: naming the default surface changes nothing, and the witness index never leaks in
+def test_a_host_s_own_verifiers_route_by_the_words_it_gives_and_change_nothing_else(tmp_path):
+    from concordance_core import domain_resolver as dr
+    (tmp_path / "bee_keeping.py").write_text("def verify_brood_count(spec):\n    pass\n", encoding="utf-8")
+    ours = dr.index_of({"apiary": "host.checks.bee_keeping"}, {"bee_keeping": ("swarm of bees",), "unknown": ("zither",)}, tmp_path)
+    assert ours["apiary"] == ours["swarm bees"] == {"bee_keeping": 3.0}
+    assert ours["brood count"] == {"bee_keeping": 2.0} and ours["brood"] == {"bee_keeping": 1.5} and "zither" not in ours
+    before = json.dumps(dr._INDEX, sort_keys=True)
+    assert resolve_domain("the apiary holds a swarm", more=ours)["decision"] == "bee_keeping"
+    assert resolve_domain("the apiary holds a swarm")["decision"] is None
     for q in ("is 17 a prime number", "what are the odds of rolling two sixes", "name the notes in a c major chord"):
-        assert resolve_domain(q, k=5) == resolve_domain(q, k=5, surface="secular")
+        assert resolve_domain(q, k=5) == resolve_domain(q, k=5, more=ours)
+    assert json.dumps(dr._INDEX, sort_keys=True) == before
 
 
 def test_curated_synonyms_are_stored_as_queries_tokenize():

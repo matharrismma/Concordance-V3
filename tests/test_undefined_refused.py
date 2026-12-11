@@ -672,3 +672,100 @@ def test_a_small_sweep_against_the_exact_oracle():
 @pytest.mark.slow     # a generated table, for CI's slow job; the small sweep above stays in the fast suite
 def test_the_full_sweep_against_the_exact_oracle():
     assert _read_sweep(400, 20261105) > 2000
+
+
+# ── concordance-2's rows, ported with the checker ───────────────────────────────────────────────────────────────────────
+def dimensional(equation, symbols):
+    return physics({"equation": equation, "symbols": symbols})
+
+
+@pytest.mark.parametrize("text", [t for t in FORMS if "inf" not in t])
+def test_a_form_with_no_meaning_is_refused_on_a_physics_side_and_in_a_unit(text):
+    """inf is a constant in mathematics alone: physics reads it as a symbol, as it always has."""
+    assert dimensional(f"x = {text}", {"x": "1"}) == "INCOMPLETE"
+    assert dimensional("x = x", {"x": text}) == "INCOMPLETE"
+
+
+@pytest.mark.parametrize("mode, params, verdict", [
+    ("equality", {"expr_a": "0", "expr_b": "1/(1/0)"}, "INCOMPLETE"),
+    ("inequality", {"lhs": "0", "rhs": "1/(1/0)", "op": "<="}, "SYSTEM_ERROR"),
+    ("system", {"equations": ["x = 0"], "claimed_solution": {"x": "1/(1/0)"}}, "SYSTEM_ERROR"),
+    ("solve", {"equation": "x = 0", "variable": "x", "claimed_solutions": ["1/(1/0)"]}, "INCOMPLETE"),
+    ("derivative", {"function": "x", "variable": "x", "claimed_derivative": "1 + 1/(1/0)"}, "INCOMPLETE"),
+    ("integral", {"integrand": "1", "variable": "x", "claimed_antiderivative": "x + 1/(1/0)"}, "INCOMPLETE"),
+    ("limit", {"function": "x", "variable": "x", "point": "1/(1/0)", "claimed_limit": "0"}, "INCOMPLETE"),
+    ("limit", {"function": "x", "variable": "x", "point": "0", "claimed_limit": "1/(1/0)"}, "INCOMPLETE"),
+    ("calc_chain", {"calc_steps": ["0 = 1/(1/0)"]}, "BROKEN"),
+])
+def test_the_rule_holds_in_the_other_field_each_mode_reads(mode, params, verdict):
+    assert post(mode, params)["verdict"] == verdict
+
+
+@pytest.mark.parametrize("returned", [sympy.zoo, sympy.nan, sympy.oo, -sympy.oo, sympy.AccumBounds(-1, 1), [sympy.zoo], (sympy.nan,),
+                                      [[sympy.oo]], {sympy.Integer(1): sympy.zoo}, {sympy.oo: sympy.Integer(1)},
+                                      [{sympy.Integer(1): [sympy.nan]}], sympy.Matrix(((1, sympy.oo),)), sympy.Tuple(1, sympy.zoo),
+                                      sympy.Symbol("x") + sympy.oo],
+                         ids=lambda v: type(v).__name__)
+def test_the_rule_reaches_what_a_call_returns_through_every_container(monkeypatch, returned):
+    monkeypatch.setitem(M._FUNCTIONS, "sin", lambda *a: returned)
+    refused("sin(1)")
+
+
+@pytest.mark.parametrize("claimed", [5, 0, 1e308])
+@pytest.mark.parametrize("text", ["10**400", "-(10**400)", "igcd(10,10)**400", "10.0**400", "exp(1000)", "oo", "-oo"])
+def test_a_computed_value_past_float_range_reads_broken_whatever_is_claimed(text, claimed):
+    assert post("numeric", {"numeric_expr": text, "claimed_value": claimed})["verdict"] == "BROKEN"
+
+
+@pytest.mark.parametrize("text, claimed, verdict", [("igcd(10,10)**300", 1e300, "HOLDS"), ("igcd(10,10)**300", 5, "BROKEN"),
+                                                    ("2**10", 1024, "HOLDS"), ("2**10", 1000, "BROKEN")])
+def test_the_same_arithmetic_below_float_range_reads_as_it_did(text, claimed, verdict):
+    assert post("numeric", {"numeric_expr": text, "claimed_value": claimed})["verdict"] == verdict
+
+
+# A step past float range, with the opt-in tolerance on: inf <= tol*inf passes, so a guard must come first.
+PAST_A_FLOAT = ["igcd(10,10)**400", "ilcm(10,10)**400", "nextprime(7)**400", "igcd(10,10)**400*ilcm(1,3)",
+                "igcd(10,10)**400+igcd(4,6)", "-igcd(10,10)**400"]
+
+
+def chain(params):
+    return {"mode": "calc_chain", "params": params}
+
+
+@pytest.mark.parametrize("tolerance", [1e-2, 1e-3, 1e-9])
+@pytest.mark.parametrize("text", PAST_A_FLOAT)
+def test_a_false_step_past_a_float_reads_broken_with_the_tolerance_on(tolerance, text):
+    r = route(chain({"calc_steps": [f"{text} = 5"], "step_rel_tol": tolerance}))
+    assert r["verdict"] == "BROKEN", r
+    assert not r.get("seal")
+
+
+@pytest.mark.parametrize("text", PAST_A_FLOAT)
+def test_a_false_final_answer_past_a_float_reads_broken_with_the_tolerance_on(text):
+    r = route(chain({"calc_steps": ["2+3 = 5"], "claimed_answer": text, "step_rel_tol": 1e-3}))
+    assert r["verdict"] == "BROKEN", r
+    assert not r.get("seal")
+
+
+@pytest.mark.parametrize("text", PAST_A_FLOAT)
+def test_a_false_step_inside_a_true_chain_reads_broken_with_the_tolerance_on(text):
+    r = route(chain({"calc_steps": ["2+3 = 5", f"{text} = 5", "4+4 = 8"], "step_rel_tol": 1e-3}))
+    assert r["verdict"] == "BROKEN", r
+
+
+@pytest.mark.parametrize("text", PAST_A_FLOAT)
+def test_the_same_false_step_reads_broken_with_the_tolerance_off(text):
+    assert route(chain({"calc_steps": [f"{text} = 5"]}))["verdict"] == "BROKEN"
+
+
+@pytest.mark.parametrize("text", PAST_A_FLOAT)
+def test_an_exact_step_past_a_float_still_holds_with_the_tolerance_on(text):
+    """The guard binds the float comparison alone: a step exact arithmetic proves never reaches it."""
+    assert route(chain({"calc_steps": [f"{text} = {text}"], "step_rel_tol": 1e-3}))["verdict"] == "HOLDS"
+
+
+def test_the_tolerance_still_does_its_work_inside_a_float():
+    within = chain({"calc_steps": ["10.0 = 10.00001"], "step_rel_tol": 1e-3})
+    outside = chain({"calc_steps": ["10.0 = 11.0"], "step_rel_tol": 1e-3})
+    assert route(within)["verdict"] == "HOLDS"
+    assert route(outside)["verdict"] == "BROKEN"

@@ -346,7 +346,7 @@ def test_the_mode_is_in_every_list_of_modes():
     (verify_tool,) = [t for t in tool_registry.REGISTRY if t.name == "verify"]
     enum = verify_tool.schema["properties"]["mode"]["enum"]
     assert D._MATH_MODES["polynomial"] is M.polynomial_claim
-    assert set(D._MATH_MODES) == schema._MATH_MODES == set(enum) and len(enum) == len(set(enum)) == 11
+    assert set(D._MATH_MODES) == set(enum) and len(enum) == len(set(enum)) == 11
     assert len(tool_registry.REGISTRY) == 8
 
 
