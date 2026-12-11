@@ -33,7 +33,7 @@ from .verifiers import bridges as _bridges
 from .verifiers import mathematics as _math
 from .compute import _UNITS as _FACTORS  # the one factor table: handed to the unit reader, which imports none
 from .verifiers import si_units as _units
-from .verifiers.base import limit_in as _limit_in
+from .verifiers.base import claims_not_read as _claims_not_read, limit_in as _limit_in
 
 _log = logging.getLogger("concordance")
 _TERMINAL_FAIL = ("MISMATCH", "ERROR")
@@ -209,6 +209,12 @@ _MATH_MODES = {
 }
 
 
+def _read_math(fn: Any, params: Dict[str, Any]) -> List[Any]:
+    """One math form's read, and any claim in it the form does not read."""
+    found = [fn(params)]
+    return found + _claims_not_read("mathematics.every_claim", lambda p: [fn(p)], params, found)
+
+
 def verify_math(spec: Dict[str, Any]) -> Dict[str, str]:
     """Route a `{mode, params}` math spec to its verifier; reduce to a status."""
     mode = (spec.get("mode") or "").strip().lower()
@@ -219,7 +225,7 @@ def verify_math(spec: Dict[str, Any]) -> Dict[str, str]:
     if len(json.dumps(params, default=str)) > _MAX_SPEC_CHARS:  # DoS guard, before sympy
         return _too_large("expression")
     try:
-        res = _call_with_timeout(fn, params)  # a VerifierResult, time- and pool-bounded
+        res, *unread = _call_with_timeout(_read_math, fn, params)  # VerifierResults, time- and pool-bounded
     except _futures.TimeoutError:
         _log.warning("verify timed out (>%.0fs) mode=%s — shed to ERROR (errs safe, never a false HOLDS)",
                      _VERIFY_TIMEOUT_S, mode)
@@ -227,6 +233,8 @@ def verify_math(spec: Dict[str, Any]) -> Dict[str, str]:
     except _Saturated:
         _log.warning("verify pool saturated mode=%s — shed to ERROR (errs safe)", mode)
         return {"status": "ERROR", "detail": "verifier busy (too many concurrent verifications) — retry shortly"}
+    if unread:
+        return _reduce_domain_results([res, *unread])
     return {"status": res.status, "detail": (res.detail or "")[:300], "data": dict(res.data or {}),
             "refutations": refutations([res])}
 

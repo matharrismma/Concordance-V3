@@ -5,6 +5,18 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A packet holds only when every claim in it was checked (2026-12-10). A check that lacks an input does not run, and it
+  said nothing of the claim it would have tested, so beside another check's confirmation the packet read HOLDS with that
+  claim unread: a right decibel level confirmed a wrong harmonic whose number had been left out. With one claim of every
+  known-true packet made false and one other field taken out, 296 of 3,096 held, in 36 domains; none does now, and every
+  true packet still holds. Where everything decided is a confirmation, each claim is swapped for another and the packet is
+  read again; a claim that can be swapped for anything without changing the answer was not read, so the step is
+  INCOMPLETE and names it (`verifiers.base.claims_not_read`, run by `verifiers.run_for_domain` and by the math forms). A
+  caller that sent a claim no check reads, and read HOLDS, now reads INCOMPLETE. `tests/test_every_claim.py`.
+- An atom's shell and subshell capacities are both checked when both are claimed (2026-12-10); the second was passed over.
+  Eigenvalues claimed as not-a-number are refused; they were confirmed.
+- The Robin, Schoenfeld, Lagarias and Nicolas searches and the Turing count of zeros keep their last four results in the
+  process (2026-12-10), so judging a second claim against one costs nothing. Every verdict, detail and figure is as it was.
 - A host can hand the engine a library (2026-12-10): `library.use(...)`, an object that answers how a word sounds, where
   it came from and what Strong's lexicon says of a number. The word-sound, word-origin, morphology and Strong's checks
   had been looking for modules of the application this core was split from, which are not here, so they declined

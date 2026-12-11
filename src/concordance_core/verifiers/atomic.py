@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Optional
 
-from .base import VerifierResult, na, confirm, mismatch, error, band
+from .base import VerifierResult, na, confirm, mismatch, error, band, merge_checks
 from .base import held_in_range, outside_range  # a formula's verdict only inside its range
 from .base import dispatch  # declarative run() driver
 from . import alpha_scale as _ascale  # alpha-anchored energy levels / spectral lines
@@ -164,29 +164,27 @@ def verify_quantum_numbers(spec: Dict[str, Any]) -> VerifierResult:
 
 
 def verify_shell_capacity(spec: Dict[str, Any]) -> VerifierResult:
+    """The most electrons a shell holds, 2n², and a subshell, 2(2l+1): whichever is claimed, and both where both are."""
     name = "atomic.shell_capacity"
-    if "shell_n" in spec and "claimed_shell_capacity" in spec:
-        try:                               # shell_n is an input; the capacity is a claimed result (THE RULE)
-            n = _exact_integer(spec["shell_n"], "shell_n")
-            claimed = _claimed_integer(spec["claimed_shell_capacity"], "claimed_shell_capacity", as_number=True)
+    found: List[VerifierResult] = []
+    for given, what, least, holds, formula in (
+            ("shell_n", "shell_capacity", 1, lambda n: 2 * n * n, "2n²"),
+            ("subshell_l", "subshell_capacity", 0, lambda l: 2 * (2 * l + 1), "2(2l+1)")):
+        if given not in spec or f"claimed_{what}" not in spec:
+            continue
+        try:                               # the number given is an input; the capacity is a claimed result (THE RULE)
+            k = _exact_integer(spec[given], given)
+            claimed = _claimed_integer(spec[f"claimed_{what}"], f"claimed_{what}", as_number=True)
         except (TypeError, ValueError) as e:
             return error(name, str(e))
-        if n < 1:
-            return error(name, f"shell_n={n} must be >= 1")
-        actual = 2 * n * n                 # a claim with a fraction is shown as written, never rounded to a count
-        return band(name, actual, claimed, 0, "shell_capacity", {"shell_n": n, "formula": "2n²"}, fmt="{:.15g}")
-    if "subshell_l" in spec and "claimed_subshell_capacity" in spec:
-        try:                               # subshell_l is an input; the capacity is a claimed result (THE RULE)
-            l = _exact_integer(spec["subshell_l"], "subshell_l")
-            claimed = _claimed_integer(spec["claimed_subshell_capacity"], "claimed_subshell_capacity", as_number=True)
-        except (TypeError, ValueError) as e:
-            return error(name, str(e))
-        if l < 0:
-            return error(name, f"subshell_l={l} must be >= 0")
-        actual = 2 * (2 * l + 1)
-        return band(name, actual, claimed, 0, "subshell_capacity",
-                    {"subshell_l": l, "subshell": _LSYM.get(l, "?"), "formula": "2(2l+1)"}, fmt="{:.15g}")
-    return na(name)
+        if k < least:
+            return error(name, f"{given}={k} must be >= {least}")
+        data: Dict[str, Any] = {given: k, "formula": formula}
+        if given == "subshell_l":
+            data["subshell"] = _LSYM.get(k, "?")
+        # a claim with a fraction is shown as written, never rounded to a count
+        found.append(band(name, holds(k), claimed, 0, what, data, fmt="{:.15g}"))
+    return na(name) if not found else found[0] if len(found) == 1 else merge_checks(name, found)
 
 
 def verify_electron_configuration(spec: Dict[str, Any]) -> VerifierResult:

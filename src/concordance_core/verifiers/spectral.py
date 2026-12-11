@@ -91,7 +91,8 @@ def verify_diagonalize(a: Dict[str, Any]) -> VerifierResult:
     if "claimed_eigenvalues" in a:
         claimed = sorted((complex(x) for x in a["claimed_eigenvalues"]), key=lambda z: (z.real, z.imag))
         got = sorted((complex(x) for x in vals), key=lambda z: (z.real, z.imag))
-        if len(claimed) != len(got) or any(abs(c - g) > _TOL * (1 + abs(g)) for c, g in zip(claimed, got)):
+        if len(claimed) != len(got) or not all(
+                abs(c - g) <= _TOL * (1 + abs(g)) for c, g in zip(claimed, got)):     # not-a-number is near nothing
             return mismatch(name, f"claimed eigenvalues {[round(c.real, 6) for c in claimed]} != computed "
                                   f"{[round(g.real, 6) for g in got]}", data)
     # the solve: A^k (or A^k x) through the eigenbasis vs directly
