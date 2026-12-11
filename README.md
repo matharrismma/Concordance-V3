@@ -64,7 +64,7 @@ the edge of a band, the time a reply is stamped with, and how plain text is read
 | `HOLDS` | survived every attempted refutation — shown **not false** by these checks, silent on anything they did not test |
 | `BROKEN` | a counterexample: the recomputed value, the band, and how far outside it the claim fell — the only verdict that is a finding about the claim |
 | `PARTIAL` | what was checked held, and something was **not** checked. For a plain claim `coverage.unchecked_text` names the text left. For a worked chain `partial_at` names the step and its `coverage` the lines or steps left; that verdict is sealed as held (`QUARANTINE`), not passed, and is not ledgered |
-| `INCOMPLETE` | no verifier applied; says nothing about truth |
+| `INCOMPLETE` | no verifier applied, or the packet makes a claim no check read (the reason names it); says nothing about truth |
 | `SCHEMA_ERROR` | the packet does not match the domain's schema; `problems[].field` says what to fix |
 | `SYSTEM_ERROR` | our verifier failed; never relay this as a refutation |
 

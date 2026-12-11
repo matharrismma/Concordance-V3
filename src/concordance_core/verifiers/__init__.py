@@ -13,7 +13,7 @@ import importlib
 from types import ModuleType
 from typing import Dict, List, Optional
 
-from .base import VerifierResult, VerifierStatus, confirm, error, mismatch, na
+from .base import VerifierResult, VerifierStatus, claims_not_read, confirm, error, mismatch, na
 
 _P = "concordance_core.verifiers."
 
@@ -217,9 +217,15 @@ def _get_witness_module(domain: str) -> Optional[ModuleType]:
 
 
 def run_for_domain(domain: str, packet, surface: str = "secular") -> List[VerifierResult]:
-    """Run the verifiers for this domain (core registry, then entry-point plugins, then spec-defined checks)."""
-    results: List[VerifierResult] = []
+    """Run the verifiers for this domain, and name any claim the packet makes that none of them read."""
     d = (domain or "").lower()
+    results = _read(d, packet)
+    return results + claims_not_read(f"{d}.every_claim", lambda swapped: _read(d, swapped), packet, results)
+
+
+def _read(d: str, packet) -> List[VerifierResult]:
+    """The checks themselves: core registry, then entry-point plugins, then spec-defined checks."""
+    results: List[VerifierResult] = []
     _load_plugins()
     mod = _get_module(d)
     if mod is not None:
