@@ -233,6 +233,8 @@ def run_for_domain(domain: str, packet, surface: str = "secular") -> List[Verifi
     why = (", ".join(p for p, _ in bad) + (" is" if len(bad) == 1 else " are") + " not a finite number, and a check "
            "takes finite numbers: nothing is confirmed from this packet")
     voided = ("CONFIRMED", "MISMATCH") if any(nan for _, nan in bad) else ("CONFIRMED",)
+    if not any(r.status in voided for r in results):
+        return results              # the checks already declined or refused it, in their own words: they stand
     return [error(f"{d}.inputs", why)] + [error(r.name, why) if r.status in voided else r for r in results]
 
 

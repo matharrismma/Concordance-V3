@@ -40,12 +40,17 @@ def test_a_bearing_near_north_is_judged_across_the_turn():
 
 @pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan"), "Infinity", "-inf", " NaN ", "+INF"])
 def test_an_input_that_is_not_finite_judges_nothing(bad):
-    """Infinite load and inverter ratings 'satisfied' load ≤ rating. Any input not finite now judges nothing."""
+    """Infinite load and inverter ratings 'satisfied' load ≤ rating. A packet with an input not finite now confirms
+    nothing; where a check already refused it, its own words stand."""
     assert _one("energy", "ENERGY_VERIFY", {"peak_load_W": bad, "inverter_continuous_W": bad}) == "SYSTEM_ERROR"
     assert _one("energy", "ENERGY_VERIFY", {"peak_load_W": 2000, "inverter_continuous_W": bad}) == "SYSTEM_ERROR"
+
+
+@pytest.mark.parametrize("bad", [float("inf"), "Infinity", "+INF", float("nan"), " NaN "])
+def test_the_refusal_names_the_field_that_is_not_finite(bad):
     r = verify_derivation([{"id": "s", "domain": "energy", "spec": {"ENERGY_VERIFY": {
         "peak_load_W": 2000, "inverter_continuous_W": bad}}}])
-    assert "not a finite number" in r["trail"][0]["detail"]
+    assert "inverter_continuous_W is not a finite number" in r["trail"][0]["detail"]
 
 
 @pytest.mark.parametrize("bad", [float("inf"), float("-inf"), float("nan"), "Infinity", " NaN ", "+INF"])
