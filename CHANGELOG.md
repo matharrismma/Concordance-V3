@@ -5,6 +5,31 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A bad input no longer reads HOLDS (2026-12-11). An outside pressure test sent wrong data, impossible premises and
+  mis-built packets, as a careless or hostile agent would; each fault it found is pinned in `tests/test_adversarial_inputs.py`.
+  A bearing claim more than a full turn from the true one was confirmed, because the circular difference went negative:
+  10,000° and Infinity both matched 158°. A claim outside 0 to 360 is now outside the formula's range, and a claim that is
+  not finite is false. An input that is not a finite number (a float inf or nan, or text that reads as one) judges nothing:
+  every confirmation or counterexample drawn from such a packet becomes an error naming the field
+  (`verifiers.not_finite_inputs`, run by `verifiers.run_for_domain`); infinite load and inverter ratings had passed. The
+  mathematics forms read text as expressions, where `inf` is the symbol, so only their floats are judged. F = m·a and
+  ½mv² take a positive mass. An abatement share past 100% or a negative full tax is outside the formula's range (a
+  negative step had priced a negative payment). A schedule with one id twice, a prerequisite that names no task or a
+  negative duration is refused, and so is a linear constraint on a variable with no stated value, which was read as 0.
+- Scribe confirms nothing it did not recompute (2026-12-11). A packet that never takes the writer's value (no `"<value>"`
+  and no `value_key` field) checked its own numbers, so three writers $3.6M wrong read CONFIRMED; such a cell is UNCHECKED
+  now. A pass with a claim that had no recompute stays OPEN, never CONVERGED (`no_packet`, `no_packet_total`): agreement is
+  not evidence, as the module says of its own spectrum. This reverses the rule that a claim with no packet read as it did.
+- A document is checked only as far as its steps, and says so (2026-12-11). Steps that all hold under prose that says
+  something of its own give PARTIAL, with `prose_checked: false` and the sentences in `unchecked_text`; a document with a
+  false sentence beside one right sum had been sealed HOLDS. Labels around `{step}` references say nothing of their own
+  and still hold. The plain-text audit now counts a sentence standing on its own with two content words as unchecked text,
+  where it took three ("The moon is cheese." beside a right sum read HOLDS); a lead-in inside a checked sentence keeps three.
+- Personal data never enters a permanent record (2026-12-11). An email given as a step id was kept in the receipt, and so
+  was one in an input no check read. A packet with personal data in a step id, a `uses` entry or a field name, or an email
+  address or US SSN in a value, is checked and not sealed, and a document with one stores no root (`receipts.personal_data`).
+- Replies are strict JSON (2026-12-11). A value that is not finite is written "NaN", "Infinity" or "-Infinity" over HTTP
+  and MCP, where a bare NaN had been sent (`validate.reply_json`). What is hashed is unchanged, so no seal moves.
 - A wrong name in a math request is answered with the right ones (2026-12-11). A mode nobody has (`sum`) read SYSTEM_ERROR,
   as if the failure were ours, and a right mode with guessed fields (`left`, `right`) read INCOMPLETE with nothing to go on.
   Both are SCHEMA_ERROR now, with the modes or the fields that mode reads, and so is a request with no mode. It is read

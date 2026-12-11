@@ -142,6 +142,7 @@ report = scribe.score_pass(drafts, packets)      # drafts: [{writer, claims:[{id
 report["spectrum"]["top_axis"]                   # which claims the writers disagree on
 report["broken"]                                 # which claims the ENGINE broke, per writer
 report["status"]                                 # CONVERGED | OPEN | UNDERDETERMINED (never averaged)
+report["no_packet"]                              # claims with no recompute: they keep the pass OPEN
 ```
 
 Measured 2026-10-20: five LLM writers agreed to 5–6 significant figures on a bond memo; the recompute still

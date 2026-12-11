@@ -10,10 +10,12 @@ application's scripture/theology checks, a customer's own policy checks) registe
 from __future__ import annotations
 
 import importlib
+import math
+import re
 from types import ModuleType
 from typing import Dict, List, Optional
 
-from .base import VerifierResult, VerifierStatus, claims_not_read, confirm, error, mismatch, na
+from .base import VerifierResult, VerifierStatus, claims_not_read, confirm, error, is_claim, mismatch, na
 
 _P = "concordance_core.verifiers."
 
@@ -217,10 +219,48 @@ def _get_witness_module(domain: str) -> Optional[ModuleType]:
 
 
 def run_for_domain(domain: str, packet, surface: str = "secular") -> List[VerifierResult]:
-    """Run the verifiers for this domain, and name any claim the packet makes that none of them read."""
+    """Run the verifiers for this domain, and name any claim the packet makes that none of them read. An input that is
+    not a finite number judges nothing: every confirmation or counterexample drawn from such a packet is an error."""
     d = (domain or "").lower()
     results = _read(d, packet)
-    return results + claims_not_read(f"{d}.every_claim", lambda swapped: _read(d, swapped), packet, results)
+    results = results + claims_not_read(f"{d}.every_claim", lambda swapped: _read(d, swapped), packet, results)
+    bad = not_finite_inputs(packet, text=not (VERIFIERS.get(d) or "").endswith(".mathematics"))
+    if not bad:
+        return results
+    why = (", ".join(bad) + (" is" if len(bad) == 1 else " are") + " not a finite number, and a check takes finite "
+           "numbers: nothing is judged from this packet")
+    return [error(f"{d}.inputs", why)] + [error(r.name, why) if r.status in ("CONFIRMED", "MISMATCH") else r
+                                          for r in results]
+
+
+_NOT_FINITE_TEXT = re.compile(r"^\s*[+-]?(?:inf(?:inity)?|nan)\s*$", re.I)
+
+
+def not_finite_inputs(packet, text: bool = True) -> List[str]:
+    """Where the packet's INPUTS hold a number that is not finite: a float inf or nan, or (with `text`) a string that
+    float() reads as one, "Infinity" or " nan ". Claim fields are left to their checks, where a claim of infinity
+    against a finite value is a counterexample (base.band). The mathematics forms read strings as expressions, where
+    'inf' is the symbol ∞, so they are asked with text=False. At most eight paths, in packet order."""
+    out: List[str] = []
+
+    def walk(o, path):
+        if len(out) >= 8 or isinstance(o, bool):
+            return
+        if isinstance(o, float):
+            if not math.isfinite(o):
+                out.append(path or "the packet")
+        elif isinstance(o, str):
+            if text and _NOT_FINITE_TEXT.match(o):
+                out.append(path or "the packet")
+        elif isinstance(o, dict):
+            for k, v in o.items():
+                if not is_claim(k):
+                    walk(v, f"{path}.{k}" if path else str(k))
+        elif isinstance(o, (list, tuple)):
+            for i, v in enumerate(o):
+                walk(v, f"{path}[{i}]")
+    walk(packet, "")
+    return out
 
 
 def _read(d: str, packet) -> List[VerifierResult]:

@@ -55,7 +55,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, outside_range
 from .base import dispatch  # declarative run() driver
 from ._integer import _claimed_integer, _exact_integer, _exact_bool  # THE RULE (verifiers/_integer.py)
 
@@ -133,13 +133,23 @@ def verify_initial_bearing(spec: Dict[str, Any]) -> VerifierResult:
         a1, o1, a2, o2, c = float(lat1), float(lon1), float(lat2), float(lon2), float(claimed)
     except (TypeError, ValueError):
         return error(name, "all inputs must be numeric")
+    if not all(math.isfinite(v) for v in (a1, o1, a2, o2)) or abs(a1) > 90 or abs(a2) > 90:
+        return error(name, "latitudes must be finite and within -90..90 degrees")
     phi1 = math.radians(a1)
     phi2 = math.radians(a2)
     dlam = math.radians(o2 - o1)
     y = math.sin(dlam) * math.cos(phi2)
     x = math.cos(phi1) * math.sin(phi2) - math.sin(phi1) * math.cos(phi2) * math.cos(dlam)
     actual = (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
-    diff = min(abs(actual - c), 360.0 - abs(actual - c))  # circular diff
+    if not math.isfinite(c):
+        return mismatch(name, f"bearing = {actual:.2f}°, claimed {c}: a bearing is a finite angle",
+                        {"actual_bearing_deg": actual, "claimed_bearing_deg": c})
+    if not 0.0 <= c <= 360.0:
+        # min(|a−c|, 360−|a−c|) went negative past a full turn, so 10,000° sat inside a 1° window (2026-12-11)
+        return outside_range(name, f"a bearing is stated from 0 to 360 degrees, and {c:g} is not",
+                             {"actual_bearing_deg": actual, "claimed_bearing_deg": c}, formula="the forward azimuth")
+    off = abs(actual - c) % 360.0
+    diff = min(off, 360.0 - off)  # circular diff, never negative
     tol = clamp_tol(spec, "tolerance_deg", 1.0)
     data = {"lat1": a1, "lon1": o1, "lat2": a2, "lon2": o2,
             "actual_bearing_deg": actual, "claimed_bearing_deg": c,

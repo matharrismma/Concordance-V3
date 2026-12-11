@@ -272,6 +272,11 @@ A `kind: document` record is a root over steps (`spec_hash`, status, `uses`), a 
 `parents`. Its attestation covers the root only; each `spec_hash`, the derivation seal and each parent is a
 record of its own with its own attestation. Walk the tree by fetching each one and running the same checks.
 
+A document's verdict is its steps' verdict, with one exception: steps that all hold under prose that says something
+of its own (a sentence with a number or two content words once its `{step}` references are taken out) give PARTIAL.
+The prose is kept beside the root (`text_hash`) and is never checked, so such a document contains verified
+calculations and says nothing of its other claims; the reply names those sentences in `unchecked_text`.
+
 ## 6. Reference verifier
 
 `docs/verify_receipt.py` (≈200 lines; imports nothing from this repo) runs the four checks and prints one

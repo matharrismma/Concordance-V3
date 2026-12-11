@@ -41,6 +41,23 @@ def canonical_json_bytes(obj: Any) -> bytes:
                       ensure_ascii=False).encode("utf-8", errors="surrogatepass")
 
 
+def reply_json(obj: Any) -> str:
+    """A reply as strict JSON (RFC 8259): a float that is not finite is written as the string "NaN", "Infinity" or
+    "-Infinity", never as the bare NaN Python writes by default, which a strict parser refuses (2026-12-11). Replies
+    only: what is hashed is canonical_json_bytes, unchanged, so no seal's hash moves."""
+    def safe(o):
+        if isinstance(o, float) and o != o:
+            return "NaN"
+        if isinstance(o, float) and o in (float("inf"), float("-inf")):
+            return "Infinity" if o > 0 else "-Infinity"
+        if isinstance(o, dict):
+            return {k: safe(v) for k, v in o.items()}
+        if isinstance(o, (list, tuple)):
+            return [safe(v) for v in o]
+        return o
+    return json.dumps(safe(obj), ensure_ascii=False, default=str, allow_nan=False)
+
+
 def content_hash(obj: Any, *, exclude: tuple = ()) -> str:
     """The canonical SHA-256 used across CAS, records, and the ledger. `exclude` drops
     self-referential dict keys (e.g. content_hash, permanent_ref) so the hash is stable."""
