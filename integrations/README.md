@@ -18,6 +18,7 @@ pip install -e ".[math]" -e "integrations[deepeval]"     # or [autoevals] [langg
 | `langgraph` | `make_verify_node`, `route_on_verdict`, and the `concordance_verify` LangChain tool |
 | `guardrails` | `ConcordanceNumbers`, registered as `concordance/numbers` (entry point `guardrails.validators`) |
 | `primeintellect` | the verdict as an RL reward for a `verifiers` environment |
+| `claude_code` | a Claude Code hook: every calculation in an answer is recomputed before the answer is left to stand |
 | `translate`, `models` | a model in front of the engine so loose phrasing reaches a verifier; the verdict stays the engine's |
 
 ## Score semantics (the same in every adapter)
@@ -99,6 +100,26 @@ env = load_environment(dataset=my_dataset)        # reward: HOLDS 1.0, BROKEN 0.
 ```
 
 A training signal rewards checkable truths, so here abstain defaults to 0.0 — the one adapter where it does.
+
+## Claude Code
+
+In `.claude/settings.json`:
+
+```json
+{"hooks": {
+  "SessionStart": [{"hooks": [{"type": "command", "command": "python -m concordance_integrations.claude_code"}]}],
+  "Stop": [{"hooks": [{"type": "command", "command": "python -m concordance_integrations.claude_code"}]}]}}
+```
+
+An MCP server is asked only when the model thinks to ask. This runs on every answer. At the start of a session Claude is
+asked to end an answer that rests on numbers with its working, as plain equations in a block marked `check`; when the
+answer is finished each one is recomputed. One that does not hold sends the answer back, once, with the counterexample.
+The reader is told what held, what did not and what could not be read. Nothing said means nothing was checked.
+
+It checks the arithmetic, not the choice of it: the right sum for the wrong question holds. Nothing is stored or sent.
+
+Measured on forty everyday questions it did not help: Claude alone was right on all of them. It took twice the time, mended
+errors of a few cents, and twice called a right answer wrong (`MEASURED.md`, 2026-12-11).
 
 ## Tests
 

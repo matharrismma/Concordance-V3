@@ -802,3 +802,36 @@ own run: a sealed record that holds no bit a C maths library chose.
 - The growth: `PYTHONPATH=src python tests/fixtures/cell_probe.py growth`.
 - What a pool does, the notify and every rollback path, in the suite:
   `PYTHONPATH=src python -m pytest tests/test_cells.py tests/test_watchdog.py tests/test_install_rollback.py`.
+
+## Does an automatic check help Claude Code? (2026-12-11, the hook at 02639d6)
+
+Not on these questions. Forty everyday number questions were asked of Claude Code (2.1.345, claude-haiku-5-5) once each in three
+ways: alone, with this engine connected as an MCP server, and with the hook that recomputes every answer. The questions,
+their answers and the scores were committed before the first run.
+
+| | right | wrong, untold | wrong, told | mended | sent back right | recomputed | seconds (median) | tokens out | cost |
+|---|---|---|---|---|---|---|---|---|---|
+| alone | 40 of 40 | 0 | 0 | 0 | 0 | 0 | 2.8 | 15,465 | $0.03 |
+| mcp | 38 of 40 | 2 | 0 | 0 | 0 | 0 | 3.4 | 18,181 | $0.04 |
+| hook | 40 of 40 | 0 | 0 | 1 | 3 | 34 | 6.0 | 29,134 | $0.04 |
+
+Wrong at the end: mortgage (mcp, arithmetic), electric bill (mcp, arithmetic).
+
+Second look. alone: exact at first 38, at the end 38; called a tool 0; right and told it does not hold 0. mcp: exact at first 37, at the end 37; called a tool 1; right and told it does not hold 0. hook: exact at first 36, at the end 40; called a tool 0; right and told it does not hold 2.
+
+- **Claude alone made no mistake these scores count**, so there was nothing for the hook to win. It took twice the time and
+  nearly twice the words.
+- **The MCP server was asked about 1 of the 40 questions.** Both wrong answers in that row (3 cents each) were given without
+  asking it. The gap between 40 and 38 is two answers from one run and shows no harm from the server.
+- **The hook did what it was built for, on pennies.** It sent back four answers, and in all four the equation was wrong, by 1 to 9
+  cents. The fixed scores call three of them false alarms, since the answers were inside the tolerance. All 40 of its answers
+  ended exact; 38 did without it.
+- **It told the reader that two right answers do not hold.** The counterexample gives the difference in machine doubles; Claude
+  added it on and gave all 17 digits, and the last few of those are not the number's. A hook worth having would give the
+  value to the places the answer used. Not mended, since nothing here says the hook is worth having.
+
+One model, one run of each question, four at a time on one computer. It says nothing of harder work than this: long sheets of
+figures, or text that quotes numbers from elsewhere.
+
+`PYTHONPATH=src:integrations python tools/claude_code_arms.py table tests/fixtures/claude_code_arms_2026-12-11.jsonl`
+makes the table from the answers as they were given. `run` asks again.

@@ -5,6 +5,13 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A Claude Code hook recomputes an answer before it is left to stand (2026-12-11). An MCP server is asked only when the model
+  thinks to ask. Claude is asked to end an answer that rests on numbers with its working, as plain equations; each is
+  recomputed when the answer is finished, and one that does not hold sends it back once, with the counterexample. The
+  reader is told what held, what did not and what could not be read. It checks the arithmetic, not the choice of it.
+  `integrations/concordance_integrations/claude_code.py`. Measured the same day on forty everyday
+  questions, it does not help: Claude alone got 40 right, 38 with the MCP server (which it asked once) and 40 with the
+  hook, in twice the time. `tools/claude_code_arms.py`, `MEASURED.md`.
 - A wrong name in a math request is answered with the right ones (2026-12-11). A mode nobody has (`sum`) read SYSTEM_ERROR,
   as if the failure were ours, and a right mode with guessed fields (`left`, `right`) read INCOMPLETE with nothing to go on.
   Both are SCHEMA_ERROR now, with the modes or the fields that mode reads, and so is a request with no mode. It is read
