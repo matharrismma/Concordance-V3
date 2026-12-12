@@ -53,6 +53,9 @@ CONSUMERS: Set[str] = {
     "electrical.py:verify_loaded_q:r",                  # a MISMATCH that IS the inverse says so; else passed through
     "elliptic_curves.py:verify_l_value:b",
     "ephemeris.py:verify_sunrise_sunset:merged",
+    "ephemeris.py:verify_eclipse:time",        # an ERROR returned as one; a refutation only when it is the proof
+    "ephemeris.py:verify_eclipse:reach",       # an ERROR returned as one
+    "ephemeris.py:verify_eclipse:merged",      # an ERROR handed on as it came
     "finance.py:verify_compound_interest:first",       # judged once more, either way (base.judged_again)
     "game_theory.py:verify_iterated:merged",
     "game_theory.py:verify_population:b",

@@ -67,6 +67,7 @@ test_electrochemistry.py
 test_elliptic_curves.py
 test_energy.py
 test_ephemeris.py
+test_ephemeris_eclipse.py
 test_equation_audit_2026_10_01.py
 test_every_claim.py
 test_exact_booleans.py

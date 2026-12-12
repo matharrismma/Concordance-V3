@@ -5,6 +5,17 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The sky checks read a year before AD 1, and check an eclipse (2026-12-12). A date may carry a signed, astronomical year
+  (`-0762-06-15` is 763 BC June 15, Julian), read by `ephemeris.julian_day`, `moon_phase` and the new `ephemeris.eclipse`:
+  `{"iso_date": "-0762-06-15", "claimed_eclipse": "total solar"}` holds, and an annular, partial or lunar claim on that
+  date is refuted. Meeus ch. 54, measured against NASA's Five Millennium Canon on 347 eclipses from -1999 to 3000 with no
+  true claim refuted and no false one held; near an edge it does not decide (MEASURED.md, measurement 6). `moon_phase`
+  counts its lunations in Terrestrial Time with Meeus's T² term, so a date far from 2000 reads as near the true moon as
+  a modern one. A date is a day of its own calendar (1500-02-29 is one; 1582-10-10 is not), the solstice check counts
+  days by the day count, and `sunrise_sunset` reads a date that is no day as an ERROR, where it said "polar night or
+  day". Benchmark v2.4.0: 1,866 cases, 0 FP, 0 FN, with 8 new per-check cases written by hand; the halt telemetry and the
+  restatement audit read again (only the counts moved, 0 changes). `tests/test_ephemeris_eclipse.py`,
+  `tools/eclipse_canon.py`.
 - A wrong name in a math request is answered with the right ones (2026-12-11). A mode nobody has (`sum`) read SYSTEM_ERROR,
   as if the failure were ours, and a right mode with guessed fields (`left`, `right`) read INCOMPLETE with nothing to go on.
   Both are SCHEMA_ERROR now, with the modes or the fields that mode reads, and so is a request with no mode. It is read
