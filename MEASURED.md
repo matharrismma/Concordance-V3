@@ -10,7 +10,7 @@
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
 | suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
-| benchmark | v1.0.0: 60 cases, 3 modes | v2.5.0: **1,878 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 864 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
+| benchmark | v1.0.0: 60 cases, 3 modes | v2.6.0: **1,884 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 870 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
 | misnamed packet field | silent NOT_APPLICABLE | SCHEMA_ERROR naming field + nearest valid name | named |
@@ -50,20 +50,20 @@ Tests skipped from v2 are listed in tests/SKIPPED_FROM_V2.txt (all org-module te
 
 ## Halting and order-freedom of the derivation closure (2026-11-02, at 94b55dd)
 
-The benchmark's 1,878 cases are single steps, so the closure that composes steps is measured on the derivation
+The benchmark's 1,884 cases are single steps, so the closure that composes steps is measured on the derivation
 tier, `tests/fixtures/derivation_tier.py`: every listing of two or more steps, or a cycle, that the tests hand to
 `verify_derivation`, each as its source writes it. One more, a body whose test stubs the verifier, is excluded
 and not measured. Both tools force the memo off, keep every store in a temporary directory, warm the verifiers
 first and measure one derivation at a time. `tests/test_measured_derivations.py` computes every number below
-again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.5.0
-(2026-12-12, 1,878 cases, up from v2.4.0's 1,866): only its count moved, and the tier reads as it did.
+again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.6.0
+(2026-12-12, 1,884 cases, up from v2.5.0's 1,878): only its count moved, and the tier reads as it did.
 
 **Measurement 1, how the closure halts:** `PYTHONPATH=src python tools/halt_telemetry.py --json halt.json`
 
 | halting | benchmark | tier |
 |---|---|---|
-| derivations | 1,878 | 63 |
-| by halt.passes | 2: 1,878 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
+| derivations | 1,884 | 63 |
+| by halt.passes | 2: 1,884 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
 | cap fired | 0 | 0 |
 | INCOMPLETE | 1 | 15 |
 | SYSTEM_ERROR | 2 | 2 |
@@ -190,7 +190,7 @@ orders, because Kahn's algorithm leaves both steps and they keep their listed or
 is called more often than the trail has steps carrying it whose verifier ran.
 
 **What it means.** The population is the tier's test fixtures, several listed in reverse on purpose, not callers'
-traffic. The benchmark gains nothing: its 1,878 derivations are single steps, a single step has only one order, and
+traffic. The benchmark gains nothing: its 1,884 derivations are single steps, a single step has only one order, and
 each takes 2 passes (measurement 1). On this population the control reaches the floor, so no ranker, learned or
 not, could beat it: whatever fills `_evaluation_order` takes at least the floor. The one room this measurement shows
 for a ranker lies outside the tier, on a cycle like the one above. Whether to put a topological order into the
@@ -208,23 +208,23 @@ case as given: the verdict, each step's status, `broken_at`, `gap_at` and `error
 step's refutation check names and bands, and the read. It is an audit, never a vote: agreement under restatement
 never raises or lowers a verdict, and nothing in src/ reads it. As in measurements 1 to 3, the memo is off, every
 store is temporary, the verifiers are warmed and one derivation runs at a time. The numbers below are one fresh run
-of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.5.0
-(2026-12-12, 1,878 cases, up from 1,866): the cases audited, the restated runs, R1's benchmark column, every
+of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.6.0
+(2026-12-12, 1,884 cases, up from 1,878): the cases audited, the restated runs, R1's benchmark column, every
 declined count and the per-domain table below. That run changed nothing else this section quotes.
 `tests/test_measured_restatement_audit.py` computes every number below again from the tools and fails if one is
 stale.
 
-**What was audited.** 1,878 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
+**What was audited.** 1,884 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
 source asserts a verdict on, and on the derivation path where no source asserts one (57 derivation, 5 compose, 2 mcp,
-1 mcp-document, 2 audit). 2,247 restated runs were compared.
+1 mcp-document, 2 audit). 2,253 restated runs were compared.
 
 | restatement | applied, benchmark | applied, tier row-paths | declined |
 |---|---|---|---|
-| R1 key order | 1,878 | 61 | 6 |
-| R2 equality swap | 57 | 4 | 1,884 |
-| R3 whitespace between tokens | 115 | 4 | 1,826 |
-| R4 symbol rename | 62 | 1 | 1,882 |
-| R5 step-id rename | 0 | 65 | 1,880 |
+| R1 key order | 1,884 | 61 | 6 |
+| R2 equality swap | 57 | 4 | 1,890 |
+| R3 whitespace between tokens | 115 | 4 | 1,832 |
+| R4 symbol rename | 62 | 1 | 1,888 |
+| R5 step-id rename | 0 | 65 | 1,886 |
 
 **Every change.** None: 0 changes of any kind. Exit-1 changes first (a HOLDS/BROKEN flip, or a verdict that became
 HOLDS on a case labelled false or on a tier row whose source asserts a verdict other than HOLDS): 0, and KNOWN holds
@@ -273,7 +273,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | electrochemistry | 10 | 10 | 0 | 0 | 0 | 0 |
 | elliptic_curves | 6 | 6 | 0 | 0 | 0 | 0 |
 | energy | 17 | 17 | 0 | 0 | 0 | 0 |
-| ephemeris | 20 | 20 | 0 | 0 | 0 | 0 |
+| ephemeris | 26 | 26 | 0 | 0 | 0 | 0 |
 | exercise_science | 10 | 10 | 0 | 0 | 0 | 0 |
 | finance | 10 | 10 | 0 | 0 | 0 | 0 |
 | formal_logic | 51 | 51 | 0 | 0 | 0 | 0 |
@@ -846,3 +846,48 @@ Meeus's T² term: at -1999 the mean moon sat 1.02 days off the true one at the c
 could carry a true claim past its 1.5-day tolerance. It counts in Terrestrial Time with the T² term now: worst 0.75 day
 in every 500 years from -1999 to 3000, and the new or full moon of each of the 347 eclipses reads CONFIRMED. A modern
 date moves by about a thousandth of a day (2024-01-26: 0.0013 d; year 1000: 0.009 d).
+
+## Planets and bright stars on a date: measurement 7 (2026-12-12, on 33e4e87)
+
+`ephemeris.separation` says how near two of the sky's bodies stood on a date: the Sun, the planets Mercury to Neptune,
+and six bright stars near the ecliptic (Alcyone, Aldebaran, Pollux, Regulus, Spica, Antares). The claim is a span of
+degrees (`claimed_within_deg`, or `claimed_separation_deg` as [least, most]) the two stood within at some moment of
+the date. The Moon is not read: its theory is a table this core does not hold.
+
+The planets are Standish and Williams (1992), JPL's approximate elements for 3000 BC to 3000 AD (Table 2a, with
+Table 2b's terms for Jupiter to Neptune), read 2026-12-12 at https://ssd.jpl.nasa.gov/planets/approx_pos.html: a place
+in the J2000 frame, the planet where its light left it. JPL states each planet's largest heliocentric error; the check
+turns those into an angle from Earth at each moment (each body's error times its distance from the Sun, and its
+distance error, over its distance from Earth, Earth's own added) and takes half again. The stars are Hipparcos, the
+new reduction (van Leeuwen 2007, VizieR I/311/hip2), carried from J1991.25 by their proper motions; each is given
+0.01°. UT becomes TT by the ΔT parabola the eclipse check uses.
+
+It was measured against JPL Horizons (DE441): astrometric places from Earth's centre at 400 instants drawn at random
+from -1999 to 3000 (`tests/fixtures/horizons_planets.csv`; `PYTHONPATH=src python tools/planet_positions.py`):
+
+| body | worst error | share of JPL's stated error |
+|---|---|---|
+| Sun | 44" | 0.72 |
+| Mercury | 57" | 0.61 |
+| Venus | 277" | 0.82 |
+| Mars | 361" | 0.92 |
+| Jupiter | 667" | 0.76 |
+| Saturn | 1,565" | 0.94 |
+| Uranus | 1,392" | 0.56 |
+| Neptune | 541" | 0.91 |
+
+Every one of the 3,200 places sat inside JPL's stated error, and every one of the 11,200 angles between two bodies
+inside the reach the check gives it; the worst used 0.60 of it. A first read of 73 other instants, kept apart, gave the
+same: none outside, the worst 0.59 of its reach.
+
+The reach is wide for the outer planets: about 0.9° for Jupiter and Saturn together in 2020. So the great conjunction
+of 2020-12-21 (0.1° apart) holds as within 1.5° and is NOT_APPLICABLE as within 1°: too near to decide. Inside the
+date's window the angle is read every ten minutes; a claim holds when at some moment inside the window, less two hours
+for ΔT, the angle's whole reach lies inside the claimed span, and is refuted when at no moment in the window, plus two
+hours, any of it does.
+
+**An outside record.** The Babylonian diary VAT 4956 (year 37 of Nebuchadnezzar II) puts Mercury below Mars, and Mars
+4 cubits in front of Regulus, on its day 1 of month III; Venus 1 cubit 4 fingers above Regulus on 18 of month II; Mercury
+half a cubit below Venus near the year's end. On the Julian dates those days fall on in 568/567 BC (Sachs and Hunger's
+reading, as matched in jacob-pro/astro-tablets), each holds; on the same dates 20 years earlier, 588/587 BC, the same
+bodies stood 60° to 140° apart and each is refuted (`tests/test_ephemeris_separation.py`).

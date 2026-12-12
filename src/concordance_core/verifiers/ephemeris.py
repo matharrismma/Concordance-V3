@@ -16,13 +16,14 @@ Checks:
   * ephemeris.julian_day          — calendar date → Julian Day Number
   * ephemeris.moon_phase          — angular age of the moon for a date
   * ephemeris.eclipse             — was there a solar or lunar eclipse on a date, and of what kind
+  * ephemeris.separation          — how near two planets, the Sun or a bright star stood on a date
   * ephemeris.equinox_solstice    — UT date of equinox/solstice
   * ephemeris.sunrise_sunset      — local clock time of sunrise/sunset
   * ephemeris.sky_coincidence     — moon phase or equinox/solstice coincidence
 
 A date is YYYY-MM-DD in the calendar of its day: the Julian calendar up to 1582-10-04, the Gregorian from 1582-10-15
 (the days between never happened). A year before AD 1 is written astronomically, with a sign: 0000 is 1 BC and
--0762 is 763 BC. julian_day, moon_phase and eclipse read such years; the others were not measured there.
+-0762 is 763 BC. julian_day, moon_phase, eclipse and separation read such years; the others were not measured there.
 
 EPH_VERIFY shape (any subset):
     {
@@ -37,6 +38,12 @@ EPH_VERIFY shape (any subset):
                          "partial solar", "total lunar", "partial lunar", "penumbral lunar",
       "tz_offset_hours": 3,              (optional: the clock the date was kept by; without it, any on Earth)
       "date_tolerance_days": 0.625,      (optional: may narrow the window, never widen it)
+
+      "iso_date": "-0567-06-20",
+      "bodies": ["mercury", "mars"],     (two of: sun, mercury, venus, mars, jupiter, saturn, uranus, neptune,
+                                          alcyone, aldebaran, antares, pollux, regulus, spica)
+      "claimed_within_deg": 1,           (or "claimed_separation_deg": [6, 10]: so many degrees apart, at some moment)
+      "tz_offset_hours": 3, "date_tolerance_days": 0.625,   (optional, as for an eclipse)
 
       "year": 2024,
       "event": "vernal_equinox"|"summer_solstice"|"autumnal_equinox"|"winter_solstice",
@@ -472,6 +479,260 @@ def verify_eclipse(spec: Dict[str, Any]) -> VerifierResult:
                          f"the claimed {said} holds (where it was seen is not checked)", merged.data)
 
 
+# ── Planets and bright stars: how near two stood on a date (Standish and Williams 1992) ──────────
+# The planets are E. M. Standish's "Keplerian Elements for Approximate Positions of the Major Planets" (Standish and
+# Williams 1992), the set JPL gives for 3000 BC to 3000 AD: Table 2a, with the terms of Table 2b added to the mean
+# anomaly of Jupiter to Neptune. Read 2026-12-12 at https://ssd.jpl.nasa.gov/planets/approx_pos.html. A position is
+# in the J2000 frame (the mean ecliptic and equinox of J2000, then the equator by JPL's obliquity), astrometric: the
+# planet where its light left it, seen from the Earth-Moon barycentre. Measured against JPL Horizons (DE441) at 400
+# instants from 1999 BC to AD 3000 (tests/fixtures/horizons_planets.csv; MEASURED.md, measurement 7).
+
+_PLANET_ELEMENTS = {   # a (au), e, I, L, longitude of perihelion, longitude of the node (deg); then each one's rate per century
+    "mercury": ((0.38709843, 0.20563661, 7.00559432, 252.25166724, 77.45771895, 48.33961819),
+                (0.00000000, 0.00002123, -0.00590158, 149472.67486623, 0.15940013, -0.12214182)),
+    "venus":   ((0.72332102, 0.00676399, 3.39777545, 181.97970850, 131.76755713, 76.67261496),
+                (-0.00000026, -0.00005107, 0.00043494, 58517.81560260, 0.05679648, -0.27274174)),
+    "earth":   ((1.00000018, 0.01673163, -0.00054346, 100.46691572, 102.93005885, -5.11260389),
+                (-0.00000003, -0.00003661, -0.01337178, 35999.37306329, 0.31795260, -0.24123856)),
+    "mars":    ((1.52371243, 0.09336511, 1.85181869, -4.56813164, -23.91744784, 49.71320984),
+                (0.00000097, 0.00009149, -0.00724757, 19140.29934243, 0.45223625, -0.26852431)),
+    "jupiter": ((5.20248019, 0.04853590, 1.29861416, 34.33479152, 14.27495244, 100.29282654),
+                (-0.00002864, 0.00018026, -0.00322699, 3034.90371757, 0.18199196, 0.13024619)),
+    "saturn":  ((9.54149883, 0.05550825, 2.49424102, 50.07571329, 92.86136063, 113.63998702),
+                (-0.00003065, -0.00032044, 0.00451969, 1222.11494724, 0.54179478, -0.25015002)),
+    "uranus":  ((19.18797948, 0.04685740, 0.77298127, 314.20276625, 172.43404441, 73.96250215),
+                (-0.00020455, -0.00001550, -0.00180155, 428.49512595, 0.09266985, 0.05739699)),
+    "neptune": ((30.06952752, 0.00895439, 1.77005520, 304.22289287, 46.68158724, 131.78635853),
+                (0.00006447, 0.00000818, 0.00022400, 218.46515314, 0.01009938, -0.00606302)),
+}
+_PLANET_EXTRA = {      # Table 2b: b, c, s, f, for M + b T² + c cos(f T) + s sin(f T)
+    "jupiter": (-0.00012452, 0.06064060, -0.35635438, 38.35125000),
+    "saturn":  (0.00025899, -0.13434469, 0.87320147, 38.35125000),
+    "uranus":  (0.00058331, -0.97731848, 0.17689245, 7.67025000),
+    "neptune": (-0.00041348, 0.68346318, -0.10162547, 7.67025000),
+}
+_PLANET_STATED_ERROR = {   # JPL's approximate largest heliocentric errors, 3000 BC to 3000 AD: longitude ("), latitude ("), distance (1000 km)
+    "mercury": (20, 15, 1), "venus": (40, 30, 8), "earth": (40, 15, 15), "mars": (100, 40, 30),
+    "jupiter": (600, 100, 1000), "saturn": (1000, 100, 4000), "uranus": (2000, 30, 8000), "neptune": (400, 15, 4000),
+}
+_ERROR_MARGIN = 1.5    # the stated errors held at all 3,200 positions measured (the worst 0.94 of them); half again over that
+# Bright stars near the ecliptic: Hipparcos, the new reduction (van Leeuwen 2007; VizieR I/311/hip2), ICRS at epoch
+# J1991.25: right ascension and declination (deg), proper motion in each (mas a year, the first times cos dec).
+_STARS = {
+    "alcyone":   (56.87110081, 24.10524179, 19.34, -43.67),       # HIP 17702, eta Tauri, in the Pleiades
+    "aldebaran": (68.98000194, 16.50976158, 63.45, -188.94),      # HIP 21421, alpha Tauri
+    "pollux":    (116.33068294, 28.02631022, -626.55, -45.80),    # HIP 37826, beta Geminorum
+    "regulus":   (152.09358042, 11.96719519, -248.73, 5.59),      # HIP 49669, alpha Leonis
+    "spica":     (201.29835228, -11.16124494, -42.35, -30.67),    # HIP 65474, alpha Virginis
+    "antares":   (247.35194829, -26.43194598, -12.11, -23.30),    # HIP 80763, alpha Scorpii
+}
+_STAR_ERROR_DEG = 0.01           # the proper motions' own errors over 5,000 years, and the radial motion left out, are a few arcseconds
+_HIPPARCOS_EPOCH_JD = 2448349.0625
+_JPL_OBLIQUITY = math.radians(23.43928)
+_LIGHT_AU_PER_DAY = 173.1446326846693            # 299,792.458 km/s for a day, in au of 149,597,870.7 km
+_AU_KM = 149597870.7
+_ARCSEC = math.pi / 648000.0
+_SEPARATION_STEP_DAYS = 1.0 / 144.0              # ten minutes
+_SEPARATION_WINDOW_DAYS = 1.25                   # as an eclipse: the date as kept on any clock on Earth
+_SEPARATION_WINDOW_LOCAL_DAYS = 0.625
+_SKY_BODIES = ("sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune") + tuple(sorted(_STARS))
+
+
+def _heliocentric(body: str, jde: float) -> Tuple[float, float, float]:
+    """A planet's place about the Sun (au), in the J2000 ecliptic frame, at Julian Ephemeris Day jde: JPL's six steps."""
+    T = (jde - 2451545.0) / 36525.0
+    now, rate = _PLANET_ELEMENTS[body]
+    a, e, inc, L, peri, node = (v + r * T for v, r in zip(now, rate))
+    M = L - peri
+    if body in _PLANET_EXTRA:
+        b, c, s, f = _PLANET_EXTRA[body]
+        M += b * T * T + c * math.cos(math.radians(f * T)) + s * math.sin(math.radians(f * T))
+    M = math.radians((M + 180.0) % 360.0 - 180.0)
+    E = M + e * math.sin(M)
+    for _ in range(50):                                   # Kepler's equation, by Newton's steps
+        step = (M - (E - e * math.sin(E))) / (1.0 - e * math.cos(E))
+        E += step
+        if abs(step) < 1e-12:
+            break
+    xp, yp = a * (math.cos(E) - e), a * math.sqrt(1.0 - e * e) * math.sin(E)
+    w, O, I = math.radians(peri - node), math.radians(node), math.radians(inc)
+    cw, sw, cO, sO, cI, sI = math.cos(w), math.sin(w), math.cos(O), math.sin(O), math.cos(I), math.sin(I)
+    return ((cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp,
+            (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp,
+            (sw * sI) * xp + (cw * sI) * yp)
+
+
+def _stated_error_au(body: str, at: Tuple[float, float, float]) -> float:
+    """How far a planet may sit from its true place by JPL's stated errors (au): the larger angle times its distance
+    from the Sun, and the distance's own error, which can lie across the line of sight."""
+    lon, lat, dist = _PLANET_STATED_ERROR[body]
+    return max(lon, lat) * _ARCSEC * math.sqrt(sum(c * c for c in at)) + dist * 1000.0 / _AU_KM
+
+
+def _sky_place(name: str, jde: float) -> Tuple[Tuple[float, float, float], float]:
+    """Where a body stood on the sky from Earth at the instant jde (Terrestrial Time): a unit vector in the J2000
+    equatorial frame, and how far from it, in degrees, the true place may be (the stated errors, with the margin)."""
+    if name in _STARS:
+        ra, dec, pm_ra, pm_dec = _STARS[name]
+        years = (jde - _HIPPARCOS_EPOCH_JD) / 365.25
+        a, d = math.radians(ra), math.radians(dec)
+        k = years * _ARCSEC / 1000.0
+        g = (math.cos(d) * math.cos(a) + (-math.sin(a) * pm_ra - math.sin(d) * math.cos(a) * pm_dec) * k,
+             math.cos(d) * math.sin(a) + (math.cos(a) * pm_ra - math.sin(d) * math.sin(a) * pm_dec) * k,
+             math.sin(d) + math.cos(d) * pm_dec * k)
+        n = math.sqrt(sum(c * c for c in g))
+        return (g[0] / n, g[1] / n, g[2] / n), _STAR_ERROR_DEG
+    earth = _heliocentric("earth", jde)
+    off = _stated_error_au("earth", earth)
+    if name == "sun":
+        g = (-earth[0], -earth[1], -earth[2])
+    else:
+        lag = 0.0
+        for _ in range(3):                                # light time: the planet where its light left it
+            p = _heliocentric(name, jde - lag)
+            g = (p[0] - earth[0], p[1] - earth[1], p[2] - earth[2])
+            lag = math.sqrt(sum(c * c for c in g)) / _LIGHT_AU_PER_DAY
+        off += _stated_error_au(name, p)
+    dist = math.sqrt(sum(c * c for c in g))
+    ce, se = math.cos(_JPL_OBLIQUITY), math.sin(_JPL_OBLIQUITY)
+    q = (g[0], ce * g[1] - se * g[2], se * g[1] + ce * g[2])
+    return (q[0] / dist, q[1] / dist, q[2] / dist), math.degrees(off / dist) * _ERROR_MARGIN
+
+
+def _angle_deg(u: Tuple[float, float, float], v: Tuple[float, float, float]) -> float:
+    cross = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    return math.degrees(math.atan2(math.sqrt(sum(c * c for c in cross)), sum(a * b for a, b in zip(u, v))))
+
+
+def _sky_separation(a: str, b: str, jd_ut: float) -> Tuple[float, float]:
+    """The angle between two bodies on the sky at jd_ut (UT), and how far from it the true angle may be (deg)."""
+    jde = jd_ut + _delta_t_days(jd_ut)
+    (u, eu), (v, ev) = _sky_place(a, jde), _sky_place(b, jde)
+    return _angle_deg(u, v), eu + ev
+
+
+def _read_sky_bodies(raw: Any) -> Tuple[str, str]:
+    names = ", ".join(_SKY_BODIES)
+    if not isinstance(raw, (list, tuple)) or len(raw) != 2 or not all(isinstance(x, str) for x in raw):
+        raise ValueError(f"bodies is a list of two names, from: {names}")
+    a, b = (x.strip().lower() for x in raw)
+    for x in (a, b):
+        if x not in _SKY_BODIES:
+            raise ValueError(f"{x!r} is not a body read here: {names}")
+    if a == b:
+        raise ValueError("bodies names one body twice: name two")
+    return a, b
+
+
+def _read_degrees(raw: Any, field: str) -> float:
+    if isinstance(raw, bool) or isinstance(raw, str):
+        raise ValueError(f"{field} must be a number of degrees from 0 to 180")
+    try:
+        v = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{field} must be a number of degrees from 0 to 180") from None
+    if not math.isfinite(v) or v < 0.0 or v > 180.0:
+        raise ValueError(f"{field} must be a number of degrees from 0 to 180")
+    return v
+
+
+def _read_separation_claim(spec: Dict[str, Any]) -> Tuple[float, float]:
+    within, span = spec.get("claimed_within_deg"), spec.get("claimed_separation_deg")
+    if (within is None) == (span is None):
+        raise ValueError("send one claim: claimed_within_deg (the two came within so many degrees) or "
+                         "claimed_separation_deg ([least, most] degrees apart)")
+    if within is not None:
+        hi = _read_degrees(within, "claimed_within_deg")
+        if hi == 0.0:
+            raise ValueError("claimed_within_deg must be more than 0: two bodies are never measured at no angle at all")
+        return 0.0, hi
+    if not isinstance(span, (list, tuple)) or len(span) != 2:
+        raise ValueError("claimed_separation_deg is [least, most], in degrees")
+    lo, hi = _read_degrees(span[0], "claimed_separation_deg"), _read_degrees(span[1], "claimed_separation_deg")
+    if not lo < hi:
+        raise ValueError("claimed_separation_deg is [least, most], the least below the most")
+    return lo, hi
+
+
+def verify_separation(spec: Dict[str, Any]) -> VerifierResult:
+    """How near two of the sky's bodies stood on a date: the Sun, a planet, or a bright star near the ecliptic. The
+    claim is that at some moment of the date they stood within a span of degrees of each other (claimed_within_deg is
+    the span from 0). Every ten minutes of the date's window, the angle between them is worked out with how far the
+    true angle may be from it; the claim holds when at some moment the whole of that reach is inside the span, and is
+    refuted when at no moment any of it is. Whether the two could be seen, above the horizon in a dark sky, is not
+    checked; the Moon is not read here."""
+    name = "ephemeris.separation"
+    iso, raw = spec.get("iso_date"), spec.get("bodies")
+    if not iso or raw is None or (spec.get("claimed_within_deg") is None and spec.get("claimed_separation_deg") is None):
+        return na(name)
+    try:
+        a, b = _read_sky_bodies(raw)
+        lo, hi = _read_separation_claim(spec)
+        y, m, d = _read_date(iso, bc=True)
+    except ValueError as e:
+        return error(name, str(e))
+    if not _SKY_FIRST_YEAR <= y <= _SKY_LAST_YEAR:
+        return error(name, f"{iso} is outside {_SKY_FIRST_YEAR} to {_SKY_LAST_YEAR}, the years this check was "
+                           f"measured on against JPL Horizons")
+    tz_raw = spec.get("tz_offset_hours")
+    try:
+        if isinstance(tz_raw, bool):
+            raise ValueError
+        tz = 0.0 if tz_raw is None else float(tz_raw)
+    except (TypeError, ValueError, OverflowError):
+        return error(name, "tz_offset_hours must be a number of hours from -14 to 14")
+    if not math.isfinite(tz) or abs(tz) > 14:
+        return error(name, "tz_offset_hours must be a number of hours from -14 to 14")
+    window = clamp_tol(spec, "date_tolerance_days",
+                       _SEPARATION_WINDOW_DAYS if tz_raw is None else _SEPARATION_WINDOW_LOCAL_DAYS)
+
+    noon = _julian_day(y, m, d + 0.5) - tz / 24.0        # noon of the date on its own clock, in UT
+    first, last = noon - window - _TIME_ERROR_DAYS, noon + window + _TIME_ERROR_DAYS
+    seen: List[Tuple[float, float, float]] = []
+    t = first
+    while t <= last:
+        s, err = _sky_separation(a, b, t)
+        seen.append((t, s, err))
+        t += _SEPARATION_STEP_DAYS
+    drift = max(abs(q[1] - p[1]) for p, q in zip(seen, seen[1:]))   # how far the angle may move between two readings
+    sure = [p for p in seen if abs(p[0] - noon) <= window - _TIME_ERROR_DAYS]
+    # an angle is never below 0, so a span from 0 asks only that the angle's whole reach fall under its top
+    held = [p for p in sure if (lo == 0.0 or p[1] - p[2] >= lo) and p[1] + p[2] <= hi]
+    could = [p for p in seen if p[1] + p[2] + drift >= lo and p[1] - p[2] - drift <= hi]
+    nearest, farthest = min(seen, key=lambda p: p[1]), max(seen, key=lambda p: p[1])
+    span = f"within {hi:g}°" if lo == 0.0 else f"{lo:g}° to {hi:g}° apart"
+
+    def moment(p: Tuple[float, float, float]) -> Dict[str, Any]:
+        return {"ut": _jd_to_iso_minute(p[0]), "separation_deg": p[1], "reach_deg": p[2]}
+
+    data: Dict[str, Any] = {
+        "iso_date": iso, "calendar": _calendar(y, m, d), "year": _year_words(y), "bodies": [a, b],
+        "claimed": span, "claimed_least_deg": lo, "claimed_most_deg": hi,
+        "tz_offset_hours": tz if tz_raw is not None else None, "window_days": window,
+        "nearest": moment(nearest), "farthest": moment(farthest),
+        "method": ("planets: Standish and Williams (1992), JPL's approximate elements for 3000 BC to 3000 AD, with "
+                   "their stated errors taken half again; stars: Hipparcos (van Leeuwen 2007) carried by their proper "
+                   "motions; ΔT -20 + 32u² s (Morrison and Stephenson 2004); measured against JPL Horizons (DE441), "
+                   "-1999 to 3000"),
+        "not_checked": "whether the two could be seen: above the horizon, in a dark sky; the Moon is not read here",
+    }
+    if held:
+        p = min(held, key=lambda q: abs(q[0] - noon))
+        data["held_at"] = moment(p)
+        return confirm(name, f"{a} and {b} stood {p[1]:.2f}° apart at {data['held_at']['ut']} UT ({_year_words(y)}, "
+                             f"{data['calendar']} calendar), true to within {p[2]:.2f}°: the claimed {span} on {iso} "
+                             f"holds (whether they could be seen is not checked)", data)
+    if not could:
+        data["counterexample"] = {"what": "separation_deg", "claimed": [lo, hi],
+                                  "recomputed": [nearest[1], farthest[1]]}
+        return mismatch(name, f"on {iso} ({_year_words(y)}) {a} and {b} were never {span}: they stood "
+                              f"{nearest[1]:.2f}° to {farthest[1]:.2f}° apart, each true to within "
+                              f"{max(p[2] for p in seen):.2f}°", data)
+    return na(name, f"on {iso} {a} and {b} stood {nearest[1]:.2f}° to {farthest[1]:.2f}° apart, true to within "
+                    f"{max(p[2] for p in seen):.2f}°: within this method's error of the claimed {span}, too near "
+                    f"to decide", data)
+
+
 # ── Equinoxes & solstices (Meeus ch. 27) ───────────────────────────────
 # Approximation: each event time as a function of year. Returns Julian
 # day; convert to date with floor of (jd - 0.5) + epoch shift.
@@ -832,6 +1093,9 @@ _RULES = [
     (lambda ev: (ev.get("iso_date") and ev.get("claimed_julian_day") is not None), verify_julian_day),
     (lambda ev: (ev.get("iso_date") and ev.get("claimed_moon_phase")), verify_moon_phase),
     (lambda ev: (ev.get("iso_date") and ev.get("claimed_eclipse")), verify_eclipse),
+    (lambda ev: (ev.get("iso_date") and ev.get("bodies") is not None
+                 and (ev.get("claimed_within_deg") is not None or ev.get("claimed_separation_deg") is not None)),
+     verify_separation),
     (lambda ev: (ev.get("year") is not None and ev.get("event") and ev.get("claimed_event_iso")), verify_equinox_solstice),
     (lambda ev: (ev.get("iso_date") and ev.get("lat") is not None and ev.get("lon") is not None and ev.get("tz_offset_hours") is not None), verify_sunrise_sunset),
     (lambda ev: (ev.get("sky_event") and ev.get("span_from_iso") and ev.get("span_to_iso")), verify_sky_coincidence),

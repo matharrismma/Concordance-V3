@@ -5,6 +5,16 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- How near two planets, the Sun or a bright star stood on a date (2026-12-12): `ephemeris.separation`.
+  `{"iso_date": "-0567-06-20", "bodies": ["mercury", "mars"], "claimed_within_deg": 1}` holds, and the same claim on
+  `-0587-06-20` is refuted: a planet line of the Babylonian diary VAT 4956 fits 568 BC and not 588 BC. Planets by
+  JPL's approximate elements for 3000 BC to 3000 AD (Standish and Williams 1992), each given JPL's stated error half
+  again; six bright stars near the ecliptic by Hipparcos and their proper motions. Measured against JPL Horizons
+  (DE441) at 400 instants from -1999 to 3000: every place inside its stated error, every one of 11,200 angles inside
+  the check's reach (MEASURED.md, measurement 7; `tools/planet_positions.py`). The reach is about 0.9° for Jupiter
+  and Saturn, so an angle claimed closer than that is not decided. Whether the two could be seen is not checked, and
+  the Moon is not read. Benchmark v2.6.0: 1,884 cases, 0 FP, 0 FN. `tests/test_ephemeris_separation.py`.
+
 - Four checks read true records as they were written (2026-12-12), found by going through every domain for an object
   anyone can recompute against an outside record. `history_chronology.year_arithmetic` counts no year 0: it had held
   44 BC to AD 1453 at 1497 years and refused 1496, against its own `elapsed_years_bce_to_ce` and the sealed record of
