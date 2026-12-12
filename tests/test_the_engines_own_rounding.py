@@ -640,8 +640,8 @@ def test_a_scale_comparison_holds_and_records_the_allowance():
 def test_a_constant_claimed_in_another_unit_is_judged_as_it_is_compared():
     """The Bohr radius in centimetres, to 17 figures. Converted to metres the claim lands one double from the table's
     value: it is the converted number that is held, and a claim held this way is not said to be right to its figures."""
-    spec = {"constant": "bohr_radius", "claimed_value": 0.0000000052917721090300000, "claimed_unit": "cm",
-            "claimed_literal": "0.0000000052917721090300000"}
+    spec = {"constant": "bohr_radius", "claimed_value": 0.0000000052917721054400000, "claimed_unit": "cm",
+            "claimed_literal": "0.0000000052917721054400000"}                 # CODATA 2022
     on, off = on_and_off(lambda: physical_constants.verify_physical_constant(spec))
     assert off.status == "MISMATCH" and on.status == "CONFIRMED" and HELD in on.detail
     assert on.data["band"]["rounding"] == on.data["rounding_allowance"] == rounding_allowance(on.data["band"]["actual"])

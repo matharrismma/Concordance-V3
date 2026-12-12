@@ -5,6 +5,22 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Four checks read true records as they were written (2026-12-12), found by going through every domain for an object
+  anyone can recompute against an outside record. `history_chronology.year_arithmetic` counts no year 0: it had held
+  44 BC to AD 1453 at 1497 years and refused 1496, against its own `elapsed_years_bce_to_ce` and the sealed record of
+  the same span; year 0 is now an ERROR. `calendar_time.day_of_week` and `leap_year` read a date in its calendar,
+  Julian to 1582-10-04 and Gregorian from 1582-10-15 as `ephemeris` does, or the one `"calendar"` names: they had read
+  every date as Gregorian and refused Hastings (Saturday 1066-10-14), Columbus's landfall (Friday 1492-10-12), the
+  Fridays 3 April AD 33 and 7 April AD 30, and 1500 as a leap year; a date between 1582 and 1923 carries a note that
+  Britain kept the Julian until 1752 and Russia until 1918. `archaeology.radiocarbon` holds the conventional
+  radiocarbon age every laboratory reports (Stuiver & Polach 1977: Libby half-life 5568 yr, years before AD 1950) as
+  well as the decay age at 5730 yr, names which one held, and says a radiocarbon age is not a calendar date; it had
+  refused every reported age. `physical_constants` is CODATA 2022 (NIST): nine measured values moved since 2018, and
+  today's value judged at its own precision was refused; `"codata": 2018` reads the old one, and the molar volume's
+  note names the pressure its value is at (101.325 kPa, not 100). Benchmark v2.5.0: 1,878 cases, 0 FP, 0 FN, with 12
+  new per-check cases from those records; the two per-domain and per-check goldens that held 1497 years now hold
+  1496. `tests/test_records_read_as_written.py`.
+
 - The sky checks read a year before AD 1, and check an eclipse (2026-12-12). A date may carry a signed, astronomical year
   (`-0762-06-15` is 763 BC June 15, Julian), read by `ephemeris.julian_day`, `moon_phase` and the new `ephemeris.eclipse`:
   `{"iso_date": "-0762-06-15", "claimed_eclipse": "total solar"}` holds, and an annular, partial or lunar claim on that

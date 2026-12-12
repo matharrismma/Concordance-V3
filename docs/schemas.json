@@ -537,14 +537,24 @@
     "shared_law"
    ],
    "radiocarbon": [
+    "CONFIRMED",
+    "ERROR",
     "age_years",
+    "both",
     "claimed_age_years",
     "claimed_years",
+    "convention",
+    "conventional",
+    "conventional_age_bp",
+    "decay",
+    "decay_age_years",
     "formula",
     "fraction",
     "fraction_remaining",
+    "g",
     "half_life_years",
     "half_life_yr",
+    "not_checked",
     "shared_law",
     "tolerance_relative",
     "yr"
@@ -628,6 +638,15 @@
        ]
       },
       "claimed_half_lives": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "convention": {
        "type": [
         "number",
         "string",
@@ -1911,8 +1930,9 @@
   "artifact_key": "CAL_VERIFY",
   "checks": {
    "day_of_week": [
-    "Z",
     "actual",
+    "calendar",
+    "calendar_note",
     "claimed",
     "claimed_day_of_week",
     "date",
@@ -1940,7 +1960,11 @@
     "parsed"
    ],
    "leap_year": [
+    "Gregorian",
+    "Julian",
     "actual_leap",
+    "calendar",
+    "calendar_note",
     "claimed_is_leap_year",
     "claimed_leap",
     "rule",
@@ -1963,7 +1987,7 @@
    ]
   },
   "domain": "calendar_time",
-  "example": "{\n      \"year\": 2024,\n      \"claimed_leap\": true,\n\n      \"iso8601_string\": \"2026-05-02T15:30:00Z\",\n      \"claimed_iso8601_valid\": true,\n\n      \"date_iso\": \"2026-05-02\",\n      \"claimed_day_of_week\": \"Saturday\",\n\n      \"start_iso\": \"2026-05-02T00:00:00Z\",\n      \"duration_seconds\": 86400,\n      \"claimed_end_iso\": \"2026-05-03T00:00:00Z\",\n    }",
+  "example": "{\n      \"year\": 2024,\n      \"claimed_leap\": true,\n\n      \"iso8601_string\": \"2026-05-02T15:30:00Z\",\n      \"claimed_iso8601_valid\": true,\n\n      \"date_iso\": \"2026-05-02\",\n      \"claimed_day_of_week\": \"Saturday\",\n      \"calendar\": \"julian\",            # optional, for leap_year and day_of_week\n\n      \"start_iso\": \"2026-05-02T00:00:00Z\",\n      \"duration_seconds\": 86400,\n      \"claimed_end_iso\": \"2026-05-03T00:00:00Z\",\n    }",
   "laws": {},
   "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a check fires when its trigger fields are present (see the module's run()). `laws` is the shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what the claim sets); `units` is the unit each field reads and each output hands on, as a bind between steps reads them. Both are read from the checks; a check not listed says nothing",
   "named_checks": [
@@ -1978,6 +2002,15 @@
      "additionalProperties": true,
      "properties": {
       "at_iso": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "calendar": {
        "type": [
         "number",
         "string",
@@ -6324,6 +6357,7 @@
   "checks": {
    "eclipse": [
     "CONFIRMED",
+    "ERROR",
     "abs_gamma",
     "calendar",
     "claimed",
@@ -9243,7 +9277,7 @@
    ]
   },
   "domain": "history_chronology",
-  "example": "{\n      # year elapsed arithmetic\n      \"from_year\": -44, \"to_year\": 1453, \"claimed_elapsed_years\": 1497,\n\n      # century assignment (CE only)\n      \"year_CE\": 1776, \"claimed_century\": 18,\n\n      # era classification\n      \"year\": -44, \"claimed_era\": \"BCE\",\n\n      # elapsed from a BCE year to a CE year (no year 0 helper)\n      \"from_BCE\": 44, \"to_CE\": 1453, \"claimed_elapsed\": 1496,\n\n      # decade assignment\n      \"year_CE\": 1985, \"claimed_decade_start\": 1980,\n    }",
+  "example": "{\n      # year elapsed arithmetic\n      \"from_year\": -44, \"to_year\": 1453, \"claimed_elapsed_years\": 1496,\n\n      # century assignment (CE only)\n      \"year_CE\": 1776, \"claimed_century\": 18,\n\n      # era classification\n      \"year\": -44, \"claimed_era\": \"BCE\",\n\n      # elapsed from a BCE year to a CE year (no year 0 helper)\n      \"from_BCE\": 44, \"to_CE\": 1453, \"claimed_elapsed\": 1496,\n\n      # decade assignment\n      \"year_CE\": 1985, \"claimed_decade_start\": 1980,\n    }",
   "laws": {},
   "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a check fires when its trigger fields are present (see the module's run()). `laws` is the shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what the claim sets); `units` is the unit each field reads and each output hands on, as a bind between steps reads them. Both are read from the checks; a check not listed says nothing",
   "named_checks": [],
@@ -19202,6 +19236,8 @@
     "claimed_unit_normalized",
     "claimed_value",
     "claimed_value_in_unit",
+    "codata",
+    "codata_2018_value",
     "constant",
     "converted_from",
     "diff",
@@ -19248,6 +19284,15 @@
        ]
       },
       "claimed_value": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "codata": {
        "type": [
         "number",
         "string",

@@ -365,7 +365,8 @@ READ = {
     ),
     "yr": (
         "abatement_years actual_doubling_years actual_elapsed_years age_years claimed_age_years "
-        "claimed_doubling_years claimed_elapsed_years claimed_years doubling_years elapsed_years half_life_years "
+        "claimed_doubling_years claimed_elapsed_years claimed_years decay_age_years doubling_years elapsed_years "
+        "half_life_years "
         "isotope_half_life_years orbital_period_years time_years "
     ),
 }
@@ -398,7 +399,8 @@ def test_every_name_a_unit_is_read_from_is_one_that_was_reviewed():
         assert found[unit] == reviewed[unit], unit
     # 469 since 2026-12-06: schwarzschild_radius_m, the horizon an escape speed is asked outside of (astronomy)
     # 483 since 2026-12-07: the superheterodyne's fourteen frequencies (electrical), each a frequency in Hz, read
-    assert sum(len(v) for v in found.values()) == 483
+    # 484 since 2026-12-12: decay_age_years, a radiocarbon fraction's age at the 5730-year half-life (archaeology), read
+    assert sum(len(v) for v in found.values()) == 484
 
 
 def test_the_names_set_aside_are_still_in_the_checks():

@@ -34,6 +34,8 @@ MADE_BY = frozenset({"band", "bound", "merge_checks"})
 # Every consumer, by file, function and name. A new one fails until someone reads it and lists it here.
 CONSUMERS: Set[str] = {
     "approximation.py:verify_get_close:b",
+    "archaeology.py:verify_radiocarbon:first",  # the decay reading (or the one named): an ERROR returns as it came
+    "archaeology.py:verify_radiocarbon:second", # the conventional reading: likewise
     "approximation.py:verify_get_close:m",
     "atomic.py:_bohr_in_range:first",      # a verdict Dirac's levels take back declines (base.held_in_range); else as it came
     "biology.py:verify_primer:merged",

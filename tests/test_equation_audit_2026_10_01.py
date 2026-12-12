@@ -92,7 +92,7 @@ def test_thermodynamics_uses_the_exact_gas_constant():
 
 
 def test_binding_energy_uses_codata_u_to_mev():
-    assert abs(nuclear_physics._AMU_TO_MEV - 931.49410242) < 1e-6
+    assert abs(nuclear_physics._AMU_TO_MEV - 931.49410372) < 1e-6   # CODATA 2022
     r = nuclear_physics.verify_binding_energy_per_nucleon({
         "mass_defect_amu": 0.5284, "nucleon_count": 56, "claimed_binding_energy_MeV_per_nucleon": 8.79})
     assert r.status == "CONFIRMED", r  # Fe-56, the real mass defect (the old docstring example had 0.0988 u)
