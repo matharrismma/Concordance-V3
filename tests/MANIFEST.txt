@@ -2,6 +2,7 @@
 # gate if any listed file is absent or any tests/test_*.py is unlisted. Add a line when you add a test
 # file; deleting or renaming one is a bootstrap, reviewed on its own. Listed at 45fcd3c (153 files).
 test_acoustics.py
+test_adversarial_inputs.py
 test_agentledger.py
 test_agriculture.py
 test_airlock.py

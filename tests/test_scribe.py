@@ -196,11 +196,13 @@ def test_a_good_pass_still_converges(steps):
         assert report["unchecked_total"] == 0 and report["broken_total"] == 0
 
 
-def test_no_packet_reads_as_it_did():
-    """No recompute was asked for, so this is no check that fell short: it stays apart from one that ran and proved nothing."""
+def test_no_packet_stays_apart_and_keeps_the_pass_open():
+    """No recompute was asked for, so this is no check that fell short: it stays apart from one that ran and proved
+    nothing. Nor did anything pass, so two writers agreeing on it is not convergence (2026-12-11: it read CONVERGED)."""
     for report in _reports({}):
         assert report["verdicts"]["a"]["c"] == {"verdict": "NO_PACKET", "detail": "no recompute packet for this claim"}
-        assert report["status"] == "CONVERGED" and report["clean_writers"] == ["a", "b"] and report["unchecked_total"] == 0
+        assert report["status"] == "OPEN" and report["clean_writers"] == ["a", "b"] and report["unchecked_total"] == 0
+        assert report["no_packet"] == {"a": ["c"], "b": ["c"]} and report["no_packet_total"] == 2
 
 
 def test_feedback_never_names_other_writers_or_truth():

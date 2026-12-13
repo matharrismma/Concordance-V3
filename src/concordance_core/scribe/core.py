@@ -18,7 +18,7 @@ no LLM client; the demo in tools/ shows stub writers.
 from __future__ import annotations
 
 import copy
-from typing import Any, Dict, List, Optional, Protocol
+from typing import Any, Dict, List, Optional, Protocol, Tuple
 
 from ..derivation import verify_derivation
 
@@ -79,27 +79,33 @@ def spectrum(M: List[List[Optional[float]]], claim_ids: List[str]) -> Dict[str, 
 
 
 # ── verification ───────────────────────────────────────────────────────────────────────────────────
-def _fill(steps: List[Dict[str, Any]], value: float, value_key: str) -> List[Dict[str, Any]]:
+def _fill(steps: List[Dict[str, Any]], value: float, value_key: str) -> Tuple[List[Dict[str, Any]], int]:
+    """The packet with the writer's value put in, and how many places took it. None means the recompute checks the
+    packet's own numbers and says nothing of this writer's (2026-12-11: three writers $3.6M wrong read CONFIRMED)."""
     out = copy.deepcopy(steps)
+    took = 0
 
     def walk(o):
+        nonlocal took
         if isinstance(o, dict):
             for k, v in list(o.items()):
                 if v == "<value>" or k == value_key:
                     o[k] = float(value)
+                    took += 1
                 else:
                     walk(v)
         elif isinstance(o, list):
             for v in o:
                 walk(v)
     walk(out)
-    return out
+    return out, took
 
 
 def verify_matrix(writers, claim_ids, M, packets: Dict[str, List[Dict[str, Any]]],
                   value_key: str = "claimed_value") -> Dict[str, Dict[str, Dict[str, Any]]]:
     """Run the recompute packets for every (writer, claim). Verdict per cell: CONFIRMED | MISMATCH |
-    UNCHECKED (the recompute ran and proved nothing: refused, errored, incomplete or read only in part in any step)
+    UNCHECKED (the recompute ran and proved nothing: refused, errored, incomplete or read only in part in any step;
+    or the packet never takes the writer's value, so it could only have checked its own)
     | MISSING (no value)
     | NO_PACKET (no recompute defined) | plus the engine detail. A cell reads the composite verdict of all its steps,
     never its first step's status, and an UNCHECKED cell carries that composite and the detail of the step that fell
@@ -116,7 +122,13 @@ def verify_matrix(writers, claim_ids, M, packets: Dict[str, List[Dict[str, Any]]
             if not steps:
                 out[w][cid] = {"verdict": "NO_PACKET", "detail": "no recompute packet for this claim"}
                 continue
-            r = verify_derivation(_fill(steps, v, value_key))
+            filled, took = _fill(steps, v, value_key)
+            if not took:
+                out[w][cid] = {"verdict": "UNCHECKED", "composite": "INCOMPLETE",
+                               "detail": f"the packet never takes this writer's value: no step holds \"<value>\" or a "
+                                         f"'{value_key}' field, so its recompute checks its own numbers, not this one"}
+                continue
+            r = verify_derivation(filled)
             trail = r.get("trail") or []
             t0 = trail[0] if trail else {}
             cell = {"verdict": "CONFIRMED" if r.get("verdict") == "HOLDS" else
@@ -192,6 +204,8 @@ def score_pass(drafts: List[Dict[str, Any]], packets: Optional[Dict[str, List[Di
     verdicts = verify_matrix(writers, ids, M, packets or {}, value_key)
     broken = {w: [cid for cid in ids if verdicts[w][cid]["verdict"] in ("MISMATCH", "MISSING")] for w in writers}
     unchecked = {w: [cid for cid in ids if verdicts[w][cid]["verdict"] == "UNCHECKED"] for w in writers}
+    # no recompute was asked for: nothing fell short, and nothing passed either, so agreement there is not convergence
+    no_packet = {w: [cid for cid in ids if verdicts[w][cid]["verdict"] == "NO_PACKET"] for w in writers}
     clean = [w for w in writers if not broken[w] and not unchecked[w]]
     norms = spec.get("row_norms") or [0.0] * len(writers)
     center = min(clean, key=lambda w: norms[writers.index(w)]) if clean else None
@@ -203,7 +217,7 @@ def score_pass(drafts: List[Dict[str, Any]], packets: Optional[Dict[str, List[Di
             if (max(col) - min(col)) / abs(ref) > 1e-6:
                 divergent[cid] = sorted(col)
     status = "CONVERGED" if (spec["spread"] <= SPREAD_TOL and clean and not any(broken.values())
-                             and not any(unchecked.values())) else \
+                             and not any(unchecked.values()) and not any(no_packet.values())) else \
              ("UNDERDETERMINED" if (spec["top_axis_share"] is not None and spec["top_axis_share"] < FLAT_SHARE
                                     and spec["spread"] > SPREAD_TOL) else "OPEN")
     nw = narrow_way(writers, ids, M, verdicts)
@@ -214,17 +228,25 @@ def score_pass(drafts: List[Dict[str, Any]], packets: Optional[Dict[str, List[Di
             f"the band, across {n_narrowed} of {len(ids)} claims narrowed; status {status}")
     energy = sum(c.get("energy", 0.0) for c in nw.values())
     read += f"; energy {energy:.3g}"
+    n_none = sum(len(v) for v in no_packet.values())
+    if n_none:
+        read += f"; {n_none} stated value{'s' if n_none != 1 else ''} had no recompute, so the pass cannot converge"
     report = {"status": status, "read": read, "energy": energy, "writers": writers, "claim_ids": ids, "matrix": M, "spectrum": spec,
               "verdicts": verdicts, "broken": broken, "broken_total": sum(len(v) for v in broken.values()),
               "unchecked": unchecked, "unchecked_total": sum(len(v) for v in unchecked.values()),
+              "no_packet": no_packet, "no_packet_total": n_none,
               "narrow_way": nw,
               "clean_writers": clean, "center": center, "divergent": divergent,
-              "means": {"status": "CONVERGED: spread at tolerance and every writer passes every recompute; "
+              "means": {"status": "CONVERGED: spread at tolerance and every claim of every writer recomputed and "
+                                  "passed; agreement on a claim with no recompute never converges. "
                                   "UNDERDETERMINED: real spread with no dominant axis — the spec is ambiguous, "
-                                  "do not average; OPEN: a dominant disagreement axis, or broken or unchecked "
-                                  "claims, remain",
-                        "unchecked": "claims whose recompute was refused, errored or incomplete: nothing passed, and "
-                                     "nothing was proved false",
+                                  "do not average; OPEN: a dominant disagreement axis, or broken, unchecked or "
+                                  "unrecomputed claims, remain",
+                        "unchecked": "claims whose recompute was refused, errored or incomplete, or whose packet never "
+                                     "takes the writer's value: nothing passed, and nothing was proved false",
+                        "no_packet": "claims with no recompute packet: nothing was checked, so they keep the pass OPEN",
+                        "clean_writers": "writers with no broken and no unchecked claim; a claim with no packet does "
+                                         "not count against them, and it does not count for them",
                         "center": "the clean draft nearest the centroid — never an average of drafts",
                         "narrow_way": "per claim: the band the recompute names, the values it eliminated and by how "
                                       "much, the values that survived, and the bracket [min, max] of the survivors "

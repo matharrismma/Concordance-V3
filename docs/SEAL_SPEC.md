@@ -33,6 +33,11 @@ TAMPERED-OR-WRONG with both hashes shown.
 The numbers that were checked are not in the record: `data.spec_hash` is the SHA-256 of the packet's canonical JSON, and the
 packet itself is filed beside the seal (`cas/specs/<spec_hash>.json`), where the receipt page reads it.
 
+**Nothing personal.** The claim text is redacted on its way into a record. A packet whose step id, `uses` entry or field
+name holds anything the redactor knows (an email address, a US SSN, a card number, an IP address, a URL), or whose string
+values hold an email address or a US SSN, is checked and not sealed: the reply carries the verdict, `seal: null` and a
+`seal_error` naming where (never the value), and neither the packet nor a record is stored (`receipts.personal_data`).
+
 Two more things the record does not hold. **No time:** when it was sealed is in the ledger entry that points to it, so the
 same check gives the same hash on any day. **No engine version:** a later release that words a `detail` differently gives
 the same claim another hash, and both records stand.

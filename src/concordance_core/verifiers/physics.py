@@ -295,6 +295,9 @@ def verify_newtons_second_law(spec: Dict[str, Any]) -> VerifierResult:
         mf, af, Ff = float(m), float(a), float(F_claimed)
     except (TypeError, ValueError):
         return error(name, "mass_kg, acceleration_m_per_s2, and claimed_force_N must be numeric")
+    if not mf > 0:                                    # THE FORMULA'S RANGE: a body has mass (2026-12-11: −2 kg held)
+        return outside_range(name, f"the mass {mf:g} kg is not positive, and F = m × a is a law of bodies with mass",
+                             {"mass_kg": mf, "acceleration_m_per_s2": af, "claimed_force_N": Ff}, formula="F = m × a")
     actual_F = mf * af
     rel_tol = clamp_tol(spec, "rel_tol", 1e-3)
     abs_tol = clamp_tol(spec, "abs_tol", 1e-6)
@@ -332,6 +335,10 @@ def verify_kinetic_energy_basic(spec: Dict[str, Any]) -> VerifierResult:
         mf, vf, Kf = float(m), float(v), float(KE_claimed)
     except (TypeError, ValueError):
         return error(name, "mass_kg, velocity_m_per_s, claimed_kinetic_energy_J must be numeric")
+    if not mf > 0:
+        return outside_range(name, f"the mass {mf:g} kg is not positive, and KE = ½ m v² is the energy of a body with "
+                                   f"mass", {"mass_kg": mf, "velocity_m_per_s": vf, "claimed_kinetic_energy_J": Kf},
+                             formula="KE = ½ m v²")
     if abs(vf) >= _SPEED_OF_LIGHT_M_PER_S:            # THE FORMULA'S RANGE (verifiers.base.outside_range)
         return outside_range(name, f"the speed {vf:,.6g} m/s is at or past the speed of light, which no body with "
                                    f"mass reaches", {"mass_kg": mf, "velocity_m_per_s": vf,

@@ -33,6 +33,7 @@ MADE_BY = frozenset({"band", "bound", "merge_checks"})
 
 # Every consumer, by file, function and name. A new one fails until someone reads it and lists it here.
 CONSUMERS: Set[str] = {
+    "__init__.py:run_for_domain:r",        # a confirmation from a packet with a number not finite becomes an error; else as it came
     "approximation.py:verify_get_close:b",
     "archaeology.py:verify_radiocarbon:first",  # the decay reading (or the one named): an ERROR returns as it came
     "archaeology.py:verify_radiocarbon:second", # the conventional reading: likewise

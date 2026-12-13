@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from . import notary as _notary
 from .config import EngineConfig
 from .derivation import use_cells
+from .validate import reply_json
 from .mcp import server as _mcp
 from .mcp.http import handle_http as _mcp_http
 
@@ -41,7 +42,7 @@ _CONFIG = EngineConfig()
 
 
 def _json(status: int, obj: Any) -> Tuple[int, Dict[str, str], bytes]:
-    return status, {"Content-Type": "application/json; charset=utf-8"}, json.dumps(obj, ensure_ascii=False, default=str).encode()
+    return status, {"Content-Type": "application/json; charset=utf-8"}, reply_json(obj).encode()
 
 
 def _provenance_html(rec: Dict[str, Any]) -> str:

@@ -74,6 +74,12 @@ def verify_lp_feasibility(spec: Dict[str, Any]) -> VerifierResult:
         values = {k: float(v) for k, v in var_vals.items()}
     except (TypeError, ValueError) as exc:
         return error(name, f"variable_values contains non-numeric entry: {exc}")
+    # a constraint on a variable with no stated value was read as if it were 0 (2026-12-11), so a point could be called
+    # feasible on a value nobody gave
+    unvalued = sorted({str(v) for c in constrs if isinstance(c, dict) for v in (c.get("lhs_coeffs") or {})} - set(values))
+    if unvalued:
+        return error(name, f"the constraints name {', '.join(unvalued[:8])}, which variable_values gives no value; "
+                           "state every variable the constraints use")
 
     for i, c in enumerate(constrs):
         lhs_coeffs = c.get("lhs_coeffs", {})
@@ -126,9 +132,9 @@ def _topological_sort(tasks: List[Dict[str, Any]]) -> Optional[List[str]]:
 
     For each dependency (``tid`` depends on ``dep``) we add the edge dep -> tid,
     so ``dep`` is scheduled before ``tid`` and ``tid`` carries one unit of
-    in-degree. A dependency that names no known task is ignored here, matching
-    the earliest-finish pass which treats an unknown predecessor as finishing at
-    time 0 — so a dangling reference can never be mistaken for a cycle.
+    in-degree. verify_critical_path refuses a dependency that names no known task
+    before this runs; one that reaches here anyway is skipped, so a dangling
+    reference can never be mistaken for a cycle.
     """
     ids = {t["id"] for t in tasks}
     in_degree: Dict[str, int] = {tid: 0 for tid in ids}
@@ -175,11 +181,22 @@ def verify_critical_path(spec: Dict[str, Any]) -> VerifierResult:
         dur = t.get("duration")
         if tid is None or dur is None:
             return error(name, f"each task must have 'id' and 'duration'; got {t!r}")
+        if str(tid) in task_index:
+            # the second task of one id replaced the first without a word (2026-12-11)
+            return error(name, f"task id {str(tid)!r} is used twice; each task needs its own id")
         try:
             task_index[str(tid)] = {"id": str(tid), "duration": float(dur),
                                     "depends_on": [str(d) for d in (t.get("depends_on") or [])]}
         except (TypeError, ValueError) as exc:
             return error(name, f"task {tid!r} duration is non-numeric: {exc}")
+        if not task_index[str(tid)]["duration"] >= 0:
+            return error(name, f"task {tid!r} has duration {dur!r}; a duration is a finite number of at least 0")
+    # a prerequisite that names no task was read as finishing at time 0 (2026-12-11): the schedule it priced is not the
+    # one the caller meant, so it is refused and named
+    missing = sorted({d for t in task_index.values() for d in t["depends_on"] if d not in task_index})
+    if missing:
+        return error(name, f"depends_on names {', '.join(repr(m) for m in missing[:8])}, which is no task here; "
+                           "list every prerequisite as a task")
 
     order = _topological_sort(list(task_index.values()))
     if order is None:

@@ -27,7 +27,8 @@ def test_document_title_text_labels_stripped_in_root(tmp_path, monkeypatch):
     doc = {"title": f"memo for {EMAIL}", "text": "call 10.0.0.7",
            "steps": [{"id": "p", "label": f"P&I ({EMAIL})", "domain": "real_estate", "spec": RE}]}
     r = S._call_tool("verify", {"document": doc}, EngineConfig())
-    assert r["verdict"] == "HOLDS" and r["title"] == f"memo for {EMAIL}"
+    # the step holds; "call 10.0.0.7" is prose of its own that nothing checked, so the document is PARTIAL (2026-12-11)
+    assert r["verdict"] == "PARTIAL" and r["title"] == f"memo for {EMAIL}"
     assert r["context"]["held_placeholders"] == 2
     rec = cas.fetch(r["root"])
     assert EMAIL not in str(rec) and "10.0.0.7" not in str(cas.fetch_spec(rec["text_hash"]))

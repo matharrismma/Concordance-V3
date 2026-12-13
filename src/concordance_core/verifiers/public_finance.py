@@ -40,7 +40,7 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List
 
-from .base import band, merge_checks, VerifierResult, na, confirm, error, clamp_tol
+from .base import band, merge_checks, VerifierResult, na, confirm, error, clamp_tol, outside_range
 from .base import dispatch
 from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
 
@@ -185,7 +185,17 @@ def verify_abatement_schedule(spec: Dict[str, Any]) -> VerifierResult:
     floor = 0.0 if floor is None else floor
     if len(full) < years or years <= 0 or not (0 <= start <= 1) or not (0 <= floor <= start):
         return error(name, "need full_tax_by_year for every abatement year; 0 ≤ floor ≤ start ≤ 1")
+    if any(f < 0 for f in full[:years]):
+        return outside_range(name, "a full tax is never negative", {"full_tax_by_year": full[:years]},
+                             formula="abated_y = full_y · share_y")
     shares = abated_shares(start, step, floor, years)
+    if max(shares) > 1:
+        # a negative step raises the share each year; past 1 the abatement exceeds the tax and the payment goes
+        # negative (2026-12-11: 120% in year 5 held)
+        y = next(i for i, s in enumerate(shares) if s > 1) + 1
+        return outside_range(name, f"the abated share reaches {max(shares):.4g} in year {y}, and an abatement is at "
+                                   f"most the whole tax", {"abated_share_by_year": shares},
+                             formula="share_y = max(floor, start − step·(y−1)), at most 1")
     abated = [full[i] * shares[i] for i in range(years)]
     pilot = [full[i] - abated[i] for i in range(years)]
     data = {"abated_share_by_year": shares, "abated_by_year": abated, "pilot_by_year": pilot,
