@@ -92,13 +92,13 @@ def test_the_sun_and_the_window():
     # a caller may narrow the window, never widen it
     assert _sep("2026-12-12", ["sun", "jupiter"], claimed_separation_deg=[100, 130],
                 date_tolerance_days=9).data["window_days"] == 1.25
-    assert "not_checked" in r.data and "Moon" in r.data["not_checked"]
+    assert "not_checked" in r.data and "dark sky" in r.data["not_checked"]
 
 
 @pytest.mark.parametrize("bodies,claim,why", [
     (["jupiter"], {"claimed_within_deg": 1}, "two names"),
     (["jupiter", "jupiter"], {"claimed_within_deg": 1}, "twice"),
-    (["jupiter", "moon"], {"claimed_within_deg": 1}, "not a body"),
+    (["jupiter", "pluto"], {"claimed_within_deg": 1}, "not a body"),
     (["jupiter", "earth"], {"claimed_within_deg": 1}, "not a body"),
     ("jupiter, saturn", {"claimed_within_deg": 1}, "two names"),
     (["jupiter", 5], {"claimed_within_deg": 1}, "two names"),

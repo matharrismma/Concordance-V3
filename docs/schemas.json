@@ -6529,6 +6529,7 @@
     "claimed_most_deg",
     "claimed_separation_deg",
     "claimed_within_deg",
+    "clock_hours",
     "counterexample",
     "date_tolerance_days",
     "farthest",
@@ -6536,6 +6537,7 @@
     "held_at",
     "iso_date",
     "method",
+    "moon",
     "nearest",
     "not_checked",
     "reach_deg",
@@ -6723,6 +6725,15 @@
         "object"
        ]
       },
+      "clock_hours": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "event": {
        "type": [
         "number",
@@ -6857,6 +6868,7 @@
     "claimed_orbital_period_s": "s",
     "claimed_separation_deg": "deg",
     "claimed_within_deg": "deg",
+    "clock_hours": "h",
     "orbit_central_mass_kg": "kg",
     "orbit_semi_major_m": "m",
     "tz_offset_hours": "h"

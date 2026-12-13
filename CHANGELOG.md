@@ -5,6 +5,12 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The Moon among the stars (2026-12-13): `ephemeris.separation` reads `"moon"`, seen from `lat`/`lon` (its parallax
+  worked out; within 29" of JPL Horizons from Babylon and Cape Town) or from Earth's centre with the parallax in the
+  reach, and `clock_hours` narrows any pair's window to hours on the date's own clock. Two stars join: Zavijava
+  (β Virginis) and Zubeneschamali (β Librae). VAT 4956's lunar lines below β Librae and the Pleiades hold in 568/567 BC
+  and are refuted 20 years earlier; its line at β Virginis fits neither (MEASURED.md, measurement 10). Benchmark
+  v2.9.0: 1,900 cases.
 - Whether the new crescent could be seen on an evening at a place (2026-12-12): `ephemeris.crescent`.
   `{"iso_date": "1860-01-23", "lat": 38.0, "lon": 23.7, "claimed_crescent_visible": false}` holds (Athens, q -0.48);
   the same claimed seen is refuted. Yallop's q at the best time, from the Moon of ELP 2000-82B (194 terms, its tidal
