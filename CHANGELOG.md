@@ -5,6 +5,13 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The trace (2026-12-13): `tools/trace.py` reads a verdict back to the source bytes it rests on, and changed bytes
+  forward to the verdicts. `domain D` lists the files a verdict in D rests on, each with its sha256, and the
+  fingerprint they hash to: the same files, in the same order, that key a remembered verdict (`bucket.py`), so the
+  list can be re-hashed by hand. `file PATH...` and `since REF` name every domain whose verdicts rest on changed
+  files; a file every domain rests on is said once. `remembered` reads each remembered verdict against today's bytes
+  and counts those made by code that has since changed. It reads only. What it does not reach is said in the tool: a
+  host's library, and the printed source behind a table, which a verifier still names by label and not by hash.
 - The Moon among the stars (2026-12-13): `ephemeris.separation` reads `"moon"`, seen from `lat`/`lon` (its parallax
   worked out; within 29" of JPL Horizons from Babylon and Cape Town) or from Earth's centre with the parallax in the
   reach, and `clock_hours` narrows any pair's window to hours on the date's own clock. Two stars join: Zavijava
