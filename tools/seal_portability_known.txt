@@ -34,6 +34,8 @@ lighthouse:3937fc722441:statistics:correct#32c601c26369  # the 95% interval's no
 lighthouse:4bf6a769bd01:statistics:incorrect#0ba605dd7b3e  # the 95% interval's normal quantile through the C maths library
 check:photonics.grating_angle:false#175f3bf2c292  # grating angle d sin(theta) = m lambda through math.asin (macOS)
 check:photonics.grating_angle:true#1de24300bd35  # grating angle d sin(theta) = m lambda through math.asin (macOS)
+check:ephemeris.separation:false#803283d1eb68  # the angle between two bodies on the sky through math.sin, cos, atan2 and acos (CI 2026-12-12, PR #18)
+check:ephemeris.separation:false#9cb3092c7dea  # the angle between two bodies on the sky through math.sin, cos, atan2 and acos (CI 2026-12-12, PR #18)
 lighthouse:BM-00001:statistics:correct#73ca431bee53  # the p-value through scipy's distribution functions (C maths library)
 lighthouse:BM-00002:statistics:incorrect#7a56001bb8aa  # the p-value through scipy's distribution functions (C maths library)
 lighthouse:BM-00003:statistics:correct#c8d4cfec5f8c  # the p-value through scipy's distribution functions (C maths library)
