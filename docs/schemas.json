@@ -527,6 +527,30 @@
  "archaeology": {
   "artifact_key": "ARCH_VERIFY",
   "checks": {
+   "calibration": [
+    "claimed",
+    "claimed_at_least_percent",
+    "claimed_at_most_percent",
+    "claimed_percent",
+    "claimed_range",
+    "claimed_range_cal_bp",
+    "counterexample",
+    "curve",
+    "curve_sha256",
+    "formula",
+    "g",
+    "intcal20",
+    "not_checked",
+    "percent",
+    "radiocarbon_age_bp",
+    "radiocarbon_sigma_years",
+    "ranges",
+    "recomputed",
+    "recomputed_ranges",
+    "rounding_years",
+    "share_percent",
+    "what"
+   ],
    "half_lives_elapsed": [
     "claimed",
     "claimed_half_lives",
@@ -537,14 +561,24 @@
     "shared_law"
    ],
    "radiocarbon": [
+    "CONFIRMED",
+    "ERROR",
     "age_years",
+    "both",
     "claimed_age_years",
     "claimed_years",
+    "convention",
+    "conventional",
+    "conventional_age_bp",
+    "decay",
+    "decay_age_years",
     "formula",
     "fraction",
     "fraction_remaining",
+    "g",
     "half_life_years",
     "half_life_yr",
+    "not_checked",
     "shared_law",
     "tolerance_relative",
     "yr"
@@ -602,7 +636,8 @@
   "named_checks": [
    "archaeology.radiocarbon",
    "archaeology.radiometric",
-   "archaeology.half_lives_elapsed"
+   "archaeology.half_lives_elapsed",
+   "archaeology.calibration"
   ],
   "packet": {
    "properties": {
@@ -628,6 +663,33 @@
        ]
       },
       "claimed_half_lives": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_range": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "convention": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "curve": {
        "type": [
         "number",
         "string",
@@ -671,6 +733,24 @@
         "array",
         "object"
        ]
+      },
+      "radiocarbon_age_bp": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "radiocarbon_sigma_years": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
       }
      },
      "type": "object"
@@ -689,7 +769,8 @@
    },
    "reads": {
     "claimed_age_years": "yr",
-    "half_life_years": "yr"
+    "half_life_years": "yr",
+    "radiocarbon_sigma_years": "yr"
    }
   }
  },
@@ -1911,8 +1992,9 @@
   "artifact_key": "CAL_VERIFY",
   "checks": {
    "day_of_week": [
-    "Z",
     "actual",
+    "calendar",
+    "calendar_note",
     "claimed",
     "claimed_day_of_week",
     "date",
@@ -1940,7 +2022,11 @@
     "parsed"
    ],
    "leap_year": [
+    "Gregorian",
+    "Julian",
     "actual_leap",
+    "calendar",
+    "calendar_note",
     "claimed_is_leap_year",
     "claimed_leap",
     "rule",
@@ -1963,7 +2049,7 @@
    ]
   },
   "domain": "calendar_time",
-  "example": "{\n      \"year\": 2024,\n      \"claimed_leap\": true,\n\n      \"iso8601_string\": \"2026-05-02T15:30:00Z\",\n      \"claimed_iso8601_valid\": true,\n\n      \"date_iso\": \"2026-05-02\",\n      \"claimed_day_of_week\": \"Saturday\",\n\n      \"start_iso\": \"2026-05-02T00:00:00Z\",\n      \"duration_seconds\": 86400,\n      \"claimed_end_iso\": \"2026-05-03T00:00:00Z\",\n    }",
+  "example": "{\n      \"year\": 2024,\n      \"claimed_leap\": true,\n\n      \"iso8601_string\": \"2026-05-02T15:30:00Z\",\n      \"claimed_iso8601_valid\": true,\n\n      \"date_iso\": \"2026-05-02\",\n      \"claimed_day_of_week\": \"Saturday\",\n      \"calendar\": \"julian\",            # optional, for leap_year and day_of_week\n\n      \"start_iso\": \"2026-05-02T00:00:00Z\",\n      \"duration_seconds\": 86400,\n      \"claimed_end_iso\": \"2026-05-03T00:00:00Z\",\n    }",
   "laws": {},
   "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a check fires when its trigger fields are present (see the module's run()). `laws` is the shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what the claim sets); `units` is the unit each field reads and each output hands on, as a bind between steps reads them. Both are read from the checks; a check not listed says nothing",
   "named_checks": [
@@ -1978,6 +2064,15 @@
      "additionalProperties": true,
      "properties": {
       "at_iso": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "calendar": {
        "type": [
         "number",
         "string",
@@ -6322,6 +6417,69 @@
  "ephemeris": {
   "artifact_key": "EPH_VERIFY",
   "checks": {
+   "crescent": [
+    "arcl_deg",
+    "arcv_deg",
+    "calendar",
+    "claimed",
+    "claimed_crescent_visible",
+    "could",
+    "counterexample",
+    "delta_t_error_minutes",
+    "delta_t_step",
+    "g",
+    "iso_date",
+    "lag_minutes",
+    "lat",
+    "lon",
+    "method",
+    "not_checked",
+    "outside",
+    "q",
+    "q_least",
+    "q_most",
+    "reach_q",
+    "recomputed",
+    "seen",
+    "sunset_ut",
+    "what",
+    "width_arcmin",
+    "year",
+    "zone"
+   ],
+   "eclipse": [
+    "CONFIRMED",
+    "ERROR",
+    "abs_gamma",
+    "calendar",
+    "claimed",
+    "claimed_eclipse",
+    "counterexample",
+    "d",
+    "date_tolerance_days",
+    "days_from_noon_of_the_date",
+    "eclipses_nearest_the_date",
+    "g",
+    "gamma",
+    "greatest_eclipse_ut",
+    "iso_date",
+    "jde",
+    "kind",
+    "lunar",
+    "max",
+    "method",
+    "nearest",
+    "none",
+    "not_checked",
+    "recomputed",
+    "solar",
+    "tz_offset_hours",
+    "u",
+    "ut",
+    "what",
+    "window_days",
+    "year"
+   ],
    "equinox_solstice": [
     "_",
     "actual_iso",
@@ -6335,14 +6493,17 @@
    ],
    "julian_day": [
     "actual_julian_day",
+    "calendar",
     "claimed_julian_day",
     "diff",
     "iso_date",
     "julian_day",
-    "source"
+    "source",
+    "year"
    ],
    "moon_phase": [
     "_",
+    "calendar",
     "claimed_moon_phase",
     "claimed_phase",
     "distance_days",
@@ -6351,13 +6512,42 @@
     "phase_center_days",
     "phase_tolerance_days",
     "source",
-    "tolerance_days"
+    "tolerance_days",
+    "year"
    ],
    "orbital_period": [
     "claimed_orbital_period_s",
     "formula",
     "orbit_central_mass_kg",
     "orbit_semi_major_m"
+   ],
+   "separation": [
+    "bodies",
+    "calendar",
+    "claimed",
+    "claimed_least_deg",
+    "claimed_most_deg",
+    "claimed_separation_deg",
+    "claimed_within_deg",
+    "clock_hours",
+    "counterexample",
+    "date_tolerance_days",
+    "farthest",
+    "g",
+    "held_at",
+    "iso_date",
+    "method",
+    "moon",
+    "nearest",
+    "not_checked",
+    "reach_deg",
+    "recomputed",
+    "separation_deg",
+    "tz_offset_hours",
+    "ut",
+    "what",
+    "window_days",
+    "year"
    ],
    "sky_coincidence": [
     "_",
@@ -6406,6 +6596,9 @@
   "named_checks": [
    "ephemeris.julian_day",
    "ephemeris.moon_phase",
+   "ephemeris.eclipse",
+   "ephemeris.separation",
+   "ephemeris.crescent",
    "ephemeris.equinox_solstice",
    "ephemeris.sunrise_sunset",
    "ephemeris.sky_coincidence"
@@ -6415,6 +6608,42 @@
     "EPH_VERIFY": {
      "additionalProperties": true,
      "properties": {
+      "bodies": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "calendar": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_crescent_visible": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_eclipse": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "claimed_event_iso": {
        "type": [
         "number",
@@ -6451,6 +6680,15 @@
         "object"
        ]
       },
+      "claimed_separation_deg": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "claimed_share": {
        "type": [
         "number",
@@ -6470,6 +6708,24 @@
        ]
       },
       "claimed_sunset_hour": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_within_deg": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "clock_hours": {
        "type": [
         "number",
         "string",
@@ -6524,6 +6780,15 @@
        ]
       },
       "orbit_semi_major_m": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "q": {
        "type": [
         "number",
         "string",
@@ -6601,6 +6866,9 @@
    },
    "reads": {
     "claimed_orbital_period_s": "s",
+    "claimed_separation_deg": "deg",
+    "claimed_within_deg": "deg",
+    "clock_hours": "h",
     "orbit_central_mass_kg": "kg",
     "orbit_semi_major_m": "m",
     "tz_offset_hours": "h"
@@ -9197,7 +9465,7 @@
    ]
   },
   "domain": "history_chronology",
-  "example": "{\n      # year elapsed arithmetic\n      \"from_year\": -44, \"to_year\": 1453, \"claimed_elapsed_years\": 1497,\n\n      # century assignment (CE only)\n      \"year_CE\": 1776, \"claimed_century\": 18,\n\n      # era classification\n      \"year\": -44, \"claimed_era\": \"BCE\",\n\n      # elapsed from a BCE year to a CE year (no year 0 helper)\n      \"from_BCE\": 44, \"to_CE\": 1453, \"claimed_elapsed\": 1496,\n\n      # decade assignment\n      \"year_CE\": 1985, \"claimed_decade_start\": 1980,\n    }",
+  "example": "{\n      # year elapsed arithmetic\n      \"from_year\": -44, \"to_year\": 1453, \"claimed_elapsed_years\": 1496,\n\n      # century assignment (CE only)\n      \"year_CE\": 1776, \"claimed_century\": 18,\n\n      # era classification\n      \"year\": -44, \"claimed_era\": \"BCE\",\n\n      # elapsed from a BCE year to a CE year (no year 0 helper)\n      \"from_BCE\": 44, \"to_CE\": 1453, \"claimed_elapsed\": 1496,\n\n      # decade assignment\n      \"year_CE\": 1985, \"claimed_decade_start\": 1980,\n    }",
   "laws": {},
   "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a check fires when its trigger fields are present (see the module's run()). `laws` is the shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what the claim sets); `units` is the unit each field reads and each output hands on, as a bind between steps reads them. Both are read from the checks; a check not listed says nothing",
   "named_checks": [],
@@ -19156,6 +19424,8 @@
     "claimed_unit_normalized",
     "claimed_value",
     "claimed_value_in_unit",
+    "codata",
+    "codata_2018_value",
     "constant",
     "converted_from",
     "diff",
@@ -19202,6 +19472,15 @@
        ]
       },
       "claimed_value": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "codata": {
        "type": [
         "number",
         "string",

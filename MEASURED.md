@@ -10,7 +10,7 @@
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
 | suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
-| benchmark | v1.0.0: 60 cases, 3 modes | v2.3.0: **1,858 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 844 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
+| benchmark | v1.0.0: 60 cases, 3 modes | v2.9.0: **1,900 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 886 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
 | misnamed packet field | silent NOT_APPLICABLE | SCHEMA_ERROR naming field + nearest valid name | named |
@@ -50,20 +50,20 @@ Tests skipped from v2 are listed in tests/SKIPPED_FROM_V2.txt (all org-module te
 
 ## Halting and order-freedom of the derivation closure (2026-11-02, at 94b55dd)
 
-The benchmark's 1,858 cases are single steps, so the closure that composes steps is measured on the derivation
+The benchmark's 1,900 cases are single steps, so the closure that composes steps is measured on the derivation
 tier, `tests/fixtures/derivation_tier.py`: every listing of two or more steps, or a cycle, that the tests hand to
 `verify_derivation`, each as its source writes it. One more, a body whose test stubs the verifier, is excluded
 and not measured. Both tools force the memo off, keep every store in a temporary directory, warm the verifiers
 first and measure one derivation at a time. `tests/test_measured_derivations.py` computes every number below
-again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.3.0
-(2026-12-07, 1,858 cases, up from v2.2.0's 1,796): only its count moved, and the tier reads as it did.
+again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.9.0
+(2026-12-13, 1,900 cases, up from v2.8.0's 1,896): only its count moved, and the tier reads as it did.
 
 **Measurement 1, how the closure halts:** `PYTHONPATH=src python tools/halt_telemetry.py --json halt.json`
 
 | halting | benchmark | tier |
 |---|---|---|
-| derivations | 1,858 | 63 |
-| by halt.passes | 2: 1,858 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
+| derivations | 1,900 | 63 |
+| by halt.passes | 2: 1,900 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
 | cap fired | 0 | 0 |
 | INCOMPLETE | 1 | 15 |
 | SYSTEM_ERROR | 2 | 2 |
@@ -190,7 +190,7 @@ orders, because Kahn's algorithm leaves both steps and they keep their listed or
 is called more often than the trail has steps carrying it whose verifier ran.
 
 **What it means.** The population is the tier's test fixtures, several listed in reverse on purpose, not callers'
-traffic. The benchmark gains nothing: its 1,858 derivations are single steps, a single step has only one order, and
+traffic. The benchmark gains nothing: its 1,900 derivations are single steps, a single step has only one order, and
 each takes 2 passes (measurement 1). On this population the control reaches the floor, so no ranker, learned or
 not, could beat it: whatever fills `_evaluation_order` takes at least the floor. The one room this measurement shows
 for a ranker lies outside the tier, on a cycle like the one above. Whether to put a topological order into the
@@ -208,23 +208,23 @@ case as given: the verdict, each step's status, `broken_at`, `gap_at` and `error
 step's refutation check names and bands, and the read. It is an audit, never a vote: agreement under restatement
 never raises or lowers a verdict, and nothing in src/ reads it. As in measurements 1 to 3, the memo is off, every
 store is temporary, the verifiers are warmed and one derivation runs at a time. The numbers below are one fresh run
-of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.3.0
-(2026-12-07, 1,858 cases, up from 1,796): the cases audited, the restated runs, R1's benchmark column, every
+of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.9.0
+(2026-12-13, 1,900 cases, up from 1,896): the cases audited, the restated runs, R1's benchmark column, every
 declined count and the per-domain table below. That run changed nothing else this section quotes.
 `tests/test_measured_restatement_audit.py` computes every number below again from the tools and fails if one is
 stale.
 
-**What was audited.** 1,858 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
+**What was audited.** 1,900 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
 source asserts a verdict on, and on the derivation path where no source asserts one (57 derivation, 5 compose, 2 mcp,
-1 mcp-document, 2 audit). 2,227 restated runs were compared.
+1 mcp-document, 2 audit). 2,269 restated runs were compared.
 
 | restatement | applied, benchmark | applied, tier row-paths | declined |
 |---|---|---|---|
-| R1 key order | 1,858 | 61 | 6 |
-| R2 equality swap | 57 | 4 | 1,864 |
-| R3 whitespace between tokens | 115 | 4 | 1,806 |
-| R4 symbol rename | 62 | 1 | 1,862 |
-| R5 step-id rename | 0 | 65 | 1,860 |
+| R1 key order | 1,900 | 61 | 6 |
+| R2 equality swap | 57 | 4 | 1,906 |
+| R3 whitespace between tokens | 115 | 4 | 1,848 |
+| R4 symbol rename | 62 | 1 | 1,904 |
+| R5 step-id rename | 0 | 65 | 1,902 |
 
 **Every change.** None: 0 changes of any kind. Exit-1 changes first (a HOLDS/BROKEN flip, or a verdict that became
 HOLDS on a case labelled false or on a tier row whose source asserts a verdict other than HOLDS): 0, and KNOWN holds
@@ -251,12 +251,12 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | acoustics | 10 | 10 | 0 | 0 | 0 | 0 |
 | agriculture | 8 | 8 | 0 | 0 | 0 | 0 |
 | approximation | 3 | 3 | 0 | 0 | 0 | 0 |
-| archaeology | 8 | 8 | 0 | 0 | 0 | 0 |
+| archaeology | 16 | 16 | 0 | 0 | 0 | 0 |
 | architecture | 12 | 12 | 0 | 0 | 0 | 0 |
 | astronomy | 14 | 14 | 0 | 0 | 0 | 0 |
 | atomic | 12 | 12 | 0 | 0 | 0 | 0 |
 | biology | 17 | 17 | 0 | 0 | 0 | 0 |
-| calendar_time | 11 | 11 | 0 | 0 | 0 | 0 |
+| calendar_time | 17 | 17 | 0 | 0 | 0 | 0 |
 | chemistry | 183 | 183 | 0 | 0 | 0 | 0 |
 | chess | 4 | 4 | 0 | 0 | 0 | 0 |
 | combinatorics | 10 | 10 | 0 | 0 | 0 | 0 |
@@ -273,7 +273,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | electrochemistry | 10 | 10 | 0 | 0 | 0 | 0 |
 | elliptic_curves | 6 | 6 | 0 | 0 | 0 | 0 |
 | energy | 17 | 17 | 0 | 0 | 0 | 0 |
-| ephemeris | 12 | 12 | 0 | 0 | 0 | 0 |
+| ephemeris | 36 | 36 | 0 | 0 | 0 | 0 |
 | exercise_science | 10 | 10 | 0 | 0 | 0 | 0 |
 | finance | 10 | 10 | 0 | 0 | 0 | 0 |
 | formal_logic | 51 | 51 | 0 | 0 | 0 | 0 |
@@ -284,7 +284,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | geometry | 22 | 22 | 0 | 0 | 0 | 0 |
 | governance | 134 | 134 | 0 | 0 | 0 | 0 |
 | gue | 2 | 2 | 0 | 0 | 0 | 0 |
-| history_chronology | 11 | 11 | 0 | 0 | 0 | 0 |
+| history_chronology | 13 | 13 | 0 | 0 | 0 | 0 |
 | hydrology | 10 | 10 | 0 | 0 | 0 | 0 |
 | information_theory | 8 | 8 | 0 | 0 | 0 | 0 |
 | labor | 13 | 13 | 0 | 0 | 0 | 0 |
@@ -312,7 +312,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | philosophy | 10 | 10 | 0 | 0 | 0 | 0 |
 | photography | 10 | 10 | 0 | 0 | 0 | 0 |
 | photonics | 40 | 40 | 0 | 0 | 0 | 0 |
-| physical_constants | 5 | 5 | 0 | 0 | 0 | 0 |
+| physical_constants | 7 | 7 | 0 | 0 | 0 | 0 |
 | physics | 158 | 158 | 0 | 0 | 0 | 0 |
 | polynomial | 4 | 4 | 0 | 0 | 0 | 0 |
 | pressure_fighting | 3 | 3 | 0 | 0 | 0 | 0 |
@@ -802,3 +802,221 @@ own run: a sealed record that holds no bit a C maths library chose.
 - The growth: `PYTHONPATH=src python tests/fixtures/cell_probe.py growth`.
 - What a pool does, the notify and every rollback path, in the suite:
   `PYTHONPATH=src python -m pytest tests/test_cells.py tests/test_watchdog.py tests/test_install_rollback.py`.
+
+## The sky before AD 1, and its eclipses: measurement 6 (2026-12-12, on 1ac9688)
+
+`ephemeris` read no year before AD 1: `-0762-06-15` was an ERROR, though `_julian_day` already counts the Julian
+calendar back to 4713 BC. And it checked a moon's phase, never an eclipse: a new moon that darkened nothing read the
+same as one that darkened the sun. Now a date may carry a signed, astronomical year (0000 is 1 BC, -0762 is 763 BC),
+read by `julian_day`, `moon_phase` and the new `ephemeris.eclipse`; every other check refuses such a year, since none
+was measured there. A date is a day of its own calendar: Julian before 1582-10-15, so 1500-02-29 is a day and
+1582-10-10 never happened.
+
+`ephemeris.eclipse` is Meeus, *Astronomical Algorithms* (2nd ed.), ch. 49 and 54: for the new (or full) moon nearest
+the date, the time of greatest eclipse, gamma (the shadow axis's least distance from Earth's centre) and u (the umbral
+cone's radius), and from them the kind. ΔT, to turn its Terrestrial Time into UT, is the long-term parabola of Morrison
+and Stephenson (2004), -20 + 32u² s. It was measured against NASA's Five Millennium Canon (Espenak and Meeus), 347
+eclipses read from its catalog pages for -1999 to -1990, -1378 to -1372, -1226 to -1218, -765 to -755, -588 to -580,
+2001 to 2030 and 2990 to 3000 (`tests/fixtures/nasa_eclipses.csv`; `PYTHONPATH=src python tools/eclipse_canon.py`):
+
+| measured against the canon | worst |
+|---|---|
+| gamma | within 0.0073 (347 eclipses) |
+| time of greatest eclipse | within 5.0 min |
+| u, against the u the canon's magnitude implies | within 0.0004 (131 central solar eclipses) |
+| ΔT parabola, against the canon's ΔT | within 3.4 min |
+
+The check decides only where that error cannot carry the claim across an edge: gamma is read at ±0.015 and u at ±0.001
+(about twice the worst), on a grid of 81 points, and a claim that does not read the same at all of them is
+NOT_APPLICABLE, "too near to decide". The date's window is 1.25 days from noon UT (the date as kept on any clock on
+Earth, with the eclipse's own hours), or 0.625 day from noon of the clock sent as `tz_offset_hours`; a time within two
+hours of that edge is not decided either. Where on Earth the eclipse was seen is not checked, and the receipt says so.
+
+| claims read through the check | CONFIRMED | MISMATCH | NOT_APPLICABLE |
+|---|---|---|---|
+| each eclipse by its body and by its kind, at its UT date (704 true claims) | 670 | **0** | 34 |
+| each eclipse by every other kind (887 false claims; a hybrid holds as total or annular) | **0** | 867 | 20 |
+| each new or full moon of the windows the canon lists in full that had no eclipse (1,494) | **0** | 1,490 | 4 |
+
+The 1,841 new and full moons of those windows hold every eclipse the canon lists and no other: before the margins, the
+point values missed one, the penumbral eclipse of 2027-07-18 (magnitude 0.0014), which now reads NOT_APPLICABLE.
+
+`moon_phase` counted its mean lunations in UT, from a 2000 epoch, at a constant month, and so drifted with ΔT and with
+Meeus's T² term: at -1999 the mean moon sat 1.02 days off the true one at the canon's eclipses, which with a noon reading
+could carry a true claim past its 1.5-day tolerance. It counts in Terrestrial Time with the T² term now: worst 0.75 day
+in every 500 years from -1999 to 3000, and the new or full moon of each of the 347 eclipses reads CONFIRMED. A modern
+date moves by about a thousandth of a day (2024-01-26: 0.0013 d; year 1000: 0.009 d).
+
+## Planets and bright stars on a date: measurement 7 (2026-12-12, on 33e4e87)
+
+`ephemeris.separation` says how near two of the sky's bodies stood on a date: the Sun, the planets Mercury to Neptune,
+and six bright stars near the ecliptic (Alcyone, Aldebaran, Pollux, Regulus, Spica, Antares). The claim is a span of
+degrees (`claimed_within_deg`, or `claimed_separation_deg` as [least, most]) the two stood within at some moment of
+the date. The Moon was not read: its theory was a table this core did not hold (measurement 9
+adds it, for the first crescent, and measurement 10 to this check).
+
+The planets are Standish and Williams (1992), JPL's approximate elements for 3000 BC to 3000 AD (Table 2a, with
+Table 2b's terms for Jupiter to Neptune), read 2026-12-12 at https://ssd.jpl.nasa.gov/planets/approx_pos.html: a place
+in the J2000 frame, the planet where its light left it. JPL states each planet's largest heliocentric error; the check
+turns those into an angle from Earth at each moment (each body's error times its distance from the Sun, and its
+distance error, over its distance from Earth, Earth's own added) and takes half again. The stars are Hipparcos, the
+new reduction (van Leeuwen 2007, VizieR I/311/hip2), carried from J1991.25 by their proper motions; each is given
+0.01°. UT becomes TT by the ΔT parabola the eclipse check uses.
+
+It was measured against JPL Horizons (DE441): astrometric places from Earth's centre at 400 instants drawn at random
+from -1999 to 3000 (`tests/fixtures/horizons_planets.csv`; `PYTHONPATH=src python tools/planet_positions.py`):
+
+| body | worst error | share of JPL's stated error |
+|---|---|---|
+| Sun | 44" | 0.72 |
+| Mercury | 57" | 0.61 |
+| Venus | 277" | 0.82 |
+| Mars | 361" | 0.92 |
+| Jupiter | 667" | 0.76 |
+| Saturn | 1,565" | 0.94 |
+| Uranus | 1,392" | 0.56 |
+| Neptune | 541" | 0.91 |
+
+Every one of the 3,200 places sat inside JPL's stated error, and every one of the 11,200 angles between two bodies
+inside the reach the check gives it; the worst used 0.60 of it. A first read of 73 other instants, kept apart, gave the
+same: none outside, the worst 0.59 of its reach.
+
+The reach is wide for the outer planets: about 0.9° for Jupiter and Saturn together in 2020. So the great conjunction
+of 2020-12-21 (0.1° apart) holds as within 1.5° and is NOT_APPLICABLE as within 1°: too near to decide. Inside the
+date's window the angle is read every ten minutes; a claim holds when at some moment inside the window, less two hours
+for ΔT, the angle's whole reach lies inside the claimed span, and is refuted when at no moment in the window, plus two
+hours, any of it does.
+
+**An outside record.** The Babylonian diary VAT 4956 (year 37 of Nebuchadnezzar II) puts Mercury below Mars, and Mars
+4 cubits in front of Regulus, on its day 1 of month III; Venus 1 cubit 4 fingers above Regulus on 18 of month II; Mercury
+half a cubit below Venus near the year's end. On the Julian dates those days fall on in 568/567 BC (Sachs and Hunger's
+reading, as matched in jacob-pro/astro-tablets), each holds; on the same dates 20 years earlier, 588/587 BC, the same
+bodies stood 60° to 140° apart and each is refuted (`tests/test_ephemeris_separation.py`).
+
+## Radiocarbon calibration on IntCal20: measurement 8 (2026-12-12, on b3491bc)
+
+`archaeology.calibration` reads a radiocarbon age (`radiocarbon_age_bp`, `radiocarbon_sigma_years`) as calendar
+years on IntCal20, the Northern Hemisphere atmosphere from 0 to 55,000 cal BP (Reimer et al. 2020, Radiocarbon 62:
+725-757, doi:10.1017/RDC.2020.41, CC BY 4.0), and judges the share of the date a claimed range holds:
+`claimed_percent` (a reported range), `claimed_at_least_percent` or `claimed_at_most_percent`.
+
+The curve is the file `src/concordance_core/data/intcal20.14c`, pinned by the SHA-256 of its bytes with LF line ends
+(974a6664...). intcal.org did not answer on 2026-12-12; the copies kept by Tim Heaton (an IntCal20 author,
+TJHeaton/NonparametricCalibration), Maarten Blaauw (rintcal) and ChronoModel agree byte for byte, and that is the file
+kept. The curve's mean and error are taken straight between its rows to every whole year, and each year's likelihood
+is exp(-(r - mu)^2 / 2(s^2 + sc^2)) / sqrt(s^2 + sc^2), the normal calibration of Stuiver and Reimer (1993) and of
+OxCal (Bronk Ramsey 2009).
+
+It was measured against currycarbon (Schmid, its README's worked example: 4990 ± 30 BP on IntCal20, a Student t with
+100 degrees of freedom):
+
+| range | currycarbon | recomputed here | share held here |
+|---|---|---|---|
+| 95.4% | 3936-3874, 3804-3697, 3684-3654 BC | 3936-3875, 3805-3698, 3685-3655 BC | 95.5% |
+| 68.3% | 3794-3707, 3666-3662 BC | 3795-3708, 3667-3662 BC | 68.0% |
+
+Every end agrees to within a year, and each share to within 0.3 of a percentage point, so a share is judged with a
+margin of 1 point. A reported range's ends are taken as rounded by up to 10 years either way (Damon et al. 1989
+rounded to 10; a caller may tighten it with `rounding_years`): `claimed_percent` holds when the stated percentage lies
+between the shares of the range moved in and moved out by that much, within the margin, and is refuted when it lies
+three margins beyond them. A range read on another curve is declined, and a date that runs off either end of the
+curve gets no verdict. Reservoir and marine effects, old wood and contamination are not checked.
+
+## The first crescent: measurement 9 (2026-12-12, on b3491bc with measurement 8)
+
+`ephemeris.crescent` says whether the new crescent could be seen by the naked eye, in a clear sky, on the evening of a
+date at a place (`claimed_crescent_visible`, with `iso_date`, `lat` and `lon`), from -1999 to 3000. It is the question
+of a month's first day in a lunar calendar: the start of Nisan, of a Babylonian month, of an Islamic month.
+
+**The Moon.** ELP 2000-82B (Chapront-Touzé and Chapront), the Bureau des Longitudes's lunar theory, VizieR VI/79, read
+2026-12-12 at the CfA mirror (its 36 files together: SHA-256 bbe480d4...). The check keeps the 194 of its 37,872 lines
+whose amplitude is at least 0.5" (0.93 km in distance), in the files' own fields, and sums them as the Bureau's own
+routine ELP82B does; the full theory, ported and summed, agrees with the kept lines to the reach below. ELP's tidal
+acceleration of the Moon is not DE441's; the difference, read at the 400 instants of the planet fixture, is a slow
+turn in longitude, 4.30 - 1.372 T - 1.0800 T² arcseconds (T in centuries from 2000), which is added. Against JPL
+Horizons (DE441), the Moon from Earth's centre (`tests/fixtures/horizons_moon.csv`;
+`PYTHONPATH=src python tools/moon_positions.py`):
+
+| instants | worst angle | worst share of the reach | worst distance |
+|---|---|---|---|
+| 400, the fit's | 296" | 0.53 | 269 km |
+| 73, read only afterwards | 270" | 0.50 | 217 km |
+
+The reach is (60" + 0.25" T²), half again: 90" in 2000, 690" in 2000 BC. The Sun is JPL's approximate elements, as
+for `ephemeris.separation`. Both are carried to the equator of date by the IAU 2006 precession; nutation and the Sun's
+aberration, under 40" together, are left in the reach.
+
+**q.** Yallop's method (NAO Technical Note 69, 1997, rev. 1998): sunset and moonset (the Sun's centre at -0.8333°, the
+Moon's at 0.7275 of its parallax less 0.5667°), the best time (5 sunset + 4 moonset)/9, and there q from the arc of
+vision (ARCV, the geocentric airless difference in altitude) and the crescent's width (W', from the arc of light ARCL):
+q = (ARCV - (11.8371 - 6.3226 W' + 0.7319 W'² - 0.1018 W'³)) / 10. Against the q Yallop prints for the 271 evening
+attempts of his Table 4 (`tests/fixtures/crescent_records.csv`): the median difference 0.0006, the worst 0.0026. Five
+of the table's dates are the next day in UT (records 165, 193, 244, 245, 285); read under the evening's own date they
+agree as the rest do.
+
+**The verdict.** The same 271 records say whether the crescent was seen by eye (the first letter of Schaefer's code):
+
+| Yallop's zone, by the q here | seen | not seen |
+|---|---|---|
+| A, q > +0.216 | 143 | 12 |
+| B, q > -0.014 | 44 | 19 |
+| C, q > -0.160 | 2 | 22 |
+| D, q > -0.232 | 1 | 11 |
+| E, q > -0.293 | 0 | 3 |
+| F, below the Danjon limit | 0 | 14 |
+
+No crescent below q -0.223 was seen (record 278, zone D). Twelve were missed in zone A, the highest at q 0.553 (record
+273): the weather, the haze or the one who looked, which q does not hold. So the check holds a crescent seen when q
+is above 0.6, and unseen when q is below -0.293 or the Moon is below the horizon at sunset; between, it gives no
+verdict. **These bounds were read from these same records**: what the records show is that the bounds keep room from
+them (0.07 below the lowest sighting, 0.047 above the highest miss), not that they were tested on records unseen.
+The claim confirmed is "could be seen in a clear sky", never "was seen": the weather is not checked.
+
+q is worked out five times across ΔT's error, 5 minutes from 1600 to 2100 and two hours outside them (as the eclipse
+check takes it), and widened by how far each body may be out of place: for each degree, 0.1 by ARCV, the width's
+change as ARCL moves, and 0.05 for the best time moving with moonset; and by the largest step between two of the five
+readings. Shifting the Moon, then the Sun, by 0.2° in four directions at each of the 271 evenings (2,168 shifts), q
+moved at most 0.76 of that allowance. Read over the records, 67 sightings and 13 misses are confirmed, 191 left open,
+and none refuted. An evening the method does not reach gets no verdict: no sunset (the midnight sun, the polar night),
+no moonset that night, or a Moon past its first quarter or waning, which is no new crescent.
+
+**An outside record.** The Sun was eclipsed on 28 May 585 BC (Julian; the eclipse check confirms it), so the Moon was
+new that day. At Miletus the check finds no crescent that evening or the one before, and an easy one two evenings
+later, across ΔT's two hours (`tests/test_ephemeris_crescent.py`).
+
+## The Moon among the stars: measurement 10 (2026-12-13, on 8e0fd5f)
+
+`ephemeris.separation` now reads the Moon (`"bodies": ["moon", ...]`) with the Moon of measurement 9. The Moon is a
+degree nearer to an observer on one side of Earth than on the other, so two things come with it:
+
+- `lat` and `lon`, the place it was seen from: the Moon is worked out as seen from there, on Earth's ellipsoid at sea
+  level (Meeus ch. 11), by the mean sidereal time. Against JPL Horizons's places of the Moon from Babylon and from
+  Cape Town at 60 instants each, 1950 to 2050 (`tests/fixtures/horizons_moon_topocentric.csv`, read by
+  `tools/moon_positions.py`), the worst is 29", 0.32 of the reach; leaving the parallax out would miss by up to 3,615".
+  With no place sent, the Moon is read from Earth's centre and its whole parallax, about a degree, joins the reach.
+- `clock_hours` [from, to], on the date's own clock (`tz_offset_hours` required, 0 to 27): the window narrows to those
+  hours, for a line that says "in the evening watch". It narrows a planet's window too.
+
+The Moon crosses its own width in an hour, so ΔT's error is not kept off the window's edges, as for the slow bodies,
+which would leave nothing of a three-hour watch: each moment is read five times across ΔT's error (5 minutes from
+1600 to 2100, two hours outside them), a moment holds a claim only when every reading's reach lies inside the span,
+and a claim is refuted only when no reading at any moment comes near it. A pair without the Moon and without clock
+hours is read exactly as before. Zavijava (β Virginis, HIP 57757) and Zubeneschamali (β Librae, HIP 74785) join the
+six stars, from the same catalogue (VizieR I/311/hip2, CfA mirror, read 2026-12-13; Regulus read again with them
+agrees to the last digit).
+
+**An outside record.** The lunar lines of VAT 4956, on the Julian evenings Sachs and Hunger's reading puts them (as
+matched in jacob-pro/astro-tablets), seen from Babylon (32.54 N, 44.42 E) on its mean clock, a cubit taken from 1.5°
+to 2.5° as for the planets:
+
+| line | 568/567 BC | 20 years earlier |
+|---|---|---|
+| 8/III, evening watch: 2 1/2 cubits below β Librae | holds (4.2°) | refuted |
+| 2/XII, evening watch: 4 cubits below the Pleiades (Alcyone) | holds (7.7°) | refuted |
+| 10/III, evening watch: 3 1/2 cubits above Antares | too near to decide (8.2° to 9.4°) | refuted |
+| XI, a night from the 7th to the 15th: Regulus 1 cubit below the Moon | too near to decide (the night is not sure) | refuted |
+| 9/I, beginning of the night: 1 cubit in front of β Virginis | refuted | refuted |
+
+The last line fits neither year as written; the matching cited marks it an inaccurate observation, the Moon about
+11° from the star. It is left refuted: a check that bent to save it would not be one. The test is
+`tests/test_ephemeris_moon_separation.py`.

@@ -5,6 +5,61 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The Moon among the stars (2026-12-13): `ephemeris.separation` reads `"moon"`, seen from `lat`/`lon` (its parallax
+  worked out; within 29" of JPL Horizons from Babylon and Cape Town) or from Earth's centre with the parallax in the
+  reach, and `clock_hours` narrows any pair's window to hours on the date's own clock. Two stars join: Zavijava
+  (β Virginis) and Zubeneschamali (β Librae). VAT 4956's lunar lines below β Librae and the Pleiades hold in 568/567 BC
+  and are refuted 20 years earlier; its line at β Virginis fits neither (MEASURED.md, measurement 10). Benchmark
+  v2.9.0: 1,900 cases.
+- Whether the new crescent could be seen on an evening at a place (2026-12-12): `ephemeris.crescent`.
+  `{"iso_date": "1860-01-23", "lat": 38.0, "lon": 23.7, "claimed_crescent_visible": false}` holds (Athens, q -0.48);
+  the same claimed seen is refuted. Yallop's q at the best time, from the Moon of ELP 2000-82B (194 terms, its tidal
+  term fitted to DE441; within 296" of JPL Horizons from 2000 BC to AD 3000) and the Sun's elements, across ΔT's
+  error; held seen above q 0.6, unseen below -0.293, open between: the bounds Yallop's 271 evening records keep with
+  room (MEASURED.md, measurement 9). Benchmark v2.8.0: 1,896 cases.
+- A radiocarbon age read as calendar years on IntCal20 (2026-12-12): `archaeology.calibration`.
+  `{"radiocarbon_age_bp": 4990, "radiocarbon_sigma_years": 30, "claimed_range": [["3936 BC", "3874 BC"],
+  ["3804 BC", "3697 BC"], ["3684 BC", "3654 BC"]], "claimed_percent": 95.4}` holds; the same range for an age a century
+  older is refuted. `claimed_at_least_percent` and `claimed_at_most_percent` judge any range. The curve (Reimer et al.
+  2020, CC BY 4.0) ships as `concordance_core/data/intcal20.14c`, pinned by its hash; read against currycarbon's worked
+  example, every range end agrees to within a year (MEASURED.md, measurement 8). Benchmark v2.7.0: 1,890 cases.
+- How near two planets, the Sun or a bright star stood on a date (2026-12-12): `ephemeris.separation`.
+  `{"iso_date": "-0567-06-20", "bodies": ["mercury", "mars"], "claimed_within_deg": 1}` holds, and the same claim on
+  `-0587-06-20` is refuted: a planet line of the Babylonian diary VAT 4956 fits 568 BC and not 588 BC. Planets by
+  JPL's approximate elements for 3000 BC to 3000 AD (Standish and Williams 1992), each given JPL's stated error half
+  again; six bright stars near the ecliptic by Hipparcos and their proper motions. Measured against JPL Horizons
+  (DE441) at 400 instants from -1999 to 3000: every place inside its stated error, every one of 11,200 angles inside
+  the check's reach (MEASURED.md, measurement 7; `tools/planet_positions.py`). The reach is about 0.9° for Jupiter
+  and Saturn, so an angle claimed closer than that is not decided. Whether the two could be seen is not checked, and
+  the Moon is not read. Benchmark v2.6.0: 1,884 cases, 0 FP, 0 FN. `tests/test_ephemeris_separation.py`.
+
+- Four checks read true records as they were written (2026-12-12), found by going through every domain for an object
+  anyone can recompute against an outside record. `history_chronology.year_arithmetic` counts no year 0: it had held
+  44 BC to AD 1453 at 1497 years and refused 1496, against its own `elapsed_years_bce_to_ce` and the sealed record of
+  the same span; year 0 is now an ERROR. `calendar_time.day_of_week` and `leap_year` read a date in its calendar,
+  Julian to 1582-10-04 and Gregorian from 1582-10-15 as `ephemeris` does, or the one `"calendar"` names: they had read
+  every date as Gregorian and refused Hastings (Saturday 1066-10-14), Columbus's landfall (Friday 1492-10-12), the
+  Fridays 3 April AD 33 and 7 April AD 30, and 1500 as a leap year; a date between 1582 and 1923 carries a note that
+  Britain kept the Julian until 1752 and Russia until 1918. `archaeology.radiocarbon` holds the conventional
+  radiocarbon age every laboratory reports (Stuiver & Polach 1977: Libby half-life 5568 yr, years before AD 1950) as
+  well as the decay age at 5730 yr, names which one held, and says a radiocarbon age is not a calendar date; it had
+  refused every reported age. `physical_constants` is CODATA 2022 (NIST): nine measured values moved since 2018, and
+  today's value judged at its own precision was refused; `"codata": 2018` reads the old one, and the molar volume's
+  note names the pressure its value is at (101.325 kPa, not 100). Benchmark v2.5.0: 1,878 cases, 0 FP, 0 FN, with 12
+  new per-check cases from those records; the two per-domain and per-check goldens that held 1497 years now hold
+  1496. `tests/test_records_read_as_written.py`.
+
+- The sky checks read a year before AD 1, and check an eclipse (2026-12-12). A date may carry a signed, astronomical year
+  (`-0762-06-15` is 763 BC June 15, Julian), read by `ephemeris.julian_day`, `moon_phase` and the new `ephemeris.eclipse`:
+  `{"iso_date": "-0762-06-15", "claimed_eclipse": "total solar"}` holds, and an annular, partial or lunar claim on that
+  date is refuted. Meeus ch. 54, measured against NASA's Five Millennium Canon on 347 eclipses from -1999 to 3000 with no
+  true claim refuted and no false one held; near an edge it does not decide (MEASURED.md, measurement 6). `moon_phase`
+  counts its lunations in Terrestrial Time with Meeus's T² term, so a date far from 2000 reads as near the true moon as
+  a modern one. A date is a day of its own calendar (1500-02-29 is one; 1582-10-10 is not), the solstice check counts
+  days by the day count, and `sunrise_sunset` reads a date that is no day as an ERROR, where it said "polar night or
+  day". Benchmark v2.4.0: 1,866 cases, 0 FP, 0 FN, with 8 new per-check cases written by hand; the halt telemetry and the
+  restatement audit read again (only the counts moved, 0 changes). `tests/test_ephemeris_eclipse.py`,
+  `tools/eclipse_canon.py`.
 - A bad input no longer reads HOLDS (2026-12-11). An outside pressure test sent wrong data, impossible premises and
   mis-built packets, as a careless or hostile agent would; each fault it found is pinned in `tests/test_adversarial_inputs.py`.
   A bearing claim more than a full turn from the true one was confirmed, because the circular difference went negative:

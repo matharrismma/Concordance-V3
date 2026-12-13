@@ -51,7 +51,7 @@ from . import rela_scale as _rela  # c-anchored light-travel time
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference), and back
 
 
-# Newtonian gravitational constant (SI: m³ kg⁻¹ s⁻²). CODATA 2018.
+# Newtonian gravitational constant (SI: m³ kg⁻¹ s⁻²). CODATA 2018 and 2022 (unchanged).
 _G = 6.67430e-11
 
 # 1 parsec in meters (IAU 2015 nominal).

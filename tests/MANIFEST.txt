@@ -10,6 +10,7 @@ test_alpha_anchored_checks.py
 test_angle.py
 test_approximation.py
 test_archaeology.py
+test_archaeology_calibration.py
 test_architecture.py
 test_astronomy.py
 test_atomic.py
@@ -68,6 +69,10 @@ test_electrochemistry.py
 test_elliptic_curves.py
 test_energy.py
 test_ephemeris.py
+test_ephemeris_crescent.py
+test_ephemeris_eclipse.py
+test_ephemeris_moon_separation.py
+test_ephemeris_separation.py
 test_equation_audit_2026_10_01.py
 test_every_claim.py
 test_exact_booleans.py
@@ -196,6 +201,7 @@ test_quantum_computing.py
 test_radio_checks.py
 test_reach_front_door.py
 test_real_estate.py
+test_records_read_as_written.py
 test_receipt_conformance.py
 test_receipt_page.py
 test_redact.py
