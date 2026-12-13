@@ -5,6 +5,18 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Whether the new crescent could be seen on an evening at a place (2026-12-12): `ephemeris.crescent`.
+  `{"iso_date": "1860-01-23", "lat": 38.0, "lon": 23.7, "claimed_crescent_visible": false}` holds (Athens, q -0.48);
+  the same claimed seen is refuted. Yallop's q at the best time, from the Moon of ELP 2000-82B (194 terms, its tidal
+  term fitted to DE441; within 296" of JPL Horizons from 2000 BC to AD 3000) and the Sun's elements, across ΔT's
+  error; held seen above q 0.6, unseen below -0.293, open between: the bounds Yallop's 271 evening records keep with
+  room (MEASURED.md, measurement 9). Benchmark v2.8.0: 1,896 cases.
+- A radiocarbon age read as calendar years on IntCal20 (2026-12-12): `archaeology.calibration`.
+  `{"radiocarbon_age_bp": 4990, "radiocarbon_sigma_years": 30, "claimed_range": [["3936 BC", "3874 BC"],
+  ["3804 BC", "3697 BC"], ["3684 BC", "3654 BC"]], "claimed_percent": 95.4}` holds; the same range for an age a century
+  older is refuted. `claimed_at_least_percent` and `claimed_at_most_percent` judge any range. The curve (Reimer et al.
+  2020, CC BY 4.0) ships as `concordance_core/data/intcal20.14c`, pinned by its hash; read against currycarbon's worked
+  example, every range end agrees to within a year (MEASURED.md, measurement 8). Benchmark v2.7.0: 1,890 cases.
 - How near two planets, the Sun or a bright star stood on a date (2026-12-12): `ephemeris.separation`.
   `{"iso_date": "-0567-06-20", "bodies": ["mercury", "mars"], "claimed_within_deg": 1}` holds, and the same claim on
   `-0587-06-20` is refuted: a planet line of the Babylonian diary VAT 4956 fits 568 BC and not 588 BC. Planets by

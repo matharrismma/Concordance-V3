@@ -194,9 +194,10 @@ def test_the_unit_module_reads_no_factor_table_of_its_own():
 # -- every field the reader takes a unit from was looked at --------------------------------------------------------
 READ = {
     "%": (
-        "a1c_pct actual_drop_pct actual_rate_percent actual_winning_pct claimed_drop_pct claimed_ee_percent "
+        "a1c_pct actual_drop_pct actual_rate_percent actual_winning_pct claimed_at_least_percent "
+        "claimed_at_most_percent claimed_drop_pct claimed_ee_percent claimed_percent "
         "claimed_winning_pct clay_pct diff_pct drop_pct ee_percent floor_pct gc_percent issuance_cost_pct margin_pct "
-        "product_ee_percent rate_percent relative_humidity_pct sand_pct seed_ee_percent silt_pct "
+        "product_ee_percent rate_percent relative_humidity_pct sand_pct seed_ee_percent share_percent silt_pct "
         "spherical_error_percent tolerance_pct winning_pct "
     ),
     "A": (
@@ -265,7 +266,7 @@ READ = {
     ),
     "deg": (
         "actual_angle_deg actual_bearing_deg actual_critical_angle_deg actual_theta2_deg angle_deg aov_deg "
-        "bearing_deg bond_angle_deg central_angle_deg claimed_angle_deg claimed_angle_of_view_deg claimed_bearing_deg "
+        "arcl_deg arcv_deg bearing_deg bond_angle_deg central_angle_deg claimed_angle_deg claimed_angle_of_view_deg claimed_bearing_deg "
         "claimed_bond_angle_deg claimed_central_angle_deg claimed_critical_angle_deg claimed_deg "
         "claimed_interior_angle_sum_deg claimed_least_deg claimed_most_deg claimed_separation_deg claimed_theta2_deg "
         "claimed_theta_deg claimed_within_deg compton_angle_deg critical_angle_deg "
@@ -368,7 +369,7 @@ READ = {
         "abatement_years actual_doubling_years actual_elapsed_years age_years claimed_age_years "
         "claimed_doubling_years claimed_elapsed_years claimed_years decay_age_years doubling_years elapsed_years "
         "half_life_years "
-        "isotope_half_life_years orbital_period_years time_years "
+        "isotope_half_life_years orbital_period_years radiocarbon_sigma_years rounding_years time_years "
     ),
 }
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+$")
@@ -403,7 +404,12 @@ def test_every_name_a_unit_is_read_from_is_one_that_was_reviewed():
     # 484 since 2026-12-12: decay_age_years, a radiocarbon fraction's age at the 5730-year half-life (archaeology), read
     # 490 since 2026-12-12: ephemeris.separation's six, each an angle on the sky in degrees (claimed_within_deg,
     # claimed_separation_deg, claimed_least_deg, claimed_most_deg, separation_deg, reach_deg), read
-    assert sum(len(v) for v in found.values()) == 490
+    # 496 since 2026-12-12: archaeology.calibration's six, four shares of a calibrated date in percent
+    # (claimed_percent, claimed_at_least_percent, claimed_at_most_percent, share_percent) and two spans of years
+    # (radiocarbon_sigma_years, rounding_years), read
+    # 498 since 2026-12-12: ephemeris.crescent's arcl_deg and arcv_deg, Yallop's arc of light (the Sun-Moon angle) and
+    # arc of vision (their difference in altitude), each an angle on the sky in degrees, read
+    assert sum(len(v) for v in found.values()) == 498
 
 
 def test_the_names_set_aside_are_still_in_the_checks():

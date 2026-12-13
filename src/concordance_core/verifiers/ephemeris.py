@@ -17,13 +17,15 @@ Checks:
   * ephemeris.moon_phase          — angular age of the moon for a date
   * ephemeris.eclipse             — was there a solar or lunar eclipse on a date, and of what kind
   * ephemeris.separation          — how near two planets, the Sun or a bright star stood on a date
+  * ephemeris.crescent            — whether the new crescent could be seen on an evening at a place
   * ephemeris.equinox_solstice    — UT date of equinox/solstice
   * ephemeris.sunrise_sunset      — local clock time of sunrise/sunset
   * ephemeris.sky_coincidence     — moon phase or equinox/solstice coincidence
 
 A date is YYYY-MM-DD in the calendar of its day: the Julian calendar up to 1582-10-04, the Gregorian from 1582-10-15
 (the days between never happened). A year before AD 1 is written astronomically, with a sign: 0000 is 1 BC and
--0762 is 763 BC. julian_day, moon_phase, eclipse and separation read such years; the others were not measured there.
+-0762 is 763 BC. julian_day, moon_phase, eclipse, separation and crescent read such years; the others were not
+measured there.
 
 EPH_VERIFY shape (any subset):
     {
@@ -45,6 +47,9 @@ EPH_VERIFY shape (any subset):
       "claimed_within_deg": 1,           (or "claimed_separation_deg": [6, 10]: so many degrees apart, at some moment)
       "tz_offset_hours": 3, "date_tolerance_days": 0.625,   (optional, as for an eclipse)
 
+      "iso_date": "-0567-04-22", "lat": 32.54, "lon": 44.42,   (the evening's date, at the place: north, east +)
+      "claimed_crescent_visible": true,  (seen by the naked eye in a clear sky; "calendar" optional, as for a date)
+
       "year": 2024,
       "event": "vernal_equinox"|"summer_solstice"|"autumnal_equinox"|"winter_solstice",
       "claimed_event_iso": "2024-06-20",
@@ -64,7 +69,7 @@ from bisect import bisect_left
 from fractions import Fraction
 from typing import Any, Dict, List, Optional, Tuple
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks, window_for
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks, window_for, outside_range
 from .probability import _share as _a_share  # one rule for a share from 0 to 1
 from .base import dispatch  # declarative run() driver
 from . import grav_scale as _grav  # G-anchored orbital period (Kepler's third law)
@@ -733,6 +738,534 @@ def verify_separation(spec: Dict[str, Any]) -> VerifierResult:
                     f"to decide", data)
 
 
+# ── The Moon (ELP 2000-82B) and the first crescent (Yallop 1997) ─────────────────────────────────────────────────────
+# ELP 2000-82B (Chapront-Touzé and Chapront 1983, 1988), the Bureau des Longitudes's lunar theory with its constants
+# fitted to DE200 and its arguments from ELP 2000-85 ("adequate for historical times"), VizieR VI/79, read 2026-12-12
+# at the CfA mirror (ELP1 to ELP36 together: sha256 bbe480d483e27b56b2151497e7283740b1bcbf2aae65bfaf989f2e7c8253adf5).
+# Kept: every line whose amplitude is at least 0.5" (0.93 km in distance), 194 of 37,872, in the files' own fields,
+# summed as the Bureau's routine ELP82B sums them: the main problem (files 1-3) as (file, (D, l', l, F), (A, B1..B6));
+# the Earth's figure, tides, relativity and the solar eccentricity (4-9, 22-36) as (file, (zeta, D, l', l, F), phase,
+# amplitude); the planets (10-21) as (file, the 11 multipliers, phase, amplitude).
+_ELP_LINES = (
+    (1, (0, 0, 0, 2), (-411.60287, 168.48, -18433.81, -121.62, 0.4, -0.18, 0.0)),
+    (1, (0, 0, 1, -2), (39.53393, -395.24, 1788.33, 720.91, -2.6, 0.9, 0.0)),
+    (1, (0, 0, 1, 0), (22639.55, 0.0, 0.0, 412529.61, 0.0, 0.0, 0.0)),
+    (1, (0, 0, 1, 2), (-45.10032, 17.41, -2019.78, -830.2, 0.09, -0.02, 0.0)),
+    (1, (0, 0, 2, -2), (-1.37259, -7.58, -62.49, -50.12, -0.07, 0.0, 0.0)),
+    (1, (0, 0, 2, 0), (769.02326, -257.51, -47.39, 28008.99, -6.83, -0.56, 0.0)),
+    (1, (0, 0, 2, 2), (-3.99767, 2.4, -178.94, -146.18, 0.05, 0.0, 0.0)),
+    (1, (0, 0, 3, 0), (36.12364, -28.42, -5.1, 1972.74, -0.93, -0.08, 0.0)),
+    (1, (0, 0, 4, 0), (1.93367, -2.65, -0.44, 140.75, -0.1, 0.0, 0.0)),
+    (1, (0, 1, -3, 0), (-0.6694, -15.55, 0.38, -36.53, -40.1, -0.02, 0.0)),
+    (1, (0, 1, -2, 0), (-9.67938, -235.29, 4.9, -352.52, -579.94, -0.15, 0.0)),
+    (1, (0, 1, -1, 0), (-147.32654, -3778.62, 68.68, -2688.53, -8829.17, -0.76, 0.0)),
+    (1, (0, 1, 0, 0), (-666.44186, -5206.84, 258.79, -555.98, -39887.79, 1.73, 0.0)),
+    (1, (0, 1, 1, 0), (-109.38419, -2193.78, 51.64, -2018.13, -6556.1, 0.54, 0.0)),
+    (1, (0, 1, 2, 0), (-7.63041, -156.07, 4.09, -279.89, -457.41, 0.12, 0.0)),
+    (1, (0, 1, 3, 0), (-0.54594, -11.18, 0.34, -29.97, -32.73, 0.01, 0.0)),
+    (1, (0, 2, -1, 0), (-2.56813, -81.06, 1.44, -46.94, -307.62, 0.0, 0.0)),
+    (1, (0, 2, 0, 0), (-7.44804, -12.64, 2.98, -9.32, -891.27, 0.03, 0.0)),
+    (1, (0, 2, 1, 0), (-1.16177, -19.75, 0.43, -21.52, -139.13, 0.0, 0.0)),
+    (1, (1, -1, 0, 0), (-0.55694, -40.23, 1.7, -0.01, -33.62, -216.55, 1.14)),
+    (1, (1, 0, -2, 0), (-1.75296, -48.87, 1.67, -64.28, -0.51, -681.6, 3.59)),
+    (1, (1, 0, -1, 0), (-18.58467, -437.66, 18.91, -346.51, -1.0, -7226.22, 38.1)),
+    (1, (1, 0, 0, -2), (-0.58332, -5.89, -25.98, -0.12, 0.0, -226.81, 1.2)),
+    (1, (1, 0, 0, 0), (-124.98806, -2831.88, 136.18, -86.6, -2.68, -48598.15, 256.21)),
+    (1, (1, 0, 1, 0), (-8.45308, -187.78, 10.1, -158.62, 0.77, -3286.75, 17.33)),
+    (1, (1, 0, 2, 0), (-0.58399, -12.36, 0.75, -21.52, 0.13, -227.07, 1.2)),
+    (1, (1, 1, -1, 0), (1.07773, 9.38, -1.15, 21.49, 64.24, 418.88, -2.21)),
+    (1, (1, 1, 0, 0), (17.95512, 6.59, -11.64, 21.84, 1074.24, 6981.34, -36.8)),
+    (1, (1, 1, 1, 0), (1.26186, 1.83, -0.9, 24.5, 75.5, 490.64, -2.59)),
+    (1, (2, -2, -1, 0), (7.37173, 165.38, -1.06, 134.79, 881.89, -0.04, 0.0)),
+    (1, (2, -2, 0, 0), (8.05076, 289.14, -3.14, 21.09, 962.91, -0.06, 0.0)),
+    (1, (2, -2, 1, 0), (0.75173, 29.04, -0.43, 15.47, 89.9, 0.0, 0.0)),
+    (1, (2, -1, -2, 0), (8.60582, 187.04, -1.14, 313.85, 515.03, 0.02, 0.0)),
+    (1, (2, -1, -1, 0), (205.44315, 4157.78, -32.99, 3751.43, 12284.72, -0.13, 0.0)),
+    (1, (2, -1, 0, -2), (2.14619, 18.77, 95.81, -0.84, 128.22, 0.05, 0.0)),
+    (1, (2, -1, 0, 0), (164.73458, 5378.28, -77.43, 545.71, 9844.15, -0.18, 0.0)),
+    (1, (2, -1, 1, 0), (14.53078, 497.46, -9.38, 307.25, 867.99, 0.0, 0.0)),
+    (1, (2, -1, 2, 0), (1.17704, 41.72, -0.96, 46.23, 70.28, 0.0, 0.0)),
+    (1, (2, 0, -4, 0), (0.94827, 19.71, -0.3, 69.11, 0.06, 0.0, 0.0)),
+    (1, (2, 0, -3, 0), (13.194, 279.87, -3.19, 721.29, 0.65, 0.14, 0.0)),
+    (1, (2, 0, -2, -2), (-0.56065, -14.54, -24.99, -20.69, -0.01, 0.0, 0.0)),
+    (1, (2, 0, -2, 0), (211.65487, 4685.54, -42.06, 7715.64, 7.86, 2.12, -0.01)),
+    (1, (2, 0, -2, 2), (-0.53572, -4.5, -24.12, -19.5, 0.04, -0.01, 0.0)),
+    (1, (2, 0, -1, 0), (4586.43061, 87132.46, -842.12, 83586.18, -191.17, 20.31, -0.17)),
+    (1, (2, 0, -1, 2), (-9.36601, -173.58, -417.66, -173.7, 0.48, -0.06, 0.0)),
+    (1, (2, 0, 0, -2), (55.17801, 530.97, 2463.55, -15.35, -6.96, 1.2, 0.0)),
+    (1, (2, 0, 0, 0), (2369.91227, 69551.14, -1472.5, 10817.07, -255.36, 22.07, -0.15)),
+    (1, (2, 0, 0, 2), (-5.7417, -155.85, -254.0, -59.77, 0.64, -0.1, 0.0)),
+    (1, (2, 0, 1, -2), (-6.38325, -72.7, -288.51, -117.47, 1.16, 0.0, 0.0)),
+    (1, (2, 0, 1, 0), (191.95575, 5619.27, -153.09, 4250.55, -30.1, 2.78, -0.02)),
+    (1, (2, 0, 1, 2), (-0.99023, -27.73, -43.7, -25.33, 0.16, -0.02, 0.0)),
+    (1, (2, 0, 2, 0), (14.37964, 417.8, -13.71, 577.47, -3.08, 0.28, 0.0)),
+    (1, (2, 0, 3, 0), (1.05949, 30.46, -1.16, 61.74, -0.3, 0.03, 0.0)),
+    (1, (2, 1, -2, 0), (2.48897, 257.3, -3.72, 89.71, 150.19, 0.26, 0.0)),
+    (1, (2, 1, -1, 0), (-28.3981, 915.46, -16.7, -528.73, -1693.3, -0.38, 0.0)),
+    (1, (2, 1, 0, -2), (-1.43724, -23.32, -64.11, -0.16, -86.03, -0.04, 0.0)),
+    (1, (2, 1, 0, 0), (-24.3591, -661.0, 29.13, -128.06, -1457.61, -5.21, 0.03)),
+    (1, (2, 1, 1, 0), (-2.91464, -100.96, 4.26, -66.13, -174.49, -0.75, 0.0)),
+    (1, (2, 2, -1, 0), (-2.52138, -84.66, 0.74, -46.07, -302.13, 0.07, 0.0)),
+    (1, (3, 0, -2, 0), (-1.22412, -28.1, 0.42, -44.73, -0.15, -475.97, 2.51)),
+    (1, (3, 0, -1, 0), (-3.20968, -121.62, 3.09, -62.39, 1.61, -1248.01, 6.58)),
+    (1, (4, -1, -2, 0), (2.73198, 106.73, -1.04, 99.83, 163.2, 0.11, 0.0)),
+    (1, (4, -1, -1, 0), (4.37416, 221.0, -3.71, 93.87, 260.99, -0.05, 0.0)),
+    (1, (4, -1, 0, 0), (1.87083, 111.8, -2.35, 25.65, 111.49, 0.16, 0.0)),
+    (1, (4, 0, -3, 0), (1.18682, 52.89, -0.5, 64.88, 0.22, 0.25, 0.0)),
+    (1, (4, 0, -2, 0), (30.77247, 1164.74, -12.42, 1123.35, -4.25, 1.18, 0.0)),
+    (1, (4, 0, -1, 0), (38.42974, 1853.28, -37.86, 849.77, -9.84, 0.08, 0.0)),
+    (1, (4, 0, 0, 0), (13.89903, 782.37, -19.88, 215.74, -5.22, 1.37, 0.0)),
+    (1, (4, 0, 1, 0), (1.97772, 113.34, -3.31, 59.21, -0.94, 0.18, 0.0)),
+    (1, (4, 1, -1, 0), (-0.63523, -17.62, 0.74, -14.32, -38.11, -0.21, 0.0)),
+    (1, (6, 0, -2, 0), (0.57156, 38.34, -0.75, 22.97, -0.26, 0.02, 0.0)),
+    (2, (0, 0, 0, 1), (18461.4, 0.0, 412529.61, 0.0, 0.0, 0.0, 0.0)),
+    (2, (0, 0, 0, 3), (-6.29664, 7.68, -422.65, -13.21, 0.02, -0.02, 0.0)),
+    (2, (0, 0, 1, -3), (2.79871, -17.13, 188.68, 50.78, -0.11, 0.04, 0.0)),
+    (2, (0, 0, 1, -1), (999.70079, -563.82, 22508.54, 18298.82, -0.92, -0.21, 0.0)),
+    (2, (0, 0, 1, 1), (1010.1743, -93.16, 22571.83, 18386.36, -0.76, -0.17, 0.0)),
+    (2, (0, 0, 1, 3), (-1.01941, 0.95, -68.42, -19.88, 0.0, 0.0, 0.0)),
+    (2, (0, 0, 2, -1), (31.75985, -167.64, 723.95, 1159.97, -1.09, 0.22, 0.0)),
+    (2, (0, 0, 2, 1), (61.91229, -23.73, 1382.4, 2253.18, -0.62, -0.06, 0.0)),
+    (2, (0, 0, 3, -1), (1.58131, -10.25, 36.06, 86.53, -0.08, 0.0, 0.0)),
+    (2, (0, 0, 3, 1), (3.98407, -3.3, 88.86, 217.43, -0.11, -0.01, 0.0)),
+    (2, (0, 1, -2, -1), (-0.79322, -18.59, -17.32, -28.86, -47.52, -0.01, 0.0)),
+    (2, (0, 1, -1, -1), (-6.73173, -159.36, -146.94, -122.89, -403.36, -0.03, 0.0)),
+    (2, (0, 1, -1, 1), (-5.6326, -148.81, -123.96, -102.8, -337.62, -0.04, 0.0)),
+    (2, (0, 1, 0, -1), (-4.83983, 70.86, -100.97, -8.74, -289.05, 0.02, 0.0)),
+    (2, (0, 1, 0, 1), (-6.46036, 28.14, -136.25, -20.21, -386.09, 0.29, 0.0)),
+    (2, (0, 1, 1, -1), (-5.07614, -113.16, -112.23, -93.12, -304.28, 0.0, 0.0)),
+    (2, (0, 1, 1, 1), (-5.31151, -99.03, -115.96, -99.19, -318.3, 0.06, 0.0)),
+    (2, (0, 1, 2, 1), (-0.63884, -12.56, -13.95, -23.51, -38.29, 0.01, 0.0)),
+    (2, (1, 0, 0, -1), (-4.80578, -102.5, -103.39, -3.12, -0.09, -1868.59, 9.85)),
+    (2, (1, 0, 0, 1), (-5.36844, -119.82, -113.86, -3.16, -0.08, -2087.37, 11.0)),
+    (2, (1, 0, 1, -1), (-0.58893, -7.87, -13.1, -10.9, 0.03, -228.99, 1.21)),
+    (2, (1, 0, 1, 1), (-0.66741, -14.68, -14.15, -12.47, 0.07, -259.5, 1.37)),
+    (2, (1, 1, 0, -1), (0.80426, 0.22, 17.53, 1.11, 48.12, 312.71, -1.65)),
+    (2, (1, 1, 0, 1), (0.80263, 0.34, 17.41, 0.85, 48.02, 312.08, -1.65)),
+    (2, (2, -2, 0, -1), (1.08587, 23.51, 24.25, 0.47, 129.87, 0.0, 0.0)),
+    (2, (2, -1, -2, -1), (0.65025, 13.75, 14.46, 23.7, 38.91, 0.0, 0.0)),
+    (2, (2, -1, -1, -1), (7.43488, 154.99, 165.14, 135.9, 444.61, -0.02, 0.0)),
+    (2, (2, -1, -1, 1), (8.86853, 174.25, 196.33, 161.68, 530.29, -0.01, 0.0)),
+    (2, (2, -1, 0, -1), (29.57794, 553.39, 661.64, 12.43, 1767.42, 0.16, 0.0)),
+    (2, (2, -1, 0, 1), (7.95891, 253.11, 175.21, 44.35, 475.6, 0.0, 0.0)),
+    (2, (2, -1, 1, -1), (1.76606, 35.98, 38.73, 33.43, 105.5, 0.02, 0.0)),
+    (2, (2, -1, 1, 1), (1.13466, 38.36, 24.88, 25.43, 67.78, 0.0, 0.0)),
+    (2, (2, 0, -3, -1), (1.51564, 31.76, 33.59, 82.84, 0.07, 0.0, 0.0)),
+    (2, (2, 0, -2, -1), (15.56635, 330.35, 344.99, 567.47, 0.23, 0.03, 0.0)),
+    (2, (2, 0, -2, 1), (-1.62443, -20.88, -36.38, -59.2, 0.18, -0.02, 0.0)),
+    (2, (2, 0, -1, -1), (166.57528, 3219.29, 3695.9, 3042.8, -5.99, 0.39, 0.0)),
+    (2, (2, 0, -1, 1), (199.48515, 3726.28, 4413.25, 3627.39, -8.68, 0.73, 0.0)),
+    (2, (2, 0, 0, -3), (2.18637, 23.85, 146.45, -2.38, -0.27, 0.03, 0.0)),
+    (2, (2, 0, 0, -1), (623.65783, 9963.62, 13978.19, 245.16, -70.26, 5.0, -0.03)),
+    (2, (2, 0, 0, 1), (117.26161, 3313.25, 2575.66, 874.52, -12.65, 1.79, -0.01)),
+    (2, (2, 0, 1, -1), (33.35743, 512.77, 735.76, 630.31, -5.21, 0.43, 0.0)),
+    (2, (2, 0, 1, 1), (15.12165, 433.44, 331.25, 359.2, -2.4, 0.31, 0.0)),
+    (2, (2, 0, 2, -1), (2.14618, 33.22, 46.62, 80.12, -0.45, 0.04, 0.0)),
+    (2, (2, 0, 2, 1), (1.51976, 43.48, 33.21, 62.71, -0.33, 0.04, 0.0)),
+    (2, (2, 1, -1, -1), (-0.79105, 41.53, -18.4, -14.91, -47.09, -0.01, 0.0)),
+    (2, (2, 1, -1, 1), (-1.31788, 39.71, -29.98, -24.58, -78.59, 0.0, 0.0)),
+    (2, (2, 1, 0, -1), (-12.0947, -205.76, -271.06, -3.14, -723.84, -0.31, 0.0)),
+    (2, (2, 1, 0, 1), (-1.26433, -30.65, -27.38, -10.59, -75.65, -0.41, 0.0)),
+    (2, (2, 1, 1, -1), (-0.82275, -17.02, -18.2, -15.41, -49.25, -0.04, 0.0)),
+    (2, (4, -1, -1, -1), (0.5958, 21.19, 13.27, 11.16, 35.53, 0.02, 0.0)),
+    (2, (4, 0, -2, -1), (0.63371, 23.67, 13.99, 23.16, -0.03, 0.08, 0.0)),
+    (2, (4, 0, -2, 1), (2.41389, 90.53, 52.84, 87.95, -0.35, 0.07, 0.0)),
+    (2, (4, 0, -1, -1), (6.57962, 223.57, 146.75, 123.07, -1.94, 0.26, 0.0)),
+    (2, (4, 0, -1, 1), (2.9985, 142.57, 65.02, 71.12, -0.78, 0.06, 0.0)),
+    (2, (4, 0, 0, -1), (3.67449, 157.55, 81.63, 29.57, -1.61, 0.06, 0.0)),
+    (2, (4, 0, 0, 1), (1.19188, 65.39, 25.66, 23.11, -0.45, 0.08, 0.0)),
+    (3, (0, 0, 0, 0), (385000.52719, -7992.63, -11.06, 21578.08, -4.53, 11.39, -0.06)),
+    (3, (0, 0, 0, 2), (-3.14837, -204.48, -138.94, 159.64, -0.39, 0.12, 0.0)),
+    (3, (0, 0, 1, -2), (79.66183, -359.45, 3583.79, 1454.02, -2.37, 0.85, 0.0)),
+    (3, (0, 0, 1, 0), (-20905.32206, 6888.23, -35.83, -380331.74, 22.31, 1.77, 0.0)),
+    (3, (0, 0, 2, -2), (-4.42124, 18.29, -198.91, -161.9, 0.14, -0.04, 0.0)),
+    (3, (0, 0, 2, 0), (-569.92332, 374.44, -1.99, -20737.33, 5.79, 0.44, 0.0)),
+    (3, (0, 0, 3, 0), (-23.21032, 26.49, -0.14, -1266.64, 0.63, 0.05, 0.0)),
+    (3, (0, 0, 4, 0), (-1.11693, 1.98, 0.0, -81.26, 0.06, 0.0, 0.0)),
+    (3, (0, 1, -2, 0), (-7.00293, -161.63, 3.29, -254.78, -419.55, -0.12, 0.0)),
+    (3, (0, 1, -1, 0), (-129.62476, -3122.77, 61.8, -2362.46, -7767.84, -0.74, 0.0)),
+    (3, (0, 1, 0, 0), (48.8901, 1082.4, -25.99, 156.78, 2926.5, -3.76, 0.02)),
+    (3, (0, 1, 1, 0), (104.75896, 2165.07, -47.62, 1929.1, 6279.07, -0.6, 0.0)),
+    (3, (0, 1, 2, 0), (5.75105, 119.47, -2.62, 210.76, 344.76, -0.09, 0.0)),
+    (3, (0, 2, -1, 0), (-2.11728, -59.78, 1.22, -38.7, -253.61, 0.0, 0.0)),
+    (3, (0, 2, 0, 0), (1.06575, 16.47, -0.6, 3.28, 127.54, 0.0, 0.0)),
+    (3, (0, 2, 1, 0), (1.16562, 22.2, -0.39, 21.49, 139.6, 0.0, 0.0)),
+    (3, (1, 0, -2, 0), (-1.73852, -48.13, 1.59, -63.71, -0.5, -675.99, 3.56)),
+    (3, (1, 0, -1, 0), (-8.37909, -219.27, 9.53, -156.07, -0.84, -3257.99, 17.18)),
+    (3, (1, 0, 0, 0), (108.74265, 2351.06, -120.48, 69.82, 2.01, 42281.56, -222.9)),
+    (3, (1, 0, 1, 0), (6.32199, 138.54, -6.74, 118.1, -0.56, 2458.13, -12.96)),
+    (3, (1, 1, 0, 0), (-16.67533, -4.78, 10.81, -19.36, -997.67, -6483.73, 34.18)),
+    (3, (1, 1, 1, 0), (-0.93335, -1.07, 0.64, -18.08, -55.84, -362.91, 1.91)),
+    (3, (2, -2, -1, 0), (-4.95049, -84.9, 0.91, -90.35, -592.24, 0.03, 0.0)),
+    (3, (2, -2, 0, 0), (-9.88519, -346.35, 1.99, -14.48, -1182.31, 0.07, 0.0)),
+    (3, (2, -1, -2, 0), (10.05654, 188.87, -1.29, 366.36, 601.57, -0.03, 0.0)),
+    (3, (2, -1, -1, 0), (-152.14314, -2564.2, 30.4, -2771.74, -9097.84, 0.06, 0.0)),
+    (3, (2, -1, 0, 0), (-204.59357, -6583.8, 38.79, -377.95, -12225.82, 0.27, 0.0)),
+    (3, (2, -1, 1, 0), (-12.83185, -434.14, 2.98, -260.02, -766.51, 0.02, 0.0)),
+    (3, (2, 0, -3, 0), (14.40262, 282.85, -2.35, 786.99, 0.58, 0.14, 0.0)),
+    (3, (2, 0, -2, 0), (246.15768, 4806.36, -51.78, 8962.91, -0.43, 1.11, 0.0)),
+    (3, (2, 0, -1, -2), (8.7517, 133.45, 390.01, 155.98, -0.28, 0.2, 0.0)),
+    (3, (2, 0, -1, 0), (-3699.10468, -63127.05, 818.0, -67236.74, 147.86, -15.95, 0.14)),
+    (3, (2, 0, 0, -2), (10.32129, 282.08, 460.16, -60.76, -1.29, 0.06, 0.0)),
+    (3, (2, 0, 0, 0), (-2955.96651, -86674.51, 507.99, -7597.69, 323.54, -19.09, 0.14)),
+    (3, (2, 0, 1, -2), (4.13118, 20.86, 186.87, 75.09, -0.76, 0.0, 0.0)),
+    (3, (2, 0, 1, 0), (-170.73274, -4963.3, 29.72, -3579.16, 26.82, -1.82, 0.0)),
+    (3, (2, 0, 2, 0), (-10.44472, -300.48, 1.81, -410.75, 2.24, -0.17, 0.0)),
+    (3, (2, 1, -1, 0), (24.20935, -837.26, 13.3, 449.34, 1443.45, 0.26, 0.0)),
+    (3, (2, 1, 0, 0), (30.82498, 873.36, -8.4, 94.4, 1844.57, 3.86, -0.02)),
+    (3, (2, 1, 1, 0), (2.6165, 90.88, -1.01, 56.02, 156.64, 0.49, 0.0)),
+    (3, (2, 2, -1, 0), (2.3538, 79.52, -0.72, 42.86, 282.05, -0.06, 0.0)),
+    (3, (3, 0, -1, 0), (3.25823, 117.77, -2.27, 61.91, -1.34, 1266.88, -6.68)),
+    (3, (3, 0, 0, 0), (-1.41893, -19.43, -0.69, 10.76, -0.63, -551.71, 2.91)),
+    (3, (4, -1, -2, 0), (-1.8971, -73.13, 0.79, -69.17, -113.34, -0.12, 0.0)),
+    (3, (4, -1, -1, 0), (-3.95812, -199.78, 1.54, -80.75, -236.16, 0.15, 0.0)),
+    (3, (4, -1, 0, 0), (-1.57145, -94.02, 0.59, -18.48, -93.65, -0.26, 0.0)),
+    (3, (4, 0, -2, 0), (-21.63627, -808.81, 9.47, -788.01, 2.77, -1.21, 0.0)),
+    (3, (4, 0, -1, 0), (-34.78245, -1678.73, 13.5, -725.23, 8.97, 0.88, 0.0)),
+    (3, (4, 0, 0, 0), (-11.64993, -657.42, 4.13, -155.6, 4.42, -2.17, 0.0)),
+    (3, (4, 0, 1, 0), (-1.42255, -81.3, 0.5, -40.47, 0.68, -0.21, 0.0)),
+    (4, (1, 0, 0, 0, -1), 0.00094, 7.06304),
+    (5, (1, 0, 0, 0, 0), 180.00071, 8.04508),
+    (10, (0, 0, 1, 0, -1, 0, 0, 0, 0, 0, 0), 1.2289, 0.6388),
+    (10, (0, 0, 2, 0, -2, 0, 0, 0, 2, -1, 0), 180.11977, 1.14307),
+    (10, (0, 0, 4, -8, 3, 0, 0, 0, 0, 0, 0), 285.98707, 0.90114),
+    (10, (0, 1, -1, 0, 0, 0, 0, 0, 0, 0, 0), 180.00988, 0.82155),
+    (10, (0, 3, -3, 0, 0, 0, 0, 0, 2, -1, 0), 179.98144, 0.64371),
+    (10, (0, 10, -3, 0, 0, 0, 0, 0, 0, -1, 0), 333.30551, 0.56341),
+    (10, (0, 18, -16, 0, 0, 0, 0, 0, 0, -2, 0), 26.54324, 0.78811),
+    (10, (0, 18, -16, 0, 0, 0, 0, 0, 0, -1, 0), 26.54261, 14.24883),
+    (10, (0, 18, -16, 0, 0, 0, 0, 0, 0, 0, 0), 26.5456, 0.7393),
+    (11, (0, 18, -16, 0, 0, 0, 0, 0, 0, -1, -1), 26.54272, 0.63014),
+    (11, (0, 18, -16, 0, 0, 0, 0, 0, 0, -1, 1), 26.54287, 0.63037),
+    (12, (0, 0, 2, 0, -2, 0, 0, 0, 2, -1, 0), 90.11969, 1.0587),
+    (17, (0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0), 275.13226, 1.37497),
+    (19, (0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0), 0.0, 1.6768),
+    (19, (0, 0, 0, 0, 0, 0, 0, 2, -1, -1, 0), 180.0, 0.51642),
+)
+_ELP_DEG, _ELP_RAD = math.pi / 180.0, 648000.0 / math.pi
+
+
+def _elp_dms(d: float, m: float, s: float) -> float:
+    return (d + m / 60.0 + s / 3600.0) * _ELP_DEG
+
+
+# The routine's constants (elp82b.f): the Moon's mean longitude, perigee and node (W1, W2, W3), the Earth-Moon
+# barycentre's mean longitude and perihelion, as polynomials in centuries from J2000; the planets' mean longitudes;
+# the fit to DE200/LE200; Laskar's precession to the J2000 ecliptic.
+_ELP_W = ((_elp_dms(218, 18, 59.95571), 1732559343.73604 / _ELP_RAD, -5.8883 / _ELP_RAD, 0.6604e-2 / _ELP_RAD,
+           -0.3169e-4 / _ELP_RAD),
+          (_elp_dms(83, 21, 11.67475), 14643420.2632 / _ELP_RAD, -38.2776 / _ELP_RAD, -0.45047e-1 / _ELP_RAD,
+           0.21301e-3 / _ELP_RAD),
+          (_elp_dms(125, 2, 40.39816), -6967919.3622 / _ELP_RAD, 6.3622 / _ELP_RAD, 0.7625e-2 / _ELP_RAD,
+           -0.3586e-4 / _ELP_RAD))
+_ELP_EART = (_elp_dms(100, 27, 59.22059), 129597742.2758 / _ELP_RAD, -0.0202 / _ELP_RAD, 0.9e-5 / _ELP_RAD,
+             0.15e-6 / _ELP_RAD)
+_ELP_PERI = (_elp_dms(102, 56, 14.42753), 1161.2283 / _ELP_RAD, 0.5327 / _ELP_RAD, -0.138e-3 / _ELP_RAD, 0.0)
+_ELP_PLANETS = ((_elp_dms(252, 15, 3.25986), 538101628.68898 / _ELP_RAD),
+                (_elp_dms(181, 58, 47.28305), 210664136.43355 / _ELP_RAD),
+                (_ELP_EART[0], _ELP_EART[1]),
+                (_elp_dms(355, 25, 59.78866), 68905077.59284 / _ELP_RAD),
+                (_elp_dms(34, 21, 5.34212), 10925660.42861 / _ELP_RAD),
+                (_elp_dms(50, 4, 38.89694), 4399609.65932 / _ELP_RAD),
+                (_elp_dms(314, 3, 18.01841), 1542481.19393 / _ELP_RAD),
+                (_elp_dms(304, 20, 55.19575), 786550.32074 / _ELP_RAD))
+_ELP_ATH, _ELP_A0 = 384747.9806743165, 384747.9806448954
+_ELP_AM, _ELP_ALFA = 0.074801329518, 0.002571881335
+_ELP_DTASM = 2.0 * _ELP_ALFA / (3.0 * _ELP_AM)
+_ELP_DELNU = 0.55604 / _ELP_RAD / _ELP_W[0][1]
+_ELP_DELE, _ELP_DELG = 0.01789 / _ELP_RAD, -0.08066 / _ELP_RAD
+_ELP_DELNP, _ELP_DELEP = -0.06424 / _ELP_RAD / _ELP_W[0][1], -0.12879 / _ELP_RAD
+_ELP_DEL = (tuple(_ELP_W[0][k] - _ELP_EART[k] + (math.pi if k == 0 else 0.0) for k in range(5)),   # D
+            tuple(_ELP_EART[k] - _ELP_PERI[k] for k in range(5)),                                  # l'
+            tuple(_ELP_W[0][k] - _ELP_W[1][k] for k in range(5)),                                  # l
+            tuple(_ELP_W[0][k] - _ELP_W[2][k] for k in range(5)))                                  # F
+_ELP_ZETA = (_ELP_W[0][0], _ELP_W[0][1] + 5029.0966 / _ELP_RAD)
+_ELP_P = (0.10180391e-4, 0.47020439e-6, -0.5417367e-9, -0.2507948e-11, 0.463486e-14)
+_ELP_Q = (-0.113469002e-3, 0.12372674e-6, 0.1265417e-8, -0.1371808e-11, -0.320334e-14)
+# Read against JPL Horizons (DE441) at 400 instants from -1999 to 3000 (tests/fixtures/horizons_moon.csv, set "fit"):
+# DE441 minus ELP in J2000 longitude is a + bT + cT² arcseconds, the difference of the two theories' tidal
+# accelerations; it is added. What is left, with 73 more instants kept apart, is the reach below (MEASURED.md).
+_ELP_SECULAR_ARCSEC = (4.30, -1.372, -1.0800)
+_MOON_ERROR_ARCSEC = (60.0, 0.25)          # the reach, a + b T² arcseconds, before the margin
+_EARTH_RADIUS_KM = 6378.14
+
+
+def _elp_terms() -> Tuple[Tuple[int, float, int, Tuple[float, ...]], ...]:
+    """Each kept line as ELP82B forms it: (coordinate, amplitude, power of T it is multiplied by, the coefficients of
+    its argument in T^0 to T^4, radians). Coordinates: 0 longitude and 1 latitude (arcseconds), 2 distance (km)."""
+    out = []
+    for line in _ELP_LINES:
+        f = line[0]
+        iv = (f - 1) % 3
+        if f <= 3:
+            ilu, c = line[1], line[2]
+            a = c[0] - 2.0 * c[0] * _ELP_DELNU / 3.0 if f == 3 else c[0]
+            tgv = c[1] + _ELP_DTASM * c[5]
+            x = a + tgv * (_ELP_DELNP - _ELP_AM * _ELP_DELNU) + c[2] * _ELP_DELG + c[3] * _ELP_DELE + c[4] * _ELP_DELEP
+            ys = [sum(ilu[i] * _ELP_DEL[i][k] for i in range(4)) for k in range(5)]
+            if iv == 2:
+                ys[0] += math.pi / 2.0
+            power = 0
+        else:
+            ints, phase, x = line[1], line[2], line[3]
+            power = 1 if f in (7, 8, 9, 13, 14, 15, 19, 20, 21, 25, 26, 27) else 2 if f >= 34 else 0
+            ys = [phase * _ELP_DEG, 0.0, 0.0, 0.0, 0.0]
+            for k in range(2):
+                if f <= 9 or f >= 22:
+                    ys[k] += ints[0] * _ELP_ZETA[k] + sum(ints[i + 1] * _ELP_DEL[i][k] for i in range(4))
+                elif f < 16:
+                    ys[k] += (ints[8] * _ELP_DEL[0][k] + ints[9] * _ELP_DEL[2][k] + ints[10] * _ELP_DEL[3][k]
+                              + sum(ints[i] * _ELP_PLANETS[i][k] for i in range(8)))
+                else:
+                    ys[k] += (sum(ints[i + 7] * _ELP_DEL[i][k] for i in range(4))
+                              + sum(ints[i] * _ELP_PLANETS[i][k] for i in range(7)))
+        out.append((iv, x, power, tuple(ys)))
+    return tuple(out)
+
+
+_ELP_TERMS = _elp_terms()
+
+
+def _elp_sums(T: float) -> Tuple[float, float, float]:
+    """ELP82B's three series at T centuries from J2000 (TDB): longitude and latitude in arcseconds, distance in km."""
+    tk = (1.0, T, T * T, T ** 3, T ** 4)
+    r = [0.0, 0.0, 0.0]
+    for iv, x, power, ys in _ELP_TERMS:
+        y = ys[0] + ys[1] * T + ys[2] * tk[2] + ys[3] * tk[3] + ys[4] * tk[4]
+        r[iv] += x * tk[power] * math.sin(math.fmod(y, 2.0 * math.pi))
+    return r[0], r[1], r[2]
+
+
+def _moon_place(jde: float) -> Tuple[Tuple[float, float, float], float, float]:
+    """The Moon from Earth's centre at jde (TT): a unit vector in the J2000 equatorial frame, its distance in km, and
+    how far from it, in degrees, the true place may be (the measured reach, half again)."""
+    T = (jde - 2451545.0) / 36525.0
+    s_lon, s_lat, s_dist = _elp_sums(T)
+    lon = s_lon / _ELP_RAD + sum(_ELP_W[0][k] * T ** k for k in range(5))
+    lat, dist = s_lat / _ELP_RAD, s_dist * _ELP_A0 / _ELP_ATH
+    x1 = math.cos(lat) * math.cos(lon)
+    x2 = math.cos(lat) * math.sin(lon)
+    x3 = math.sin(lat)
+    pw = sum(_ELP_P[k] * T ** (k + 1) for k in range(5))
+    qw = sum(_ELP_Q[k] * T ** (k + 1) for k in range(5))
+    ra = 2.0 * math.sqrt(1.0 - pw * pw - qw * qw)
+    pw2, qw2, pwqw = 1.0 - 2.0 * pw * pw, 1.0 - 2.0 * qw * qw, 2.0 * pw * qw
+    pw, qw = pw * ra, qw * ra
+    ex = (pw2 * x1 + pwqw * x2 + pw * x3, pwqw * x1 + qw2 * x2 - qw * x3, -pw * x1 + qw * x2 + (pw2 + qw2 - 1.0) * x3)
+    a, b, c = _ELP_SECULAR_ARCSEC
+    turn = (a + b * T + c * T * T) * _ARCSEC                  # DE441's longitude, about the J2000 ecliptic's pole
+    ex = (ex[0] * math.cos(turn) - ex[1] * math.sin(turn), ex[0] * math.sin(turn) + ex[1] * math.cos(turn), ex[2])
+    ce, se = math.cos(_JPL_OBLIQUITY), math.sin(_JPL_OBLIQUITY)
+    q = (ex[0], ce * ex[1] - se * ex[2], se * ex[1] + ce * ex[2])
+    n = math.sqrt(sum(v * v for v in q))
+    reach = (_MOON_ERROR_ARCSEC[0] + _MOON_ERROR_ARCSEC[1] * T * T) / 3600.0 * _ERROR_MARGIN
+    return (q[0] / n, q[1] / n, q[2] / n), dist, reach
+
+
+def _precess_to_date(v: Tuple[float, float, float], jde: float) -> Tuple[float, float, float]:
+    """A J2000 equatorial unit vector carried to the mean equator and equinox of date (IAU 2006 angles; Capitaine,
+    Wallace and Chapront 2003). Nutation, under 20", is left in the reach."""
+    T = (jde - 2451545.0) / 36525.0
+    zeta = (2.650545 + 2306.083227 * T + 0.2988499 * T ** 2 + 0.01801828 * T ** 3 - 0.000005971 * T ** 4) * _ARCSEC
+    z = (-2.650545 + 2306.077181 * T + 1.0927348 * T ** 2 + 0.01826837 * T ** 3 - 0.000028596 * T ** 4) * _ARCSEC
+    th = (2004.191903 * T - 0.4294934 * T ** 2 - 0.04182264 * T ** 3 - 0.000007089 * T ** 4) * _ARCSEC
+    cz, sz, cZ, sZ, ct, st = math.cos(zeta), math.sin(zeta), math.cos(z), math.sin(z), math.cos(th), math.sin(th)
+    m = ((cZ * ct * cz - sZ * sz, -cZ * ct * sz - sZ * cz, -cZ * st),
+         (sZ * ct * cz + cZ * sz, -sZ * ct * sz + cZ * cz, -sZ * st),
+         (st * cz, -st * sz, ct))
+    return (sum(m[0][j] * v[j] for j in range(3)), sum(m[1][j] * v[j] for j in range(3)),
+            sum(m[2][j] * v[j] for j in range(3)))
+
+
+def _altitude_azimuth(v: Tuple[float, float, float], jd_ut: float, lat: float, lon: float) -> Tuple[float, float]:
+    """Geocentric altitude and azimuth (degrees; azimuth from the south, west positive) of a unit vector of date, by
+    the mean sidereal time (IAU 1982, Meeus 12.4), no refraction."""
+    T = (jd_ut - 2451545.0) / 36525.0
+    gmst = 280.46061837 + 360.98564736629 * (jd_ut - 2451545.0) + 0.000387933 * T * T - T ** 3 / 38710000.0
+    ra, dec = math.atan2(v[1], v[0]), math.asin(max(-1.0, min(1.0, v[2])))
+    h_angle = math.radians(gmst + lon) - ra
+    phi = math.radians(lat)
+    alt = math.asin(max(-1.0, min(1.0, math.sin(phi) * math.sin(dec) + math.cos(phi) * math.cos(dec) * math.cos(h_angle))))
+    az = math.atan2(math.sin(h_angle), math.cos(h_angle) * math.sin(phi) - math.tan(dec) * math.cos(phi))
+    return math.degrees(alt), math.degrees(az)
+
+
+_SUNSET_ALTITUDE = -0.8333        # the Sun's centre when its upper limb meets the horizon, with 34' of refraction
+_CRESCENT_SEEN_Q = 0.6            # above it, every one of Yallop's 271 evening attempts saw the crescent (MEASURED.md)
+_CRESCENT_UNSEEN_Q = -0.293       # Yallop's F, below the Danjon limit; no one of the 271 saw it by eye below -0.223
+_CRESCENT_DT_ERROR_DAYS = 5.0 / 1440.0    # 1600 to 2100: ΔT known from the telescope's timings, or near enough ahead
+_CRESCENT_BEST_TIME_Q = 0.05      # per degree of error: what moving the best time with moonset may add (MEASURED.md)
+_CRESCENT_STEPS = (-1.0, -0.5, 0.0, 0.5, 1.0)   # ΔT read at its ends, its middle and between
+
+
+def _crescent_sky(jd_ut: float, lat: float, lon: float, dt: float) -> Dict[str, Any]:
+    jde = jd_ut + dt
+    sun, sun_reach = _sky_place("sun", jde)
+    moon, dist, moon_reach = _moon_place(jde)
+    hs, azs = _altitude_azimuth(_precess_to_date(sun, jde), jd_ut, lat, lon)
+    hm, azm = _altitude_azimuth(_precess_to_date(moon, jde), jd_ut, lat, lon)
+    return {"sun": sun, "moon": moon, "hs": hs, "hm": hm, "azs": azs, "azm": azm,
+            "parallax": math.asin(_EARTH_RADIUS_KM / dist), "reach": sun_reach + moon_reach}
+
+
+def _going_down(f: Any, t0: float, t1: float) -> Optional[float]:
+    """The first moment in [t0, t1] at which f passes from above 0 to 0 or below: half-hour steps, then halving."""
+    a, fa = t0, f(t0)
+    while a < t1:
+        b = min(a + 1.0 / 48.0, t1)
+        fb = f(b)
+        if fa > 0.0 >= fb:
+            for _ in range(16):                       # to within 0.03 s
+                mid = (a + b) / 2.0
+                if f(mid) > 0.0:
+                    a = mid
+                else:
+                    b = mid
+            return (a + b) / 2.0
+        a, fa = b, fb
+    return None
+
+
+def _east_of_sun_deg(sun: Tuple[float, float, float], moon: Tuple[float, float, float]) -> float:
+    """How far east of the Sun the Moon stands in longitude on the J2000 ecliptic, 0 to 360 degrees."""
+    ce, se = math.cos(_JPL_OBLIQUITY), math.sin(_JPL_OBLIQUITY)
+    lam = [math.atan2(v[1] * ce + v[2] * se, v[0]) for v in (sun, moon)]
+    return math.degrees(lam[1] - lam[0]) % 360.0
+
+
+def _crescent_q(noon_ut: float, lat: float, lon: float, dt: float) -> Dict[str, Any]:
+    """Yallop's q for the evening after noon_ut (UT): sunset, moonset, the best time (5 sunset + 4 moonset) / 9, and
+    there q = (ARCV - (11.8371 - 6.3226 W' + 0.7319 W'^2 - 0.1018 W'^3)) / 10. q is None when the Moon is below the
+    horizon at sunset; "outside" says why the method does not reach the evening (no sunset, no moonset, no crescent)."""
+    sunset = _going_down(lambda t: _crescent_sky(t, lat, lon, dt)["hs"] - _SUNSET_ALTITUDE, noon_ut, noon_ut + 0.6)
+    if sunset is None:
+        return {"outside": "there is no sunset (the Sun stays up, or stays down)"}
+
+    def moon_up(t: float) -> float:
+        s = _crescent_sky(t, lat, lon, dt)
+        return s["hm"] - (0.7275 * math.degrees(s["parallax"]) - 0.5667)
+
+    out: Dict[str, Any] = {"sunset_ut": sunset}
+    if moon_up(sunset) <= 0.0:                     # down at sunset: no evening crescent, whatever its age
+        before = _going_down(moon_up, sunset - 0.5, sunset)
+        out.update(q=None, lag_minutes=None if before is None else (before - sunset) * 1440.0)
+        return out
+    at_sunset = _crescent_sky(sunset, lat, lon, dt)
+    east = _east_of_sun_deg(at_sunset["sun"], at_sunset["moon"])
+    if east > 90.0:
+        out["outside"] = ("the Moon was waning, west of the Sun, not a new crescent" if east > 180.0
+                          else "the Moon was past its first quarter, not a crescent")
+        return out
+    moonset = _going_down(moon_up, sunset, sunset + 0.5)
+    if moonset is None:
+        out["outside"] = "the Moon does not set that night"
+        return out
+    out["moonset_ut"] = moonset
+    best = (5.0 * sunset + 4.0 * moonset) / 9.0
+    s = _crescent_sky(best, lat, lon, dt)
+    arcl = _angle_deg(s["sun"], s["moon"])
+    arcv = s["hm"] - s["hs"]
+    sd = 0.27245 * math.degrees(s["parallax"]) * 60.0
+    sd_topo = sd * (1.0 + math.sin(math.radians(s["hm"])) * math.sin(s["parallax"]))
+    width = sd_topo * (1.0 - math.cos(math.radians(arcl)))
+    q = (arcv - (11.8371 - 6.3226 * width + 0.7319 * width ** 2 - 0.1018 * width ** 3)) / 10.0
+    # how far q may move for each degree either body may be off: 0.1 by ARCV, by the width as ARCL moves, and by the
+    # best time moving with moonset
+    by_width = abs(6.3226 - 1.4638 * width + 0.3054 * width ** 2) / 10.0 * sd_topo * math.sin(math.radians(arcl))
+    q_per_deg = 0.1 + by_width * math.pi / 180.0 + _CRESCENT_BEST_TIME_Q
+    out.update(best_ut=best, arcl_deg=arcl, arcv_deg=arcv, daz_deg=s["azs"] - s["azm"], width_arcmin=width, q=q,
+               lag_minutes=(moonset - sunset) * 1440.0, reach_q=s["reach"] * q_per_deg)
+    return out
+
+
+def _yallop_zone(q: float) -> str:
+    for zone, low in (("A", 0.216), ("B", -0.014), ("C", -0.160), ("D", -0.232), ("E", -0.293)):
+        if q > low:
+            return zone
+    return "F"
+
+
+def verify_crescent(spec: Dict[str, Any]) -> VerifierResult:
+    """Whether the new crescent could be seen by the naked eye, in a clear sky, on the evening of a date at a place.
+    Yallop's q (NAO Technical Note 69) at the best time, from ELP 2000-82B and the Sun's elements, worked out across
+    ΔT's error; the crescent is held seen above q 0.6 and unseen below -0.293 (Yallop's F, the Danjon limit), the
+    bounds Yallop's 271 evening records keep with room; between them no verdict is given."""
+    name = "ephemeris.crescent"
+    iso, claim = spec.get("iso_date"), spec.get("claimed_crescent_visible")
+    if not iso or claim is None or spec.get("lat") is None or spec.get("lon") is None:
+        return na(name)
+    if not isinstance(claim, bool):
+        return error(name, f"claimed_crescent_visible is true or false, not {claim!r}")
+    try:
+        lat, lon = spec.get("lat"), spec.get("lon")
+        if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lat, lon)):
+            raise ValueError("lat and lon are numbers of degrees (north and east positive)")
+        lat, lon = float(lat), float(lon)
+        if not (math.isfinite(lat) and math.isfinite(lon)) or abs(lat) > 90 or abs(lon) > 180:
+            raise ValueError(f"lat must be within ±90 and lon within ±180 (got {lat:g}, {lon:g})")
+        y, m, d = _read_date(iso, bc=True, calendar=spec.get("calendar"))
+    except ValueError as e:
+        return error(name, str(e))
+    if not _SKY_FIRST_YEAR <= y <= _SKY_LAST_YEAR:
+        return error(name, f"{iso} is outside {_SKY_FIRST_YEAR} to {_SKY_LAST_YEAR}, the years this check was "
+                           f"measured on against JPL Horizons")
+    noon = _julian_day(y, m, d + 0.5, spec.get("calendar")) - lon / 360.0      # the place's mean noon, in UT
+    dt0 = _delta_t_days(noon)
+    spread = _CRESCENT_DT_ERROR_DAYS if 1600 <= y <= 2100 else _TIME_ERROR_DAYS
+    readings = []
+    for step in _CRESCENT_STEPS:
+        r = _crescent_q(noon, lat, lon, dt0 + step * spread)
+        if r.get("outside"):
+            data = {"iso_date": iso, "lat": lat, "lon": lon, "delta_t_step": step}
+            return outside_range(name, f"{r['outside']} at latitude {lat:g}, longitude {lon:g} on the evening of "
+                                       f"{iso}", data, formula="Yallop's q at the best time after sunset")
+        readings.append(r)
+    mid = readings[len(readings) // 2]
+    qs = [r["q"] for r in readings if r["q"] is not None]
+    reach_q = max(r.get("reach_q") or 0.0 for r in readings)
+    # how far q may move between two readings of ΔT, so that a turn between them is not missed
+    reach_q += max((abs(a["q"] - b["q"]) for a, b in zip(readings, readings[1:])
+                    if a["q"] is not None and b["q"] is not None), default=0.0)
+    lowest = min(qs) - reach_q if len(qs) == len(readings) else None   # None: on some reading the Moon was down
+    highest = max(qs) + reach_q if qs else None
+    data: Dict[str, Any] = {
+        "iso_date": iso, "calendar": _calendar(y, m, d, spec.get("calendar")), "year": _year_words(y),
+        "lat": lat, "lon": lon, "claimed_crescent_visible": claim,
+        "sunset_ut": _jd_to_iso_minute(mid["sunset_ut"]),
+        "q": mid.get("q"), "q_least": lowest, "q_most": highest,
+        "zone": None if mid.get("q") is None else _yallop_zone(mid["q"]),
+        "lag_minutes": mid.get("lag_minutes"),
+        "delta_t_error_minutes": spread * 1440.0,
+        "method": ("Yallop's q (NAO Technical Note 69, 1997) at the best time (5 sunset + 4 moonset)/9; the Moon by "
+                   "ELP 2000-82B (194 terms, its tidal term fitted to DE441), the Sun by JPL's approximate elements; "
+                   "held seen above q 0.6 and unseen below q -0.293 (MEASURED.md)"),
+        "not_checked": "the weather, the horizon's haze or hills, and the eye of whoever looked",
+    }
+    for key in ("arcl_deg", "arcv_deg", "width_arcmin"):
+        if mid.get(key) is not None:
+            data[key] = mid[key]
+    seen = lowest is not None and lowest > _CRESCENT_SEEN_Q
+    unseen = highest is None or highest < _CRESCENT_UNSEEN_Q
+    at = f"at latitude {lat:g}, longitude {lon:g} on the evening of {iso} ({_year_words(y)}, {data['calendar']} calendar)"
+    if highest is None:
+        why = "the Moon was below the horizon at sunset"
+    elif lowest is None:
+        why = (f"across ΔT's error the Moon was below the horizon at sunset on some readings, and q was at most "
+               f"{highest:+.3f}")
+    else:
+        middle = "the Moon was down at sunset" if mid.get("q") is None else f"q is {mid['q']:+.3f}"
+        why = f"{middle}, from {lowest:+.3f} to {highest:+.3f} across ΔT's error and the bodies' reach"
+    if (claim and seen) or (not claim and unseen):
+        return confirm(name, f"{at}: {why}, so the crescent {'could' if claim else 'could not'} be seen by the "
+                             f"naked eye, as claimed (the weather is not checked)", data)
+    if (claim and unseen) or (not claim and seen):
+        data["counterexample"] = {"what": "q", "claimed": "seen" if claim else "not seen",
+                                  "recomputed": [lowest, highest]}
+        return mismatch(name, f"{at}: {why}, so the crescent {'could not' if claim else 'could'} be seen by the "
+                              f"naked eye in a clear sky", data)
+    return na(name, f"{at}: {why}; between q -0.293 and 0.6 a crescent may or may not be seen, too near to decide", data)
+
+
 # ── Equinoxes & solstices (Meeus ch. 27) ───────────────────────────────
 # Approximation: each event time as a function of year. Returns Julian
 # day; convert to date with floor of (jd - 0.5) + epoch shift.
@@ -1096,6 +1629,8 @@ _RULES = [
     (lambda ev: (ev.get("iso_date") and ev.get("bodies") is not None
                  and (ev.get("claimed_within_deg") is not None or ev.get("claimed_separation_deg") is not None)),
      verify_separation),
+    (lambda ev: (ev.get("iso_date") and ev.get("claimed_crescent_visible") is not None
+                 and ev.get("lat") is not None and ev.get("lon") is not None), verify_crescent),
     (lambda ev: (ev.get("year") is not None and ev.get("event") and ev.get("claimed_event_iso")), verify_equinox_solstice),
     (lambda ev: (ev.get("iso_date") and ev.get("lat") is not None and ev.get("lon") is not None and ev.get("tz_offset_hours") is not None), verify_sunrise_sunset),
     (lambda ev: (ev.get("sky_event") and ev.get("span_from_iso") and ev.get("span_to_iso")), verify_sky_coincidence),
