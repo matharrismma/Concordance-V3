@@ -19,8 +19,9 @@ from concordance_core.engine import validate_packet
 from concordance_core.verifiers import base as B
 
 DATA = Path(__file__).resolve().parent.parent / "data"
-# Still true with the number changed: a wider error bound, and a higher wage beside "it meets the minimum".
-STILL_TRUE = {("approximation", "claimed_error"), ("labor", "claimed_hourly_rate")}
+# Still true with the number changed: a wider error bound, a higher wage beside "it meets the minimum", and a wider
+# span two bodies came within (0.56 degrees apart is within 14 degrees too).
+STILL_TRUE = {("approximation", "claimed_error"), ("labor", "claimed_hourly_rate"), ("ephemeris", "claimed_within_deg")}
 
 
 def _true_packets():

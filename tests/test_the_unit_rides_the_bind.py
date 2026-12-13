@@ -267,9 +267,10 @@ READ = {
         "actual_angle_deg actual_bearing_deg actual_critical_angle_deg actual_theta2_deg angle_deg aov_deg "
         "bearing_deg bond_angle_deg central_angle_deg claimed_angle_deg claimed_angle_of_view_deg claimed_bearing_deg "
         "claimed_bond_angle_deg claimed_central_angle_deg claimed_critical_angle_deg claimed_deg "
-        "claimed_interior_angle_sum_deg claimed_theta2_deg claimed_theta_deg compton_angle_deg critical_angle_deg "
-        "diff_deg forward_azimuth_deg ideal_bond_angle_deg ideal_central_angle_deg reverse_azimuth_deg "
-        "standard_cutoff_deg sum_deg theta1_deg theta2_deg theta_deg tolerance_deg "
+        "claimed_interior_angle_sum_deg claimed_least_deg claimed_most_deg claimed_separation_deg claimed_theta2_deg "
+        "claimed_theta_deg claimed_within_deg compton_angle_deg critical_angle_deg "
+        "diff_deg forward_azimuth_deg ideal_bond_angle_deg ideal_central_angle_deg reach_deg reverse_azimuth_deg "
+        "separation_deg standard_cutoff_deg sum_deg theta1_deg theta2_deg theta_deg tolerance_deg "
     ),
     "eV": (
         "E_F_eV E_eV claimed_energy_level_eV "
@@ -400,7 +401,9 @@ def test_every_name_a_unit_is_read_from_is_one_that_was_reviewed():
     # 469 since 2026-12-06: schwarzschild_radius_m, the horizon an escape speed is asked outside of (astronomy)
     # 483 since 2026-12-07: the superheterodyne's fourteen frequencies (electrical), each a frequency in Hz, read
     # 484 since 2026-12-12: decay_age_years, a radiocarbon fraction's age at the 5730-year half-life (archaeology), read
-    assert sum(len(v) for v in found.values()) == 484
+    # 490 since 2026-12-12: ephemeris.separation's six, each an angle on the sky in degrees (claimed_within_deg,
+    # claimed_separation_deg, claimed_least_deg, claimed_most_deg, separation_deg, reach_deg), read
+    assert sum(len(v) for v in found.values()) == 490
 
 
 def test_the_names_set_aside_are_still_in_the_checks():

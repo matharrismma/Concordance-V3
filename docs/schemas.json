@@ -6429,6 +6429,32 @@
     "orbit_central_mass_kg",
     "orbit_semi_major_m"
    ],
+   "separation": [
+    "bodies",
+    "calendar",
+    "claimed",
+    "claimed_least_deg",
+    "claimed_most_deg",
+    "claimed_separation_deg",
+    "claimed_within_deg",
+    "counterexample",
+    "date_tolerance_days",
+    "farthest",
+    "g",
+    "held_at",
+    "iso_date",
+    "method",
+    "nearest",
+    "not_checked",
+    "reach_deg",
+    "recomputed",
+    "separation_deg",
+    "tz_offset_hours",
+    "ut",
+    "what",
+    "window_days",
+    "year"
+   ],
    "sky_coincidence": [
     "_",
     "_moon",
@@ -6477,6 +6503,7 @@
    "ephemeris.julian_day",
    "ephemeris.moon_phase",
    "ephemeris.eclipse",
+   "ephemeris.separation",
    "ephemeris.equinox_solstice",
    "ephemeris.sunrise_sunset",
    "ephemeris.sky_coincidence"
@@ -6486,6 +6513,15 @@
     "EPH_VERIFY": {
      "additionalProperties": true,
      "properties": {
+      "bodies": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "claimed_eclipse": {
        "type": [
         "number",
@@ -6531,6 +6567,15 @@
         "object"
        ]
       },
+      "claimed_separation_deg": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "claimed_share": {
        "type": [
         "number",
@@ -6550,6 +6595,15 @@
        ]
       },
       "claimed_sunset_hour": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_within_deg": {
        "type": [
         "number",
         "string",
@@ -6681,6 +6735,8 @@
    },
    "reads": {
     "claimed_orbital_period_s": "s",
+    "claimed_separation_deg": "deg",
+    "claimed_within_deg": "deg",
     "orbit_central_mass_kg": "kg",
     "orbit_semi_major_m": "m",
     "tz_offset_hours": "h"
