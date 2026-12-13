@@ -1,9 +1,16 @@
 """Physical constants verifier.
 
-CODATA 2018 recommended values for fundamental physical constants.
-All values are public domain (US government via NIST). Where a value
-is exact by SI definition (post-2019 redefinition), the constant is
-marked accordingly.
+CODATA 2022 recommended values for fundamental physical constants
+(NIST, https://physics.nist.gov/cuu/Constants/Table/allascii.txt, the
+"2022 CODATA adjustment"). All values are public domain (US government
+via NIST). Where a value is exact by SI definition (post-2019
+redefinition), the constant is marked accordingly.
+
+2026-12-12: the table was CODATA 2018. Nine of its measured values have
+moved since (alpha, the electron, proton and neutron masses, the atomic
+mass unit, epsilon_0, mu_0, the Rydberg constant, the Bohr radius), so a
+claim of today's value judged at its own precision was refused. A claim
+of the 2018 value is read by "codata": 2018.
 
 Checks:
   * physical_constant.value — claim of a named constant's value matches
@@ -15,6 +22,7 @@ CONST_VERIFY shape:
       "claimed_value": 299792458,
       "claimed_unit": "m/s",           # optional, must match if given
       "rel_tol": 1e-4,                 # optional, default 1e-4
+      "codata": 2022,                  # optional: 2022 (default) or 2018, the adjustment the claim cites
     }
 """
 from __future__ import annotations
@@ -35,23 +43,43 @@ _CONSTANTS: Dict[str, Dict[str, Any]] = {
     "boltzmann_constant":         {"value": 1.380_649e-23,            "unit": "J/K",          "exact": True,  "note": "exact since 2019 SI"},
     "avogadro_constant":          {"value": 6.022_140_76e23,          "unit": "1/mol",        "exact": True,  "note": "exact since 2019 SI"},
     "gas_constant":               {"value": 8.314_462_618,            "unit": "J/(mol*K)",    "exact": True,  "note": "exact (N_A * k_B)"},
-    "electron_mass":              {"value": 9.109_383_7015e-31,       "unit": "kg",           "exact": False},
-    "proton_mass":                {"value": 1.672_621_923_69e-27,     "unit": "kg",           "exact": False},
-    "neutron_mass":               {"value": 1.674_927_498_04e-27,     "unit": "kg",           "exact": False},
-    "atomic_mass_unit":           {"value": 1.660_539_066_60e-27,     "unit": "kg",           "exact": False},
+    "electron_mass":              {"value": 9.109_383_7139e-31,       "unit": "kg",           "exact": False},
+    "proton_mass":                {"value": 1.672_621_925_95e-27,     "unit": "kg",           "exact": False},
+    "neutron_mass":               {"value": 1.674_927_500_56e-27,     "unit": "kg",           "exact": False},
+    "atomic_mass_unit":           {"value": 1.660_539_068_92e-27,     "unit": "kg",           "exact": False},
     "gravitational_constant":     {"value": 6.674_30e-11,             "unit": "m^3/(kg*s^2)", "exact": False, "note": "G; weakest-measured fundamental"},
-    "vacuum_permittivity":        {"value": 8.854_187_8128e-12,       "unit": "F/m",          "exact": False, "note": "epsilon_0"},
-    "vacuum_permeability":        {"value": 1.256_637_062_12e-6,      "unit": "N/A^2",        "exact": False, "note": "mu_0"},
-    "fine_structure_constant":    {"value": 7.297_352_5693e-3,        "unit": "dimensionless","exact": False, "note": "alpha"},
-    "rydberg_constant":           {"value": 1.097_373_156_8160e7,     "unit": "1/m",          "exact": False},
-    "bohr_radius":                {"value": 5.291_772_109_03e-11,     "unit": "m",            "exact": False, "note": "a_0"},
+    "vacuum_permittivity":        {"value": 8.854_187_8188e-12,       "unit": "F/m",          "exact": False, "note": "epsilon_0"},
+    "vacuum_permeability":        {"value": 1.256_637_061_27e-6,      "unit": "N/A^2",        "exact": False, "note": "mu_0"},
+    "fine_structure_constant":    {"value": 7.297_352_5643e-3,        "unit": "dimensionless","exact": False, "note": "alpha"},
+    "rydberg_constant":           {"value": 1.097_373_156_8157e7,     "unit": "1/m",          "exact": False},
+    "bohr_radius":                {"value": 5.291_772_105_44e-11,     "unit": "m",            "exact": False, "note": "a_0"},
     "stefan_boltzmann_constant":  {"value": 5.670_374_419e-8,         "unit": "W/(m^2*K^4)",  "exact": False, "note": "sigma"},
     "standard_gravity":           {"value": 9.806_65,                 "unit": "m/s^2",        "exact": True,  "note": "exact by definition"},
     "atmosphere":                 {"value": 101_325.0,                "unit": "Pa",           "exact": True,  "note": "1 atm; exact by definition"},
-    "molar_volume_stp":           {"value": 0.022_413_969_54,         "unit": "m^3/mol",      "exact": False, "note": "ideal gas at 0°C, 100 kPa"},
+    "molar_volume_stp":           {"value": 0.022_413_969_54,         "unit": "m^3/mol",      "exact": False, "note": "ideal gas at 0°C, 101.325 kPa (1 atm); at 100 kPa it is 0.022 710 954 64"},
     "wien_displacement_constant": {"value": 2.897_771_955e-3,         "unit": "m*K",          "exact": False},
     "faraday_constant":           {"value": 96_485.332_12,            "unit": "C/mol",        "exact": True,  "note": "exact (N_A * e)"},
 }
+
+# CODATA 2018, read from https://physics.nist.gov/cuu/Constants/ArchiveASCII/allascii_2018.txt: the values that moved
+# in 2022, for a claim that cites the 2018 adjustment ("codata": 2018). Every other value is the same in both.
+_CODATA_2018: Dict[str, float] = {
+    "electron_mass": 9.109_383_7015e-31, "proton_mass": 1.672_621_923_69e-27, "neutron_mass": 1.674_927_498_04e-27,
+    "atomic_mass_unit": 1.660_539_066_60e-27, "vacuum_permittivity": 8.854_187_8128e-12,
+    "vacuum_permeability": 1.256_637_062_12e-6, "fine_structure_constant": 7.297_352_5693e-3,
+    "rydberg_constant": 1.097_373_156_8160e7, "bohr_radius": 5.291_772_109_03e-11,
+}
+_EDITIONS = (2022, 2018)
+
+
+def _edition(spec: Dict[str, Any]) -> int:
+    """The CODATA adjustment a claim cites: 2022 unless it says 2018. Raises ValueError."""
+    raw = spec.get("codata", 2022)
+    text = str(raw).strip()
+    if isinstance(raw, bool) or text not in ("2022", "2018"):
+        raise ValueError(f"codata is 2022 or 2018, not {raw!r}")
+    return 2018 if text == "2018" else 2022
+
 
 # Common synonyms → canonical key. The classifier will hand us whatever
 # Claude returned; this absorbs the variants without complaining.
@@ -183,7 +211,11 @@ def verify_physical_constant(spec: Dict[str, Any]) -> VerifierResult:
         claim = float(claimed)
     except (TypeError, ValueError):
         return na(name)
-    actual = record["value"]
+    try:
+        edition = _edition(spec)
+    except ValueError as e:
+        return error(name, str(e))
+    actual = _CODATA_2018.get(canonical, record["value"]) if edition == 2018 else record["value"]
     rel_tol = clamp_tol(spec, "rel_tol", 1e-4)
     if actual == 0:
         threshold = 1e-12
@@ -200,8 +232,11 @@ def verify_physical_constant(spec: Dict[str, Any]) -> VerifierResult:
         "rel_tol": rel_tol,
         "exact": record.get("exact", False),
         "note": record.get("note", ""),
-        "source": "CODATA 2018 / NIST",
+        "source": f"CODATA {edition} / NIST",
+        "codata": edition,
     }
+    if edition == 2022 and canonical in _CODATA_2018:
+        data["codata_2018_value"] = _CODATA_2018[canonical]   # a claim of it is read by "codata": 2018
     # If a unit was provided and doesn't match after normalization, surface
     # that distinctly. We normalize common synonyms ("meter/second" → "m/s")
     # so the verifier doesn't fail on cosmetic format differences.
@@ -366,7 +401,7 @@ def verify_constant_relation(spec: Dict[str, Any]) -> VerifierResult:
         "diff": diff,
         "rel_diff": rel_diff,
         "rel_tol": rel_tol,
-        "source": "CODATA 2018 / NIST",
+        "source": "CODATA 2022 / NIST",
     }
     # the table value is the anchor; the relation's output must land inside rel_tol of it
     if not actual:

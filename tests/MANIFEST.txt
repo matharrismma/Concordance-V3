@@ -196,6 +196,7 @@ test_quantum_computing.py
 test_radio_checks.py
 test_reach_front_door.py
 test_real_estate.py
+test_records_read_as_written.py
 test_receipt_conformance.py
 test_receipt_page.py
 test_redact.py

@@ -33,7 +33,7 @@ from .base import dispatch
 from . import physical_constants as _pc
 
 _HBAR = 1.054571817e-34   # J·s
-_ME = 9.1093837015e-31    # kg
+_ME = 9.1093837139e-31    # kg (CODATA 2022)
 # alpha-anchored checks read from the ONE constant source, so h, e, alpha match the rest of the engine
 _C = {c["constant"]: c["value"] for c in _pc.list_constants()}
 _LIGHT = _C["speed_of_light"]

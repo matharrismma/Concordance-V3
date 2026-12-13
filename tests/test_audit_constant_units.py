@@ -71,7 +71,8 @@ def test_the_exact_codata_value_is_never_eaten_by_the_airlock():
     assert clean == "the fine structure constant is 0.0072973525693" and held == {}
     clean, held = redact.redact("card 4532015112830366 on file")               # a real card still goes
     assert "[CARD_1]" in clean and held
-    assert _verdict("The fine structure constant is 0.0072973525693.") == "HOLDS"
+    assert _verdict("The fine structure constant is 0.0072973525643.") == "HOLDS"   # CODATA 2022
+    assert _verdict("The fine structure constant is 0.0072973525693.") == "BROKEN"  # CODATA 2018, moved 4.5 sigma since
     assert _verdict("The fine structure constant is 0.00729927.") == "BROKEN"   # 1/137 is a rounding, not the value
 
 

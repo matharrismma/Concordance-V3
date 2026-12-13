@@ -2,10 +2,20 @@
 many other domains' packets, especially governance which already
 relies on epoch math).
 
-Deterministic checks against canonical calendar rules: Gregorian leap
-years, ISO-8601 timestamp validity, day-of-week derivation, and
-duration arithmetic. All checks use Python stdlib datetime; no
-external dependencies.
+Deterministic checks against canonical calendar rules: leap years,
+ISO-8601 timestamp validity, day-of-week derivation, and duration
+arithmetic. No external dependencies.
+
+A DATE IS READ IN THE CALENDAR IT WAS WRITTEN IN (2026-12-12). The leap
+year and the weekday read a date as ephemeris does: Julian to 1582-10-04,
+Gregorian from 1582-10-15. They had read every date as Gregorian, so the
+records of their own time were refused: Hastings (Saturday 1066-10-14),
+Columbus's landfall (Friday 1492-10-12), the Friday 3 April AD 33, and
+1500 as a leap year. The Gregorian calendar did not begin everywhere in
+1582 (Britain and its colonies kept the Julian until 1752, Russia until
+1918), so "calendar": "julian" or "gregorian" reads a date in the one its
+place used; ISO 8601 itself is "gregorian". A year before AD 1 is not read
+here (history counts 1 BC as -1, astronomy as 0).
 
 Public-domain reference: Gregorian calendar (universally adopted
 civil time standard); ISO 8601 (international standard, widely
@@ -14,13 +24,13 @@ documented in public-domain summaries).
 Checks performed:
 
   * calendar_time.leap_year
-      Year is leap iff (year % 4 == 0) and not (year % 100 == 0 and
-      year % 400 != 0). Matches claim.
+      Julian (to 1582): every fourth year. Gregorian (from 1583): every
+      fourth year, except a century not divisible by 400. Matches claim.
   * calendar_time.iso8601_valid
       Timestamp string parses as a valid ISO 8601 datetime.
   * calendar_time.day_of_week
-      Stdlib datetime computes weekday for a given date; matches
-      claimed weekday name.
+      The weekday from the Julian Day of the date (Meeus ch. 7), in the
+      date's calendar; matches claimed weekday name.
   * calendar_time.duration_addition
       start_iso + duration_seconds == claimed_end_iso (exact match
       modulo timezone normalization).
@@ -35,6 +45,7 @@ CAL_VERIFY packet shape (any subset of fields):
 
       "date_iso": "2026-05-02",
       "claimed_day_of_week": "Saturday",
+      "calendar": "julian",            # optional, for leap_year and day_of_week
 
       "start_iso": "2026-05-02T00:00:00Z",
       "duration_seconds": 86400,
@@ -49,6 +60,7 @@ from typing import Any, Dict, List
 from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band
 from .base import dispatch  # declarative run() driver
 from ._integer import _exact_integer, _exact_bool  # THE RULE (verifiers/_integer.py)
+from .ephemeris import _calendar, _julian_day, _read_date  # one reading of a date, in its calendar
 
 
 _WEEKDAY_NAMES = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
@@ -63,6 +75,26 @@ def _is_leap_gregorian(year: int) -> bool:
     return year % 4 == 0
 
 
+_CALENDARS = {"julian": "Julian", "gregorian": "Gregorian"}
+_DATE_SPACE = re.compile(r"^([+-]?\d{4}-\d{1,2}-\d{1,2}) (?=\d)")
+_LAST_SWITCH = (1923, 3, 1)      # Greece, the last to leave the Julian calendar for civil dates
+_SWITCH_NOTE = ("the Gregorian calendar began 1582-10-15 in Italy, Spain and Portugal; Britain and its colonies "
+                "kept the Julian until 1752-09-02, Russia until 1918: send calendar 'julian' or 'gregorian' to read "
+                "a date as its place wrote it")
+_LEAP_RULES = {"Julian": "Julian: every fourth year",
+               "Gregorian": "Gregorian: divisible by 4, except century not divisible by 400"}
+
+
+def _read_calendar(spec: Dict[str, Any]) -> Any:
+    """The calendar a claim names ("Julian" or "Gregorian"), or None to read by the date. Raises ValueError."""
+    raw = spec.get("calendar")
+    if raw is None:
+        return None
+    if not isinstance(raw, str) or raw.strip().lower() not in _CALENDARS:
+        raise ValueError(f"calendar is 'julian' or 'gregorian', not {raw!r}")
+    return _CALENDARS[raw.strip().lower()]
+
+
 def verify_leap_year(spec: Dict[str, Any]) -> VerifierResult:
     name = "calendar_time.leap_year"
     year = spec.get("year")
@@ -74,14 +106,22 @@ def verify_leap_year(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     try:                                   # an input (THE RULE)
         y = _exact_integer(year, "year")
+        named = _read_calendar(spec)
     except (TypeError, ValueError) as e:
         return error(name, str(e))
-    actual = _is_leap_gregorian(y)
+    if y < 1:
+        return error(name, "a year before AD 1 is not read here: history counts 1 BC as -1 and astronomy as 0, "
+                           "and the two put the leap years in different places")
+    used = named or ("Julian" if y <= 1582 else "Gregorian")
+    actual = (y % 4 == 0) if used == "Julian" else _is_leap_gregorian(y)
     data = {"year": y, "actual_leap": actual, "claimed_leap": _exact_bool(claimed, "claimed_is_leap_year"),
-            "rule": "Gregorian: divisible by 4, except century not divisible by 400"}
+            "calendar": used, "rule": _LEAP_RULES[used]}
+    if named is None and 1582 < y and (y, 1, 1) < _LAST_SWITCH and (y % 4 == 0) != actual:
+        data["calendar_note"] = _SWITCH_NOTE          # a year the two calendars disagree on, in the years both were in use
     if actual == _exact_bool(claimed, "claimed_is_leap_year"):
-        return confirm(name, f"{y} leap year = {actual} (matches claim)", data)
-    return mismatch(name, f"{y} leap year = {actual}, claimed {_exact_bool(claimed, 'claimed_is_leap_year')}", data)
+        return confirm(name, f"{y} leap year = {actual} in the {used} calendar (matches claim)", data)
+    return mismatch(name, f"{y} leap year = {actual} in the {used} calendar, "
+                          f"claimed {_exact_bool(claimed, 'claimed_is_leap_year')}", data)
 
 
 def verify_iso8601_valid(spec: Dict[str, Any]) -> VerifierResult:
@@ -115,21 +155,30 @@ def verify_day_of_week(spec: Dict[str, Any]) -> VerifierResult:
     if date_iso is None or claimed is None:
         return na(name)
     try:
-        normalized = str(date_iso).replace("Z", "+00:00") if isinstance(date_iso, str) else date_iso
-        dt = datetime.fromisoformat(normalized)
-    except (ValueError, TypeError):
-        return error(name, f"date_iso could not be parsed: {date_iso!r}")
-    weekday_idx = dt.weekday()  # Monday = 0
+        named = _read_calendar(spec)
+    except ValueError as e:
+        return error(name, str(e))
+    try:                                   # a space may stand for the T between the date and a time (RFC 3339)
+        text = _DATE_SPACE.sub(r"\1T", date_iso, count=1) if isinstance(date_iso, str) else date_iso
+        y, m, d = _read_date(text, calendar=named)
+    except ValueError as e:
+        return error(name, f"date_iso could not be read: {date_iso!r} ({e})")
+    used = _calendar(y, m, d, named)
+    # The Julian Day at noon is a whole number, and JD 0 was a Monday (Meeus ch. 7).
+    weekday_idx = _exact_integer(_julian_day(y, m, d + 0.5, named)) % 7
     actual_name = _WEEKDAY_NAMES[weekday_idx]
     claimed_norm = str(claimed).lower().strip()
-    data = {"date": dt.date().isoformat(), "actual": actual_name,
+    date = f"{y:04d}-{m:02d}-{d:02d}"
+    data = {"date": date, "calendar": used, "actual": actual_name,
             "claimed": claimed_norm, "iso_weekday": weekday_idx + 1}
+    if named is None and (1582, 10, 15) <= (y, m, d) < _LAST_SWITCH:
+        data["calendar_note"] = _SWITCH_NOTE
     if actual_name == claimed_norm:
         return confirm(name,
-                       f"{dt.date().isoformat()} is a {actual_name} (matches claim)",
+                       f"{date} ({used}) is a {actual_name} (matches claim)",
                        data)
     return mismatch(name,
-                    f"{dt.date().isoformat()} is a {actual_name}, claimed {claimed_norm}",
+                    f"{date} ({used}) is a {actual_name}, claimed {claimed_norm}",
                     data)
 
 

@@ -66,15 +66,16 @@ from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
 
 # ── Julian Day ─────────────────────────────────────────────────────────
 
-def _julian_day(year: int, month: int, day: float) -> float:
+def _julian_day(year: int, month: int, day: float, calendar: Optional[str] = None) -> float:
     """Meeus §7. Valid for both Julian and Gregorian; the gregorian
-    correction kicks in at 1582-10-15. Each floor is the algorithm's own (tests/integer_fields.json)."""
+    correction kicks in at 1582-10-15, unless `calendar` ("Julian" or "Gregorian") names the one the date
+    is written in. Each floor is the algorithm's own (tests/integer_fields.json)."""
+    gregorian = (year, month, day) >= (1582, 10, 15) if calendar is None else calendar == "Gregorian"
     if month <= 2:
         year -= 1
         month += 12
     A = math.floor(year / 100)
-    # Gregorian: after 1582-10-15
-    if (year, month, day) >= (1582, 10, 15):
+    if gregorian:
         B = 2 - A + math.floor(A / 4)
     else:
         B = 0
@@ -86,22 +87,25 @@ _BC_READERS = "ephemeris.julian_day, ephemeris.moon_phase and ephemeris.eclipse"
 _JD_FIRST_YEAR = -4712          # Meeus ch. 7: the algorithm holds from Julian Day 0, 4713 BC January 1
 
 
-def _calendar(y: int, m: int, d: int) -> str:
+def _calendar(y: int, m: int, d: int, calendar: Optional[str] = None) -> str:
+    if calendar is not None:
+        return calendar
     return "Gregorian" if (y, m, d) >= (1582, 10, 15) else "Julian"
 
 
-def _days_in_month(y: int, m: int) -> int:
+def _days_in_month(y: int, m: int, calendar: Optional[str] = None) -> int:
     if m == 2:
-        if y <= 1582:                                    # Julian: every fourth year, year 0 (1 BC) among them
+        if _calendar(y, m, 1, calendar) == "Julian":     # Julian: every fourth year, year 0 (1 BC) among them
             return 29 if y % 4 == 0 else 28
         return 29 if (y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)) else 28
     return 30 if m in (4, 6, 9, 11) else 31
 
 
-def _read_date(s: Any, *, bc: bool = False) -> Tuple[int, int, int]:
+def _read_date(s: Any, *, bc: bool = False, calendar: Optional[str] = None) -> Tuple[int, int, int]:
     """(year, month, day) of a date as _julian_day reads it, the year astronomical (0 is 1 BC). A time may follow a T;
     it must be a time, and only the date is read. A year before AD 1 only when `bc`: a check that was not measured
-    there refuses it. Raises ValueError with the words to send."""
+    there refuses it. `calendar` ("Julian" or "Gregorian") reads the date in that calendar whatever its year; without
+    it, Julian to 1582-10-04 and Gregorian from 1582-10-15. Raises ValueError with the words to send."""
     if not isinstance(s, str):
         raise ValueError("send the date as text, YYYY-MM-DD")
     date, sep, clock = s.partition("T")
@@ -120,9 +124,9 @@ def _read_date(s: Any, *, bc: bool = False) -> Tuple[int, int, int]:
             raise ValueError(f"what follows the T is not a time: {clock!r}") from None
     if not 1 <= m <= 12:
         raise ValueError(f"there is no month {m}")
-    if not 1 <= d <= _days_in_month(y, m):
-        raise ValueError(f"{date} is not a day of the {_calendar(y, m, 1)} calendar")
-    if (1582, 10, 4) < (y, m, d) < (1582, 10, 15):
+    if not 1 <= d <= _days_in_month(y, m, calendar):
+        raise ValueError(f"{date} is not a day of the {_calendar(y, m, 1, calendar)} calendar")
+    if calendar is None and (1582, 10, 4) < (y, m, d) < (1582, 10, 15):
         raise ValueError(f"{date} never happened: the Julian calendar's last day was 1582-10-04 and the "
                          f"Gregorian's first 1582-10-15")
     if y < 1 and not bc:

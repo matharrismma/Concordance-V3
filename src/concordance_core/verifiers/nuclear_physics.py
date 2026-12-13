@@ -39,7 +39,7 @@ from ._integer import _exact_integer  # THE RULE (verifiers/_integer.py)
 from . import log_scale as LS  # the one log-scale law: level = k * log_b(value / reference), and back
 
 _LN2 = math.log(2)
-_AMU_TO_MEV = 931.49410242  # MeV per u (CODATA 2018: u·c²/e) — the same value verify_rest_energy derives
+_AMU_TO_MEV = 931.49410372  # MeV per u (CODATA 2022: u·c²/e) — the same value verify_rest_energy derives
 
 
 def verify_radioactive_decay(spec: Dict[str, Any]) -> VerifierResult:

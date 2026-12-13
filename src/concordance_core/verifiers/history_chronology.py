@@ -12,7 +12,7 @@ Sign convention used throughout:
 HIST_VERIFY packet shape (any subset of fields):
     {
       # year elapsed arithmetic
-      "from_year": -44, "to_year": 1453, "claimed_elapsed_years": 1497,
+      "from_year": -44, "to_year": 1453, "claimed_elapsed_years": 1496,
 
       # century assignment (CE only)
       "year_CE": 1776, "claimed_century": 18,
@@ -44,18 +44,29 @@ from ._integer import _claimed_integer, _exact_integer  # THE RULE (verifiers/_i
 # ---------------------------------------------------------------------------
 
 _YEAR_ARITH_RULE = (
-    "Elapsed years = to_year − from_year using the sign convention "
-    "(positive = CE, negative = BCE). There is no year 0 in historical "
-    "counting; callers must encode BCE years as negative integers accordingly. "
-    "Tolerance: ±1 year."
+    "Elapsed years = to_year − from_year, less one when the span crosses from BCE "
+    "to CE (positive = CE, negative = BCE): there is no year 0 in historical "
+    "counting, so 1 BCE (−1) and 1 CE (1) are one year apart. Judged exactly."
 )
 
 
-def verify_year_arithmetic(spec: Dict[str, Any]) -> VerifierResult:
-    """Elapsed years between two signed years (positive=CE, negative=BCE).
+def _elapsed_years(from_year: int, to_year: int) -> int:
+    """Years from one historical year to another, counting no year 0 (−1 is 1 BCE, 1 is 1 CE)."""
+    span = to_year - from_year
+    if from_year < 0 < to_year:
+        return span - 1
+    if to_year < 0 < from_year:
+        return span + 1
+    return span
 
-    actual_elapsed = to_year - from_year.
-    Tolerance: none — judged exactly (2026-10-08).
+
+def verify_year_arithmetic(spec: Dict[str, Any]) -> VerifierResult:
+    """Elapsed years between two signed years (positive=CE, negative=BCE, no year 0).
+
+    actual_elapsed = to_year - from_year, less one across the BCE/CE boundary (2026-12-12: it was
+    the plain difference, so 44 BCE to 1453 CE HELD at 1497 and the true 1496 was refused, against
+    this module's own elapsed_years_bce_to_ce and the sealed record of the same span). Year 0 is
+    not a year here: it is an ERROR. Tolerance: none — judged exactly (2026-10-08).
     """
     name = "history_chronology.year_arithmetic"
     from_y  = spec.get("from_year")
@@ -69,7 +80,9 @@ def verify_year_arithmetic(spec: Dict[str, Any]) -> VerifierResult:
         cl  = _claimed_integer(claimed, "claimed_elapsed_years", as_number=True)
     except (TypeError, ValueError) as e:
         return error(name, str(e))
-    actual = ty - fy
+    if fy == 0 or ty == 0:
+        return error(name, "there is no year 0 in historical counting: 1 BCE is -1 and 1 CE is 1")
+    actual = _elapsed_years(fy, ty)
     diff = abs(actual - cl)
     # EXACT (2026-10-08, the failure report C1): the tolerance was 1 year, so "2024 to 2028 is 3 years" and
     # "... is 5 years" both HELD, and "2020 to 2021 is 2 years" held at a 100% error. A count of years is an
