@@ -281,7 +281,7 @@ READ = {
     ),
     "h": (
         "actual_offset_hours actual_runtime_hours annual_hours claimed_offset_hours claimed_runtime_hours "
-        "claimed_utc_offset_hours diff_hours duration_hours offset_hours offset_tolerance_hours overtime_hours "
+        "claimed_utc_offset_hours clock_hours diff_hours duration_hours offset_hours offset_tolerance_hours overtime_hours "
         "peak_sun_hours regular_hours runtime_hours tz_offset_hours "
     ),
     "kN": (
@@ -409,7 +409,8 @@ def test_every_name_a_unit_is_read_from_is_one_that_was_reviewed():
     # (radiocarbon_sigma_years, rounding_years), read
     # 498 since 2026-12-12: ephemeris.crescent's arcl_deg and arcv_deg, Yallop's arc of light (the Sun-Moon angle) and
     # arc of vision (their difference in altitude), each an angle on the sky in degrees, read
-    assert sum(len(v) for v in found.values()) == 498
+    # 499 since 2026-12-13: ephemeris.separation's clock_hours, [from, to] hours on the date's own clock, read
+    assert sum(len(v) for v in found.values()) == 499
 
 
 def test_the_names_set_aside_are_still_in_the_checks():

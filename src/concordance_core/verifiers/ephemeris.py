@@ -16,7 +16,7 @@ Checks:
   * ephemeris.julian_day          — calendar date → Julian Day Number
   * ephemeris.moon_phase          — angular age of the moon for a date
   * ephemeris.eclipse             — was there a solar or lunar eclipse on a date, and of what kind
-  * ephemeris.separation          — how near two planets, the Sun or a bright star stood on a date
+  * ephemeris.separation          — how near two of the Sun, the Moon, the planets or a bright star stood on a date
   * ephemeris.crescent            — whether the new crescent could be seen on an evening at a place
   * ephemeris.equinox_solstice    — UT date of equinox/solstice
   * ephemeris.sunrise_sunset      — local clock time of sunrise/sunset
@@ -42,10 +42,13 @@ EPH_VERIFY shape (any subset):
       "date_tolerance_days": 0.625,      (optional: may narrow the window, never widen it)
 
       "iso_date": "-0567-06-20",
-      "bodies": ["mercury", "mars"],     (two of: sun, mercury, venus, mars, jupiter, saturn, uranus, neptune,
-                                          alcyone, aldebaran, antares, pollux, regulus, spica)
+      "bodies": ["mercury", "mars"],     (two of: sun, moon, mercury, venus, mars, jupiter, saturn, uranus,
+                                          neptune, alcyone, aldebaran, antares, pollux, regulus, spica, zavijava
+                                          (beta Virginis), zubeneschamali (beta Librae))
       "claimed_within_deg": 1,           (or "claimed_separation_deg": [6, 10]: so many degrees apart, at some moment)
       "tz_offset_hours": 3, "date_tolerance_days": 0.625,   (optional, as for an eclipse)
+      "clock_hours": [19, 23],           (optional, with tz_offset_hours: only that span of the date's own clock)
+      "lat": 32.54, "lon": 44.42,        (optional, with the Moon: the place it was seen from)
 
       "iso_date": "-0567-04-22", "lat": 32.54, "lon": 44.42,   (the evening's date, at the place: north, east +)
       "claimed_crescent_visible": true,  (seen by the naked eye in a clear sky; "calendar" optional, as for a date)
@@ -530,6 +533,8 @@ _STARS = {
     "regulus":   (152.09358042, 11.96719519, -248.73, 5.59),      # HIP 49669, alpha Leonis
     "spica":     (201.29835228, -11.16124494, -42.35, -30.67),    # HIP 65474, alpha Virginis
     "antares":   (247.35194829, -26.43194598, -12.11, -23.30),    # HIP 80763, alpha Scorpii
+    "zavijava":  (177.67202597, 1.76537702, 740.23, -270.43),     # HIP 57757, beta Virginis
+    "zubeneschamali": (229.25196592, -9.38286665, -98.10, -19.65),  # HIP 74785, beta Librae
 }
 _STAR_ERROR_DEG = 0.01           # the proper motions' own errors over 5,000 years, and the radial motion left out, are a few arcseconds
 _HIPPARCOS_EPOCH_JD = 2448349.0625
@@ -540,7 +545,7 @@ _ARCSEC = math.pi / 648000.0
 _SEPARATION_STEP_DAYS = 1.0 / 144.0              # ten minutes
 _SEPARATION_WINDOW_DAYS = 1.25                   # as an eclipse: the date as kept on any clock on Earth
 _SEPARATION_WINDOW_LOCAL_DAYS = 0.625
-_SKY_BODIES = ("sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune") + tuple(sorted(_STARS))
+_SKY_BODIES = ("sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune") + tuple(sorted(_STARS))
 
 
 def _heliocentric(body: str, jde: float) -> Tuple[float, float, float]:
@@ -659,13 +664,44 @@ def _read_separation_claim(spec: Dict[str, Any]) -> Tuple[float, float]:
     return lo, hi
 
 
+def _read_clock_hours(raw: Any, tz_raw: Any) -> Optional[Tuple[float, float]]:
+    if raw is None:
+        return None
+    if tz_raw is None:
+        raise ValueError("clock_hours needs tz_offset_hours: the hours are read on the date's own clock")
+    why = "clock_hours is [from, to], hours on the date's own clock from 0 to 27 (27 is 3 in the morning after)"
+    if not isinstance(raw, (list, tuple)) or len(raw) != 2:
+        raise ValueError(why)
+    if any(isinstance(h, bool) or not isinstance(h, (int, float)) for h in raw):
+        raise ValueError(why)
+    h1, h2 = float(raw[0]), float(raw[1])
+    if not (math.isfinite(h1) and math.isfinite(h2)) or not 0.0 <= h1 < h2 <= 27.0:
+        raise ValueError(why)
+    return h1, h2
+
+
+def _read_observer(spec: Dict[str, Any]) -> Optional[Tuple[float, float]]:
+    lat, lon = spec.get("lat"), spec.get("lon")
+    if lat is None and lon is None:
+        return None
+    if lat is None or lon is None:
+        raise ValueError("send lat and lon together, the place the Moon was seen from (north and east positive)")
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in (lat, lon)):
+        raise ValueError("lat and lon are numbers of degrees (north and east positive)")
+    lat, lon = float(lat), float(lon)
+    if not (math.isfinite(lat) and math.isfinite(lon)) or abs(lat) > 90 or abs(lon) > 180:
+        raise ValueError(f"lat must be within ±90 and lon within ±180 (got {lat:g}, {lon:g})")
+    return lat, lon
+
+
 def verify_separation(spec: Dict[str, Any]) -> VerifierResult:
-    """How near two of the sky's bodies stood on a date: the Sun, a planet, or a bright star near the ecliptic. The
-    claim is that at some moment of the date they stood within a span of degrees of each other (claimed_within_deg is
-    the span from 0). Every ten minutes of the date's window, the angle between them is worked out with how far the
-    true angle may be from it; the claim holds when at some moment the whole of that reach is inside the span, and is
-    refuted when at no moment any of it is. Whether the two could be seen, above the horizon in a dark sky, is not
-    checked; the Moon is not read here."""
+    """How near two of the sky's bodies stood on a date: the Sun, the Moon, a planet, or a bright star near the
+    ecliptic. The claim is that at some moment of the date they stood within a span of degrees of each other
+    (claimed_within_deg is the span from 0). Every ten minutes of the date's window, the angle between them is worked
+    out with how far the true angle may be from it; the claim holds when at some moment the whole of that reach is
+    inside the span, and is refuted when at no moment any of it is. The Moon is read from the place sent (lat, lon),
+    or from Earth's centre with its parallax, up to a degree, in the reach; clock_hours narrows the window to hours on
+    the date's own clock. Whether the two could be seen, above the horizon in a dark sky, is not checked."""
     name = "ephemeris.separation"
     iso, raw = spec.get("iso_date"), spec.get("bodies")
     if not iso or raw is None or (spec.get("claimed_within_deg") is None and spec.get("claimed_separation_deg") is None):
@@ -690,6 +726,14 @@ def verify_separation(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, "tz_offset_hours must be a number of hours from -14 to 14")
     window = clamp_tol(spec, "date_tolerance_days",
                        _SEPARATION_WINDOW_DAYS if tz_raw is None else _SEPARATION_WINDOW_LOCAL_DAYS)
+    moon = "moon" in (a, b)
+    try:
+        hours = _read_clock_hours(spec.get("clock_hours"), tz_raw)
+        observer = _read_observer(spec) if moon else None
+    except ValueError as e:
+        return error(name, str(e))
+    if moon or hours is not None:
+        return _separation_by_readings(name, iso, (y, m, d), (a, b), (lo, hi), tz, tz_raw, window, hours, observer)
 
     noon = _julian_day(y, m, d + 0.5) - tz / 24.0        # noon of the date on its own clock, in UT
     first, last = noon - window - _TIME_ERROR_DAYS, noon + window + _TIME_ERROR_DAYS
@@ -719,7 +763,7 @@ def verify_separation(spec: Dict[str, Any]) -> VerifierResult:
                    "their stated errors taken half again; stars: Hipparcos (van Leeuwen 2007) carried by their proper "
                    "motions; ΔT -20 + 32u² s (Morrison and Stephenson 2004); measured against JPL Horizons (DE441), "
                    "-1999 to 3000"),
-        "not_checked": "whether the two could be seen: above the horizon, in a dark sky; the Moon is not read here",
+        "not_checked": "whether the two could be seen: above the horizon, in a dark sky",
     }
     if held:
         p = min(held, key=lambda q: abs(q[0] - noon))
@@ -735,6 +779,96 @@ def verify_separation(spec: Dict[str, Any]) -> VerifierResult:
                               f"{max(p[2] for p in seen):.2f}°", data)
     return na(name, f"on {iso} {a} and {b} stood {nearest[1]:.2f}° to {farthest[1]:.2f}° apart, true to within "
                     f"{max(p[2] for p in seen):.2f}°: within this method's error of the claimed {span}, too near "
+                    f"to decide", data)
+
+
+def _pair_angle(a: str, b: str, jd_ut: float, dt: float,
+                observer: Optional[Tuple[float, float]]) -> Tuple[float, float]:
+    """The angle between two bodies at jd_ut (UT) read with ΔT = dt (days), and how far the true angle may be from
+    it. With the Moon, both are carried to the equator of date and the Moon is seen from the observer's place, or,
+    with no place, from Earth's centre with its whole parallax added to the reach."""
+    jde = jd_ut + dt
+    if "moon" not in (a, b):
+        (u, eu), (v, ev) = _sky_place(a, jde), _sky_place(b, jde)
+        return _angle_deg(u, v), eu + ev
+    o, eo = _sky_place(b if a == "moon" else a, jde)
+    mu, dist, mreach = _moon_place(jde)
+    o_d, m_d = _precess_to_date(o, jde), _precess_to_date(mu, jde)
+    if observer is None:
+        return _angle_deg(o_d, m_d), eo + mreach + math.degrees(math.asin(_EARTH_RADIUS_KM / dist))
+    return _angle_deg(o_d, _topocentric(m_d, dist, jd_ut, *observer)), eo + mreach
+
+
+def _separation_by_readings(name: str, iso: str, ymd: Tuple[int, int, int], pair: Tuple[str, str],
+                            claim: Tuple[float, float], tz: float, tz_raw: Any, window: float,
+                            hours: Optional[Tuple[float, float]],
+                            observer: Optional[Tuple[float, float]]) -> VerifierResult:
+    """ephemeris.separation with the Moon, or within clock hours. The Moon crosses its own width in an hour, so ΔT's
+    error is not kept off the window's edges as for the slow bodies: at each moment the angle is read five times across
+    ΔT's error, and a moment holds the claim only when every reading's reach lies inside the span."""
+    (y, m, d), (a, b), (lo, hi) = ymd, pair, claim
+    if hours is not None:
+        midnight = _julian_day(y, m, d) - tz / 24.0          # the start of the date on its own clock, in UT
+        start, end = midnight + hours[0] / 24.0, midnight + hours[1] / 24.0
+    else:
+        noon = _julian_day(y, m, d + 0.5) - tz / 24.0
+        start, end = noon - window, noon + window
+    spread = _CRESCENT_DT_ERROR_DAYS if 1600 <= y <= 2100 else _TIME_ERROR_DAYS
+    rows: List[Tuple[float, List[float], float]] = []
+    t = start
+    while True:
+        dt0 = _delta_t_days(t)
+        vals = [_pair_angle(a, b, t, dt0 + k * spread, observer) for k in _CRESCENT_STEPS]
+        angles = [v[0] for v in vals]
+        bend = max(abs(p - q) for p, q in zip(angles, angles[1:]))     # a turn between two readings of ΔT
+        rows.append((t, angles, max(v[1] for v in vals) + bend))
+        if t >= end:
+            break
+        t = min(t + _SEPARATION_STEP_DAYS, end)
+    drift = max((max(abs(p - q) for p, q in zip(r1[1], r2[1])) for r1, r2 in zip(rows, rows[1:])), default=0.0)
+    held = [r for r in rows if (lo == 0.0 or min(r[1]) - r[2] >= lo) and max(r[1]) + r[2] <= hi]
+    could = [r for r in rows if max(r[1]) + r[2] + drift >= lo and min(r[1]) - r[2] - drift <= hi]
+    mid = len(_CRESCENT_STEPS) // 2
+    nearest, farthest = min(rows, key=lambda r: r[1][mid]), max(rows, key=lambda r: r[1][mid])
+    span = f"within {hi:g}°" if lo == 0.0 else f"{lo:g}° to {hi:g}° apart"
+
+    def moment(r: Tuple[float, List[float], float]) -> Dict[str, Any]:
+        return {"ut": _jd_to_iso_minute(r[0]), "separation_deg": r[1][mid], "reach_deg": r[2] + (max(r[1]) - min(r[1])) / 2}
+
+    data: Dict[str, Any] = {
+        "iso_date": iso, "calendar": _calendar(y, m, d), "year": _year_words(y), "bodies": [a, b],
+        "claimed": span, "claimed_least_deg": lo, "claimed_most_deg": hi,
+        "tz_offset_hours": tz if tz_raw is not None else None, "window_days": window,
+        "clock_hours": list(hours) if hours is not None else None,
+        "observer": {"lat": observer[0], "lon": observer[1]} if observer is not None else None,
+        "delta_t_error_minutes": spread * 1440.0,
+        "nearest": moment(nearest), "farthest": moment(farthest),
+        "method": ("the Moon: ELP 2000-82B (194 terms, its tidal term fitted to DE441), from the place sent or from "
+                   "Earth's centre with its parallax in the reach; planets: Standish and Williams (1992), JPL's "
+                   "approximate elements, their stated errors taken half again; stars: Hipparcos (van Leeuwen 2007) "
+                   "carried by their proper motions; ΔT -20 + 32u² s (Morrison and Stephenson 2004), read five times "
+                   "across its error; measured against JPL Horizons (DE441), -1999 to 3000"),
+        "not_checked": "whether the two could be seen: above the horizon, in a dark sky",
+    }
+    where = "" if observer is None else f" from latitude {observer[0]:g}, longitude {observer[1]:g}"
+    when = "" if hours is None else f" between {hours[0]:g}h and {hours[1]:g}h on its own clock"
+    if held:
+        r = held[0]
+        data["held_at"] = moment(r)
+        return confirm(name, f"{a} and {b} stood {r[1][mid]:.2f}° apart{where} at {data['held_at']['ut']} UT "
+                             f"({_year_words(y)}, {data['calendar']} calendar), true to within "
+                             f"{data['held_at']['reach_deg']:.2f}° across ΔT's error: the claimed {span} on "
+                             f"{iso}{when} holds (whether they could be seen is not checked)", data)
+    lowest = min(min(r[1]) for r in rows)
+    highest = max(max(r[1]) for r in rows)
+    reach = max(r[2] for r in rows)
+    if not could:
+        data["counterexample"] = {"what": "separation_deg", "claimed": [lo, hi], "recomputed": [lowest, highest]}
+        return mismatch(name, f"on {iso}{when} ({_year_words(y)}) {a} and {b} were never {span}{where}: they stood "
+                              f"{lowest:.2f}° to {highest:.2f}° apart across ΔT's error, each true to within "
+                              f"{reach:.2f}°", data)
+    return na(name, f"on {iso}{when} {a} and {b} stood {lowest:.2f}° to {highest:.2f}° apart{where} across ΔT's "
+                    f"error, true to within {reach:.2f}°: within this method's error of the claimed {span}, too near "
                     f"to decide", data)
 
 
@@ -1077,11 +1211,30 @@ def _precess_to_date(v: Tuple[float, float, float], jde: float) -> Tuple[float, 
             sum(m[2][j] * v[j] for j in range(3)))
 
 
+def _gmst_deg(jd_ut: float) -> float:
+    """Greenwich mean sidereal time at jd_ut (UT), degrees (IAU 1982, Meeus 12.4)."""
+    T = (jd_ut - 2451545.0) / 36525.0
+    return 280.46061837 + 360.98564736629 * (jd_ut - 2451545.0) + 0.000387933 * T * T - T ** 3 / 38710000.0
+
+
+def _topocentric(u: Tuple[float, float, float], dist_km: float, jd_ut: float, lat: float,
+                 lon: float) -> Tuple[float, float, float]:
+    """A body at dist_km in the direction u (equator of date), seen from a place at sea level on Earth's ellipsoid
+    (Meeus ch. 11: b/a = 0.99664719) instead of from Earth's centre: a unit vector of date."""
+    phi = math.radians(lat)
+    red = math.atan(0.99664719 * math.tan(phi))
+    rho_sin, rho_cos = 0.99664719 * math.sin(red), math.cos(red)
+    theta = math.radians(_gmst_deg(jd_ut) + lon)
+    here = (rho_cos * math.cos(theta), rho_cos * math.sin(theta), rho_sin)
+    x = [u[i] * dist_km - here[i] * _EARTH_RADIUS_KM for i in range(3)]
+    n = math.sqrt(sum(c * c for c in x))
+    return x[0] / n, x[1] / n, x[2] / n
+
+
 def _altitude_azimuth(v: Tuple[float, float, float], jd_ut: float, lat: float, lon: float) -> Tuple[float, float]:
     """Geocentric altitude and azimuth (degrees; azimuth from the south, west positive) of a unit vector of date, by
     the mean sidereal time (IAU 1982, Meeus 12.4), no refraction."""
-    T = (jd_ut - 2451545.0) / 36525.0
-    gmst = 280.46061837 + 360.98564736629 * (jd_ut - 2451545.0) + 0.000387933 * T * T - T ** 3 / 38710000.0
+    gmst = _gmst_deg(jd_ut)
     ra, dec = math.atan2(v[1], v[0]), math.asin(max(-1.0, min(1.0, v[2])))
     h_angle = math.radians(gmst + lon) - ra
     phi = math.radians(lat)

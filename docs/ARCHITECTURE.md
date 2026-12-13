@@ -22,7 +22,7 @@
 | named checks | 428 | named checks across modules (from each module's docstring list, else its verify_* functions) |
 | domain names accepted | 196 | domain names the dispatcher accepts, aliases included |
 | MCP tools | 8 | verify, discern, find_verifier, seal_fetch, audit, scribe, capabilities, ledger_verify |
-| benchmark v2.8.0 | 1896 cases, 0 FP, 0 FN | `tools/benchmark.py --json` |
+| benchmark v2.9.0 | 1900 cases, 0 FP, 0 FN | `tools/benchmark.py --json` |
 
 ## Request path
 

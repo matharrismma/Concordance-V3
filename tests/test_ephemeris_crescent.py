@@ -52,11 +52,11 @@ def test_every_horizons_moon_is_within_the_reach():
     """At the 400 instants the tidal term was fitted on, and at 73 more read only afterwards, the Moon sits inside the
     reach the check gives it (-1999 to 3000)."""
     m = _tool().measure()
-    assert {k: s["positions"] for k, s in m["sets"].items()} == {"fit": 400, "held": 73}
+    assert {k: s["positions"] for k, s in m["sets"].items()} == {"fit": 400, "held": 73, "topocentric": 120}
     for name, s in m["sets"].items():
         assert s["outside_reach"] == 0, name
-        assert s["worst_share_of_reach"] < 0.6, name           # measured 0.53 and 0.50: the margin is not spent
-        assert s["worst_distance_km"] < 300, name              # measured 269 and 217 km
+        assert s["worst_share_of_reach"] < 0.6, name           # measured 0.53, 0.50 and 0.32: the margin is not spent
+        assert s["worst_distance_km"] < 300, name              # measured 269 and 217 km (not read from a place)
 
 
 @pytest.mark.parametrize("no, iso, lat, lon, printed", [
