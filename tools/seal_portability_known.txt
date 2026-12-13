@@ -39,6 +39,7 @@ check:ephemeris.separation:false#9cb3092c7dea  # the angle between two bodies on
 check:ephemeris.crescent:false#05b7480a148a  # Yallop's q from the Moon's and Sun's places through math.sin, cos, asin and atan2 (CI 2026-12-13, PR #19)
 check:ephemeris.crescent:false#060073152632  # Yallop's q from the Moon's and Sun's places through math.sin, cos, asin and atan2 (CI 2026-12-13, PR #19)
 check:ephemeris.crescent:false#b9904d48e1b7  # Yallop's q from the Moon's and Sun's places through math.sin, cos, asin and atan2 (CI 2026-12-13, PR #19)
+check:ephemeris.separation:false#1b38ed99179d  # the Moon's place, seen from a place on Earth, and the angle to a star through math.sin, cos, asin, atan2 and acos (CI 2026-12-13, PR #20)
 lighthouse:BM-00001:statistics:correct#73ca431bee53  # the p-value through scipy's distribution functions (C maths library)
 lighthouse:BM-00002:statistics:incorrect#7a56001bb8aa  # the p-value through scipy's distribution functions (C maths library)
 lighthouse:BM-00003:statistics:correct#c8d4cfec5f8c  # the p-value through scipy's distribution functions (C maths library)
