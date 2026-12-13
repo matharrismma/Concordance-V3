@@ -15,9 +15,14 @@ on July 4 2025 is around 5:31 AM EDT" verifiable.
 Checks:
   * ephemeris.julian_day          — calendar date → Julian Day Number
   * ephemeris.moon_phase          — angular age of the moon for a date
+  * ephemeris.eclipse             — was there a solar or lunar eclipse on a date, and of what kind
   * ephemeris.equinox_solstice    — UT date of equinox/solstice
   * ephemeris.sunrise_sunset      — local clock time of sunrise/sunset
   * ephemeris.sky_coincidence     — moon phase or equinox/solstice coincidence
+
+A date is YYYY-MM-DD in the calendar of its day: the Julian calendar up to 1582-10-04, the Gregorian from 1582-10-15
+(the days between never happened). A year before AD 1 is written astronomically, with a sign: 0000 is 1 BC and
+-0762 is 763 BC. julian_day, moon_phase and eclipse read such years; the others were not measured there.
 
 EPH_VERIFY shape (any subset):
     {
@@ -26,6 +31,12 @@ EPH_VERIFY shape (any subset):
 
       "claimed_moon_phase": "full"|"new"|"first_quarter"|"last_quarter",
       "phase_tolerance_days": 1.5,
+
+      "iso_date": "-0762-06-15",
+      "claimed_eclipse": "solar"|"lunar", or with its kind: "total solar", "annular solar", "hybrid solar",
+                         "partial solar", "total lunar", "partial lunar", "penumbral lunar",
+      "tz_offset_hours": 3,              (optional: the clock the date was kept by; without it, any on Earth)
+      "date_tolerance_days": 0.625,      (optional: may narrow the window, never widen it)
 
       "year": 2024,
       "event": "vernal_equinox"|"summer_solstice"|"autumnal_equinox"|"winter_solstice",
@@ -40,12 +51,13 @@ EPH_VERIFY shape (any subset):
 from __future__ import annotations
 
 import math
-from datetime import datetime
+import re
+from datetime import datetime, timedelta
 from bisect import bisect_left
 from fractions import Fraction
 from typing import Any, Dict, List, Optional, Tuple
 
-from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, merge_checks, window_for
+from .base import VerifierResult, na, confirm, mismatch, error, clamp_tol, band, bound, merge_checks, window_for
 from .probability import _share as _a_share  # one rule for a share from 0 to 1
 from .base import dispatch  # declarative run() driver
 from . import grav_scale as _grav  # G-anchored orbital period (Kepler's third law)
@@ -69,15 +81,64 @@ def _julian_day(year: int, month: int, day: float) -> float:
     return math.floor(365.25 * (year + 4716)) + math.floor(30.6001 * (month + 1)) + day + B - 1524.5
 
 
-def _parse_iso_date(s: str) -> Optional[Tuple[int, int, int]]:
+_ISO_DATE = re.compile(r"([+-]?)(\d{4})-(\d{1,2})-(\d{1,2})")
+_BC_READERS = "ephemeris.julian_day, ephemeris.moon_phase and ephemeris.eclipse"
+_JD_FIRST_YEAR = -4712          # Meeus ch. 7: the algorithm holds from Julian Day 0, 4713 BC January 1
+
+
+def _calendar(y: int, m: int, d: int) -> str:
+    return "Gregorian" if (y, m, d) >= (1582, 10, 15) else "Julian"
+
+
+def _days_in_month(y: int, m: int) -> int:
+    if m == 2:
+        if y <= 1582:                                    # Julian: every fourth year, year 0 (1 BC) among them
+            return 29 if y % 4 == 0 else 28
+        return 29 if (y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)) else 28
+    return 30 if m in (4, 6, 9, 11) else 31
+
+
+def _read_date(s: Any, *, bc: bool = False) -> Tuple[int, int, int]:
+    """(year, month, day) of a date as _julian_day reads it, the year astronomical (0 is 1 BC). A time may follow a T;
+    it must be a time, and only the date is read. A year before AD 1 only when `bc`: a check that was not measured
+    there refuses it. Raises ValueError with the words to send."""
+    if not isinstance(s, str):
+        raise ValueError("send the date as text, YYYY-MM-DD")
+    date, sep, clock = s.partition("T")
+    found = _ISO_DATE.fullmatch(date)
+    if not found:
+        raise ValueError("send the date as YYYY-MM-DD; a year before AD 1 with a sign, astronomically "
+                         "(0000 is 1 BC, -0762 is 763 BC)")
+    sign, ys, ms, ds = found.groups()
+    y, m, d = _exact_integer(ys), _exact_integer(ms), _exact_integer(ds)   # digits the pattern matched: exact
+    if sign == "-":
+        y = -y
+    if sep:
+        try:
+            datetime.fromisoformat("2000-01-01T" + clock.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError(f"what follows the T is not a time: {clock!r}") from None
+    if not 1 <= m <= 12:
+        raise ValueError(f"there is no month {m}")
+    if not 1 <= d <= _days_in_month(y, m):
+        raise ValueError(f"{date} is not a day of the {_calendar(y, m, 1)} calendar")
+    if (1582, 10, 4) < (y, m, d) < (1582, 10, 15):
+        raise ValueError(f"{date} never happened: the Julian calendar's last day was 1582-10-04 and the "
+                         f"Gregorian's first 1582-10-15")
+    if y < 1 and not bc:
+        raise ValueError(f"a year before AD 1 is read by {_BC_READERS}; this check was not measured there")
+    return y, m, d
+
+
+def _parse_iso_date(s: str, *, bc: bool = False) -> Optional[Tuple[int, int, int]]:
     try:
-        if "T" in s:
-            d = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        else:
-            d = datetime.strptime(s, "%Y-%m-%d")
-    except (ValueError, TypeError):
+        return _read_date(s, bc=bc)
+    except ValueError:
         return None
-    return d.year, d.month, d.day
+
+
+def _year_words(y: int) -> str:
+    return f"{1 - y} BC" if y < 1 else f"AD {y}"
 
 
 def verify_julian_day(spec: Dict[str, Any]) -> VerifierResult:
@@ -86,18 +147,20 @@ def verify_julian_day(spec: Dict[str, Any]) -> VerifierResult:
     claimed = spec.get("claimed_julian_day")
     if not iso or claimed is None:
         return na(name)
-    parsed = _parse_iso_date(iso)
-    if not parsed:
-        return error(name, f"could not parse iso_date: {iso!r}")
-    y, m, d = parsed
+    try:
+        y, m, d = _read_date(iso, bc=True)
+    except ValueError as e:
+        return error(name, f"could not parse iso_date: {iso!r} ({e})")
+    if y < _JD_FIRST_YEAR:
+        return error(name, f"{iso} is before Julian Day 0 (4713 BC January 1), where the day count begins")
     actual_jd = _julian_day(y, m, d + 0.5)  # noon UT
     try:
         cj = float(claimed)
     except (TypeError, ValueError):
         return error(name, "claimed_julian_day must be numeric")
     diff = abs(actual_jd - cj)
-    data = {"iso_date": iso, "actual_julian_day": actual_jd,
-            "claimed_julian_day": cj, "diff": diff,
+    data = {"iso_date": iso, "calendar": _calendar(y, m, d), "year": _year_words(y),
+            "actual_julian_day": actual_jd, "claimed_julian_day": cj, "diff": diff,
             "source": "Meeus Astronomical Algorithms ch. 7"}
     # we computed at noon; a half-day off the convention is the band
     return band(name, actual_jd, cj, 0.5, "julian_day", data, fmt="{:.2f}")
@@ -110,10 +173,22 @@ _REF_NEW_MOON_JD = 2451550.26
 _SYNODIC_MONTH = 29.530588853
 
 
+def _delta_t_days(jd: float) -> float:
+    """ΔT = TT − UT, in days, by the long-term parabola of Morrison and Stephenson (2004): −20 + 32 u² seconds, u the
+    centuries from 1820. Within 4 minutes of the ΔT NASA's Five Millennium Canon prints, −1999 to 3000 (MEASURED.md):
+    the days and hours these checks read, not seconds."""
+    u = (2000.0 + (jd - 2451545.0) / 365.25 - 1820.0) / 100.0
+    return (-20.0 + 32.0 * u * u) / 86400.0
+
+
 def _moon_phase_age_days(jd: float) -> float:
-    """Days since most recent new moon. Range [0, 29.53)."""
-    age = (jd - _REF_NEW_MOON_JD) % _SYNODIC_MONTH
-    return age
+    """Days since the most recent mean new moon before the instant jd (UT). Range [0, 29.53). The lunations are
+    Meeus's (ch. 49): counted in Terrestrial Time (ΔT added) and slowed by his T² term, so a date thousands of years
+    from 2000 reads as near the true moon as a modern one. A true phase still sits up to about 0.75 day off the mean
+    one (MEASURED.md); the tolerance of moon_phase holds that."""
+    jde = jd + _delta_t_days(jd)
+    T = (jde - 2451545.0) / 36525.0
+    return (jde - _REF_NEW_MOON_JD - 0.00015437 * T * T) % _SYNODIC_MONTH
 
 
 _PHASE_CENTERS = {
@@ -132,10 +207,13 @@ def verify_moon_phase(spec: Dict[str, Any]) -> VerifierResult:
         return na(name)
     if claimed not in _PHASE_CENTERS:
         return error(name, f"unknown claimed_moon_phase {claimed!r}")
-    parsed = _parse_iso_date(iso)
-    if not parsed:
-        return error(name, f"could not parse iso_date: {iso!r}")
-    y, m, d = parsed
+    try:
+        y, m, d = _read_date(iso, bc=True)
+    except ValueError as e:
+        return error(name, f"could not parse iso_date: {iso!r} ({e})")
+    if y < _SKY_FIRST_YEAR:
+        return error(name, f"{iso} is before {_SKY_FIRST_YEAR}, the first year the moon here was measured "
+                           f"against NASA's Five Millennium Canon")
     jd = _julian_day(y, m, d + 0.5)
     age = _moon_phase_age_days(jd)
     # Phase tolerance: half day on either side of the named instant by default
@@ -151,7 +229,8 @@ def verify_moon_phase(spec: Dict[str, Any]) -> VerifierResult:
         "phase_center_days": center,
         "distance_days": dist,
         "tolerance_days": tol,
-        "source": "Meeus ch. 49 reference epoch 2000-01-06",
+        "calendar": _calendar(y, m, d), "year": _year_words(y),
+        "source": "Meeus ch. 49 reference epoch 2000-01-06, mean lunations in TT (ΔT -20 + 32u² s)",
     }
     if dist <= tol:
         return confirm(
@@ -164,6 +243,229 @@ def verify_moon_phase(spec: Dict[str, Any]) -> VerifierResult:
         f"moon age {age:.2f} d, {dist:.2f} d from {claimed} center {center:.2f} d (tol {tol})",
         data,
     )
+
+
+# ── Eclipses (Meeus ch. 49 and 54) ─────────────────────────────────────
+# A new moon darkens the sun, and a full moon is darkened, only when the moon is near a node of its orbit. Meeus's
+# chapter 54 finds, for the lunation k, the time of greatest eclipse and gamma, the least distance of the shadow's
+# axis from Earth's centre in Earth radii, with u, the radius of the umbral cone; the kind follows from the two.
+# Measured against NASA's Five Millennium Canon (Espenak and Meeus) on 347 eclipses from -1999 to 3000: gamma within
+# 0.0073, the time within 5 minutes, and over 1,941 new and full moons in years whose eclipses NASA lists in full, no
+# eclipse it does not list and one it does missed, a penumbral one that barely touched the shadow (MEASURED.md).
+# Where the measured error could carry a claim across an edge, the check does not decide: _GAMMA_ERROR and _U_ERROR
+# are about twice the worst differences measured, and _TIME_ERROR_DAYS keeps two hours clear of the date window's edge.
+
+_K_EPOCH = 2451550.09766          # Meeus (49.1): the mean new moon of lunation 0, JDE
+_K_MONTH = 29.530588861           # Meeus (49.1): the mean synodic month of the lunation series
+_SKY_FIRST_YEAR, _SKY_LAST_YEAR = -1999, 3000     # the years measured against NASA's canon
+_GAMMA_ERROR = 0.015              # worst measured 0.0073 (347 eclipses)
+_U_ERROR = 0.001                  # worst 0.0004 against the u NASA's magnitudes imply (131 central eclipses)
+_TIME_ERROR_DAYS = 2.0 / 24.0     # Meeus's time within 5 min; ΔT here within 4 min of NASA's; ΔT itself less sure far back
+_ECLIPSE_WINDOW_DAYS = 1.25       # no clock sent: the date as kept on any clock on Earth, with the eclipse's own hours
+_ECLIPSE_WINDOW_LOCAL_DAYS = 0.625    # the date's own clock sent: its day, with the eclipse's own hours
+_ECLIPSE_BODY = {"solar": "solar", "sun": "solar", "lunar": "lunar", "moon": "lunar"}
+_ECLIPSE_KINDS = {"solar": ("total", "annular", "hybrid", "partial"), "lunar": ("total", "partial", "penumbral")}
+_ECLIPSE_FILLER = ("eclipse", "of", "the", "a", "an")
+# A hybrid eclipse is total along part of its path and annular along the rest, so a claim of either holds of it
+_KIND_HOLDS = {"total": ("total", "hybrid"), "annular": ("annular", "hybrid"), "hybrid": ("hybrid",),
+               "partial": ("partial",), "penumbral": ("penumbral",)}
+
+
+def _lunation_near(jde: float, full: bool) -> float:
+    """The lunation k (Meeus ch. 49) nearest the instant jde: a whole number for a new moon, a whole number and a half
+    for a full one."""
+    half = 0.5 if full else 0.0
+    return round((jde - _K_EPOCH) / _K_MONTH - half) + half
+
+
+def _syzygy(k: float) -> Dict[str, float]:
+    """Meeus ch. 54 for the lunation k: the instant of greatest eclipse (JDE, and UT by _delta_t_days), gamma and u."""
+    r = math.radians
+    T = k / 1236.85
+    jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * T ** 2 - 0.000000150 * T ** 3 + 0.00000000073 * T ** 4
+    M = r(2.5534 + 29.10535670 * k - 0.0000014 * T ** 2 - 0.00000011 * T ** 3)
+    Mp = r(201.5643 + 385.81693528 * k + 0.0107582 * T ** 2 + 0.00001238 * T ** 3 - 0.000000058 * T ** 4)
+    F = r(160.7108 + 390.67050284 * k - 0.0016118 * T ** 2 - 0.00000227 * T ** 3 + 0.000000011 * T ** 4)
+    Om = r(124.7746 - 1.56375588 * k + 0.0020672 * T ** 2 + 0.00000215 * T ** 3)
+    E = 1 - 0.002516 * T - 0.0000074 * T ** 2
+    F1 = F - r(0.02665) * math.sin(Om)
+    A1 = r(299.77 + 0.107408 * k - 0.009173 * T ** 2)
+    sin, cos = math.sin, math.cos
+    if k % 1 == 0:                                       # a new moon
+        t = jde - 0.4075 * sin(Mp) + 0.1721 * E * sin(M)
+    else:
+        t = jde - 0.4065 * sin(Mp) + 0.1727 * E * sin(M)
+    t += (0.0161 * sin(2 * Mp) - 0.0097 * sin(2 * F1) + 0.0073 * E * sin(Mp - M) - 0.0050 * E * sin(Mp + M)
+          - 0.0023 * sin(Mp - 2 * F1) + 0.0021 * E * sin(2 * M) + 0.0012 * sin(Mp + 2 * F1)
+          + 0.0006 * E * sin(2 * Mp + M) - 0.0004 * sin(3 * Mp) - 0.0003 * E * sin(M + 2 * F1) + 0.0003 * sin(A1)
+          - 0.0002 * E * sin(M - 2 * F1) - 0.0002 * E * sin(2 * Mp - M) - 0.0002 * sin(Om))
+    P = (0.2070 * E * sin(M) + 0.0024 * E * sin(2 * M) - 0.0392 * sin(Mp) + 0.0116 * sin(2 * Mp)
+         - 0.0073 * E * sin(Mp + M) + 0.0067 * E * sin(Mp - M) + 0.0118 * sin(2 * F1))
+    Q = (5.2207 - 0.0048 * E * cos(M) + 0.0020 * E * cos(2 * M) - 0.3299 * cos(Mp) - 0.0060 * E * cos(Mp + M)
+         + 0.0041 * E * cos(Mp - M))
+    gamma = (P * cos(F1) + Q * sin(F1)) * (1 - 0.0048 * abs(cos(F1)))
+    u = 0.0059 + 0.0046 * E * cos(M) - 0.0182 * cos(Mp) + 0.0004 * cos(2 * Mp) - 0.0005 * cos(M + Mp)
+    return {"k": k, "jde": t, "ut": t - _delta_t_days(t), "gamma": gamma, "u": u}
+
+
+def _eclipse_kind(body: str, gamma: float, u: float) -> Optional[str]:
+    """Meeus ch. 54: the kind of eclipse gamma and u make, or None for none."""
+    g = abs(gamma)
+    if body == "solar":
+        if g >= 1.5433 + u:
+            return None
+        if g < 0.9972:                                   # central
+            if u < 0:
+                return "total"
+            if u > 0.0047:
+                return "annular"
+            return "hybrid" if u < 0.00464 * math.sqrt(1 - g * g) else "annular"
+        if g < 0.9972 + abs(u):                          # total or annular, though not central
+            return "total" if u < 0 else "annular"
+        return "partial"
+    if g >= 1.5573 + u:
+        return None
+    if g >= 1.0128 - u:
+        return "penumbral"
+    return "partial" if g > 0.4678 - u else "total"
+
+
+def _eclipse_claim_holds(body: str, kind: Optional[str], gamma: float, u: float) -> bool:
+    found = _eclipse_kind(body, gamma, u)
+    return found is not None and (kind is None or found in _KIND_HOLDS[kind])
+
+
+_ERROR_STEPS = [i / 4.0 for i in range(-4, 5)]           # nine points across each error, edges included
+
+
+def _eclipse_claim_settled(body: str, kind: Optional[str], gamma: float, u: float) -> Optional[bool]:
+    """True or False when the claim reads the same at every point of a grid across the measured error around (gamma,
+    u); None when it does not, so the claim sits too near an edge for this method to decide."""
+    answers = {_eclipse_claim_holds(body, kind, gamma + a * _GAMMA_ERROR, u + b * _U_ERROR)
+               for a in _ERROR_STEPS for b in _ERROR_STEPS}
+    return answers.pop() if len(answers) == 1 else None
+
+
+def _read_eclipse_claim(raw: Any) -> Tuple[str, Optional[str]]:
+    words = (raw.strip().lower().replace("_", " ").replace("-", " ").split() if isinstance(raw, str) else [])
+    words = [w for w in words if w not in _ECLIPSE_FILLER]
+    bodies = {_ECLIPSE_BODY[w] for w in words if w in _ECLIPSE_BODY}
+    kinds = [w for w in words if w in _KIND_HOLDS]
+    other = [w for w in words if w not in _ECLIPSE_BODY and w not in _KIND_HOLDS]
+    send = ('send solar or lunar, with total, annular, hybrid or partial for a solar eclipse or total, partial or '
+            'penumbral for a lunar one, as "total solar"')
+    if len(bodies) != 1 or len(kinds) > 1 or other:
+        raise ValueError(f"claimed_eclipse {raw!r} names no one eclipse: {send}")
+    body = bodies.pop()
+    kind = kinds[0] if kinds else None
+    if kind is not None and kind not in _ECLIPSE_KINDS[body]:
+        raise ValueError(f"no {body} eclipse is {kind}: {send}")
+    return body, kind
+
+
+def _jd_to_iso_minute(jd: float) -> str:
+    """A Julian Day as its date (the calendar of _julian_day) and its clock time, to the nearest minute."""
+    jd += 30.0 / 86400.0                                 # the clock below drops the seconds
+    clock = timedelta(days=(jd + 0.5) % 1.0)
+    hours, rest = divmod(clock.seconds, 3600)
+    return f"{_jd_to_iso_date(jd)} {hours:02d}:{rest // 60:02d}"
+
+
+def _eclipse_words(body: str, s: Dict[str, float]) -> Dict[str, Any]:
+    g, u = s["gamma"], s["u"]
+    out: Dict[str, Any] = {"greatest_eclipse_ut": _jd_to_iso_minute(s["ut"]),
+                           "kind": _eclipse_kind(body, g, u) or "none", "gamma": g, "u": u}
+    if body == "lunar":
+        out["penumbral_magnitude"] = (1.5573 + u - abs(g)) / 0.5450
+        out["umbral_magnitude"] = (1.0128 - u - abs(g)) / 0.5450
+    elif out["kind"] == "partial":
+        out["magnitude"] = (1.5433 + u - abs(g)) / (0.5461 + 2 * u)
+    return out
+
+
+def verify_eclipse(spec: Dict[str, Any]) -> VerifierResult:
+    """Was there a solar (or lunar) eclipse, of the kind claimed, on the date? The new (or full) moon nearest the
+    date is found, and the claim holds when its greatest eclipse falls inside the date's window and its gamma and u
+    make an eclipse of that kind (Meeus ch. 54). Where on Earth it was seen is not checked: a solar eclipse is seen
+    only along its track, a lunar one from the side of Earth in night."""
+    name = "ephemeris.eclipse"
+    iso, raw = spec.get("iso_date"), spec.get("claimed_eclipse")
+    if not iso or not raw:
+        return na(name)
+    try:
+        body, kind = _read_eclipse_claim(raw)
+        y, m, d = _read_date(iso, bc=True)
+    except ValueError as e:
+        return error(name, str(e))
+    if not _SKY_FIRST_YEAR <= y <= _SKY_LAST_YEAR:
+        return error(name, f"{iso} is outside {_SKY_FIRST_YEAR} to {_SKY_LAST_YEAR}, the years this check was "
+                           f"measured on against NASA's Five Millennium Canon")
+    tz_raw = spec.get("tz_offset_hours")
+    try:
+        if isinstance(tz_raw, bool):
+            raise ValueError
+        tz = 0.0 if tz_raw is None else float(tz_raw)
+    except (TypeError, ValueError, OverflowError):
+        return error(name, "tz_offset_hours must be a number of hours from -14 to 14")
+    if not math.isfinite(tz) or abs(tz) > 14:
+        return error(name, "tz_offset_hours must be a number of hours from -14 to 14")
+    window = clamp_tol(spec, "date_tolerance_days",
+                       _ECLIPSE_WINDOW_DAYS if tz_raw is None else _ECLIPSE_WINDOW_LOCAL_DAYS)
+
+    noon = _julian_day(y, m, d + 0.5) - tz / 24.0        # noon of the date on its own clock, in UT
+    k = _lunation_near(noon + _delta_t_days(noon), body == "lunar")
+    s = min((_syzygy(k + i) for i in (-1, 0, 1)), key=lambda c: abs(c["ut"] - noon))
+    offset = s["ut"] - noon
+    moon = "new moon" if body == "solar" else "full moon"
+    said = f"{kind + ' ' if kind else ''}{body} eclipse"
+    nearby = [_syzygy(k + i) for i in range(-13, 14)]
+    sure = [c for c in nearby if _eclipse_claim_settled(body, None, c["gamma"], c["u"])]
+    before = [c for c in sure if c["ut"] < noon]
+    after = [c for c in sure if c["ut"] >= noon]
+    data: Dict[str, Any] = {
+        "iso_date": iso, "calendar": _calendar(y, m, d), "year": _year_words(y), "claimed": said,
+        "tz_offset_hours": tz if tz_raw is not None else None, "window_days": window,
+        "nearest": dict(_eclipse_words(body, s), syzygy=moon, days_from_noon_of_the_date=offset,
+                        delta_t_s=_delta_t_days(s["jde"]) * 86400.0),
+        "eclipses_nearest_the_date": [_eclipse_words(body, c) for c in (before[-1:] + after[:1])],
+        "method": ("Meeus, Astronomical Algorithms (2nd ed.) ch. 49 and 54; ΔT -20 + 32u² s (Morrison and "
+                   "Stephenson 2004); measured against NASA's Five Millennium Canon, -1999 to 3000"),
+        "not_checked": ("where on Earth it was seen: a solar eclipse is seen only along its track, a lunar one from "
+                        "the side of Earth in night"),
+    }
+    time = band(name, offset, 0.0, window, "days_from_noon_of_the_date", None, fmt="{:+.2f}", unit="d")
+    if time.status == "ERROR":                           # could not compare stays could not compare
+        return error(name, time.detail, dict(time.data or {}, **data))
+    if abs(abs(offset) - window) < _TIME_ERROR_DAYS:
+        return na(name, f"the {moon} nearest {iso} is {offset:+.2f} d from its noon, within {_TIME_ERROR_DAYS * 24:.0f} "
+                        f"hours of the window's edge ({window:g} d): too near to decide", data)
+    if time.status != "CONFIRMED":
+        return mismatch(name, f"no {moon} falls within {window:g} d of {iso}: the nearest is "
+                              f"{data['nearest']['greatest_eclipse_ut']} UT, {offset:+.2f} d from its noon, so no "
+                              f"{body} eclipse was on that date", dict(time.data or {}, **data))
+    settled = _eclipse_claim_settled(body, kind, s["gamma"], s["u"])
+    found = data["nearest"]["kind"]
+    if settled is None:
+        return na(name, f"the {moon} of {iso} gives gamma {s['gamma']:+.4f} and u {s['u']:+.4f}, within this "
+                        f"method's measured error of an edge between kinds of eclipse ({found} by the point "
+                        f"values): too near to decide", data)
+    edge = 1.5433 + s["u"] if body == "solar" else 1.5573 + s["u"]
+    reach = bound(name, abs(s["gamma"]), edge, "max", "abs_gamma", None, fmt="{:.4f}")
+    if reach.status == "ERROR":
+        return error(name, reach.detail, dict(reach.data or {}, **data))
+    merged = merge_checks(name, [time, reach], data)
+    if merged.status == "ERROR":
+        return merged
+    if not settled:
+        if found != "none":
+            merged.data["counterexample"] = {"what": "kind", "claimed": kind, "recomputed": found}
+        what = (f"no {body} eclipse: the shadow's axis passes {abs(s['gamma']):.4f} Earth radii from Earth's "
+                f"centre, and an eclipse needs less than {edge:.4f}") if found == "none" else f"a {found} {body} eclipse"
+        return mismatch(name, f"the {moon} of {data['nearest']['greatest_eclipse_ut']} UT ({_year_words(y)}) made "
+                              f"{what}, not a {said}", merged.data)
+    return confirm(name, f"a {found} {body} eclipse, greatest at {data['nearest']['greatest_eclipse_ut']} UT "
+                         f"({_year_words(y)}, {data['calendar']} calendar), {offset:+.2f} d from noon of {iso}; "
+                         f"the claimed {said} holds (where it was seen is not checked)", merged.data)
 
 
 # ── Equinoxes & solstices (Meeus ch. 27) ───────────────────────────────
@@ -211,7 +513,7 @@ def _jd_to_iso_date(jd: float) -> str:
     day = math.floor(day_f)
     month = E - 1 if E < 14 else E - 13
     year = C - 4716 if month > 2 else C - 4715
-    return f"{year:04d}-{month:02d}-{day:02d}"
+    return f"{'-' if year < 0 else ''}{abs(year):04d}-{month:02d}-{day:02d}"    # astronomical: -0762 is 763 BC
 
 
 def verify_equinox_solstice(spec: Dict[str, Any]) -> VerifierResult:
@@ -240,9 +542,8 @@ def verify_equinox_solstice(spec: Dict[str, Any]) -> VerifierResult:
         cy, cm, cd = cp
     except Exception as exc:
         return error(name, f"date parse failure: {exc}")
-    a_dt = datetime(ay, am, ad)
-    c_dt = datetime(cy, cm, cd)
-    diff_days = abs((a_dt - c_dt).days)
+    # by the day count, so both dates read in their own calendar (a Julian 1500-02-29 included)
+    diff_days = _exact_integer(abs(_julian_day(ay, am, ad + 0.5) - _julian_day(cy, cm, cd + 0.5)))
     # Tolerance is ±2 days: the algorithm gives mean equinox/solstice
     # without applying the table of periodic terms (which would tighten
     # this to ~minutes). Date-level claims survive at ±2 d.
@@ -472,6 +773,10 @@ def verify_sunrise_sunset(spec: Dict[str, Any]) -> VerifierResult:
         latf, lonf, tzf = float(lat), float(lon), float(tz)
     except (TypeError, ValueError):
         return error(name, "lat, lon, tz_offset_hours must be numeric")
+    try:                                   # a date that is not one is an ERROR, never "polar night or day"
+        _read_date(iso)
+    except ValueError as e:
+        return error(name, f"could not parse iso_date: {iso!r} ({e})")
     result = _sunrise_sunset_local_hours(iso, latf, lonf, tzf)
     if result is None:
         return mismatch(name, "polar night or day at this latitude/date", {"iso_date": iso, "lat": latf, "lon": lonf})
@@ -522,6 +827,7 @@ _RULES = [
                                        "claimed_orbital_period_s"))), verify_orbital_period),
     (lambda ev: (ev.get("iso_date") and ev.get("claimed_julian_day") is not None), verify_julian_day),
     (lambda ev: (ev.get("iso_date") and ev.get("claimed_moon_phase")), verify_moon_phase),
+    (lambda ev: (ev.get("iso_date") and ev.get("claimed_eclipse")), verify_eclipse),
     (lambda ev: (ev.get("year") is not None and ev.get("event") and ev.get("claimed_event_iso")), verify_equinox_solstice),
     (lambda ev: (ev.get("iso_date") and ev.get("lat") is not None and ev.get("lon") is not None and ev.get("tz_offset_hours") is not None), verify_sunrise_sunset),
     (lambda ev: (ev.get("sky_event") and ev.get("span_from_iso") and ev.get("span_to_iso")), verify_sky_coincidence),

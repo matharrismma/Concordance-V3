@@ -10,7 +10,7 @@
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
 | suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
-| benchmark | v1.0.0: 60 cases, 3 modes | v2.3.0: **1,858 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 844 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
+| benchmark | v1.0.0: 60 cases, 3 modes | v2.4.0: **1,866 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 852 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
 | misnamed packet field | silent NOT_APPLICABLE | SCHEMA_ERROR naming field + nearest valid name | named |
@@ -50,20 +50,20 @@ Tests skipped from v2 are listed in tests/SKIPPED_FROM_V2.txt (all org-module te
 
 ## Halting and order-freedom of the derivation closure (2026-11-02, at 94b55dd)
 
-The benchmark's 1,858 cases are single steps, so the closure that composes steps is measured on the derivation
+The benchmark's 1,866 cases are single steps, so the closure that composes steps is measured on the derivation
 tier, `tests/fixtures/derivation_tier.py`: every listing of two or more steps, or a cycle, that the tests hand to
 `verify_derivation`, each as its source writes it. One more, a body whose test stubs the verifier, is excluded
 and not measured. Both tools force the memo off, keep every store in a temporary directory, warm the verifiers
 first and measure one derivation at a time. `tests/test_measured_derivations.py` computes every number below
-again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.3.0
-(2026-12-07, 1,858 cases, up from v2.2.0's 1,796): only its count moved, and the tier reads as it did.
+again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.4.0
+(2026-12-12, 1,866 cases, up from v2.3.0's 1,858): only its count moved, and the tier reads as it did.
 
 **Measurement 1, how the closure halts:** `PYTHONPATH=src python tools/halt_telemetry.py --json halt.json`
 
 | halting | benchmark | tier |
 |---|---|---|
-| derivations | 1,858 | 63 |
-| by halt.passes | 2: 1,858 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
+| derivations | 1,866 | 63 |
+| by halt.passes | 2: 1,866 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
 | cap fired | 0 | 0 |
 | INCOMPLETE | 1 | 15 |
 | SYSTEM_ERROR | 2 | 2 |
@@ -190,7 +190,7 @@ orders, because Kahn's algorithm leaves both steps and they keep their listed or
 is called more often than the trail has steps carrying it whose verifier ran.
 
 **What it means.** The population is the tier's test fixtures, several listed in reverse on purpose, not callers'
-traffic. The benchmark gains nothing: its 1,858 derivations are single steps, a single step has only one order, and
+traffic. The benchmark gains nothing: its 1,866 derivations are single steps, a single step has only one order, and
 each takes 2 passes (measurement 1). On this population the control reaches the floor, so no ranker, learned or
 not, could beat it: whatever fills `_evaluation_order` takes at least the floor. The one room this measurement shows
 for a ranker lies outside the tier, on a cycle like the one above. Whether to put a topological order into the
@@ -208,23 +208,23 @@ case as given: the verdict, each step's status, `broken_at`, `gap_at` and `error
 step's refutation check names and bands, and the read. It is an audit, never a vote: agreement under restatement
 never raises or lowers a verdict, and nothing in src/ reads it. As in measurements 1 to 3, the memo is off, every
 store is temporary, the verifiers are warmed and one derivation runs at a time. The numbers below are one fresh run
-of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.3.0
-(2026-12-07, 1,858 cases, up from 1,796): the cases audited, the restated runs, R1's benchmark column, every
+of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.4.0
+(2026-12-12, 1,866 cases, up from 1,858): the cases audited, the restated runs, R1's benchmark column, every
 declined count and the per-domain table below. That run changed nothing else this section quotes.
 `tests/test_measured_restatement_audit.py` computes every number below again from the tools and fails if one is
 stale.
 
-**What was audited.** 1,858 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
+**What was audited.** 1,866 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
 source asserts a verdict on, and on the derivation path where no source asserts one (57 derivation, 5 compose, 2 mcp,
-1 mcp-document, 2 audit). 2,227 restated runs were compared.
+1 mcp-document, 2 audit). 2,235 restated runs were compared.
 
 | restatement | applied, benchmark | applied, tier row-paths | declined |
 |---|---|---|---|
-| R1 key order | 1,858 | 61 | 6 |
-| R2 equality swap | 57 | 4 | 1,864 |
-| R3 whitespace between tokens | 115 | 4 | 1,806 |
-| R4 symbol rename | 62 | 1 | 1,862 |
-| R5 step-id rename | 0 | 65 | 1,860 |
+| R1 key order | 1,866 | 61 | 6 |
+| R2 equality swap | 57 | 4 | 1,872 |
+| R3 whitespace between tokens | 115 | 4 | 1,814 |
+| R4 symbol rename | 62 | 1 | 1,870 |
+| R5 step-id rename | 0 | 65 | 1,868 |
 
 **Every change.** None: 0 changes of any kind. Exit-1 changes first (a HOLDS/BROKEN flip, or a verdict that became
 HOLDS on a case labelled false or on a tier row whose source asserts a verdict other than HOLDS): 0, and KNOWN holds
@@ -273,7 +273,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | electrochemistry | 10 | 10 | 0 | 0 | 0 | 0 |
 | elliptic_curves | 6 | 6 | 0 | 0 | 0 | 0 |
 | energy | 17 | 17 | 0 | 0 | 0 | 0 |
-| ephemeris | 12 | 12 | 0 | 0 | 0 | 0 |
+| ephemeris | 20 | 20 | 0 | 0 | 0 | 0 |
 | exercise_science | 10 | 10 | 0 | 0 | 0 | 0 |
 | finance | 10 | 10 | 0 | 0 | 0 | 0 |
 | formal_logic | 51 | 51 | 0 | 0 | 0 | 0 |
@@ -802,3 +802,47 @@ own run: a sealed record that holds no bit a C maths library chose.
 - The growth: `PYTHONPATH=src python tests/fixtures/cell_probe.py growth`.
 - What a pool does, the notify and every rollback path, in the suite:
   `PYTHONPATH=src python -m pytest tests/test_cells.py tests/test_watchdog.py tests/test_install_rollback.py`.
+
+## The sky before AD 1, and its eclipses: measurement 6 (2026-12-12, on 1ac9688)
+
+`ephemeris` read no year before AD 1: `-0762-06-15` was an ERROR, though `_julian_day` already counts the Julian
+calendar back to 4713 BC. And it checked a moon's phase, never an eclipse: a new moon that darkened nothing read the
+same as one that darkened the sun. Now a date may carry a signed, astronomical year (0000 is 1 BC, -0762 is 763 BC),
+read by `julian_day`, `moon_phase` and the new `ephemeris.eclipse`; every other check refuses such a year, since none
+was measured there. A date is a day of its own calendar: Julian before 1582-10-15, so 1500-02-29 is a day and
+1582-10-10 never happened.
+
+`ephemeris.eclipse` is Meeus, *Astronomical Algorithms* (2nd ed.), ch. 49 and 54: for the new (or full) moon nearest
+the date, the time of greatest eclipse, gamma (the shadow axis's least distance from Earth's centre) and u (the umbral
+cone's radius), and from them the kind. ΔT, to turn its Terrestrial Time into UT, is the long-term parabola of Morrison
+and Stephenson (2004), -20 + 32u² s. It was measured against NASA's Five Millennium Canon (Espenak and Meeus), 347
+eclipses read from its catalog pages for -1999 to -1990, -1378 to -1372, -1226 to -1218, -765 to -755, -588 to -580,
+2001 to 2030 and 2990 to 3000 (`tests/fixtures/nasa_eclipses.csv`; `PYTHONPATH=src python tools/eclipse_canon.py`):
+
+| measured against the canon | worst |
+|---|---|
+| gamma | within 0.0073 (347 eclipses) |
+| time of greatest eclipse | within 5.0 min |
+| u, against the u the canon's magnitude implies | within 0.0004 (131 central solar eclipses) |
+| ΔT parabola, against the canon's ΔT | within 3.4 min |
+
+The check decides only where that error cannot carry the claim across an edge: gamma is read at ±0.015 and u at ±0.001
+(about twice the worst), on a grid of 81 points, and a claim that does not read the same at all of them is
+NOT_APPLICABLE, "too near to decide". The date's window is 1.25 days from noon UT (the date as kept on any clock on
+Earth, with the eclipse's own hours), or 0.625 day from noon of the clock sent as `tz_offset_hours`; a time within two
+hours of that edge is not decided either. Where on Earth the eclipse was seen is not checked, and the receipt says so.
+
+| claims read through the check | CONFIRMED | MISMATCH | NOT_APPLICABLE |
+|---|---|---|---|
+| each eclipse by its body and by its kind, at its UT date (704 true claims) | 670 | **0** | 34 |
+| each eclipse by every other kind (887 false claims; a hybrid holds as total or annular) | **0** | 867 | 20 |
+| each new or full moon of the windows the canon lists in full that had no eclipse (1,494) | **0** | 1,490 | 4 |
+
+The 1,841 new and full moons of those windows hold every eclipse the canon lists and no other: before the margins, the
+point values missed one, the penumbral eclipse of 2027-07-18 (magnitude 0.0014), which now reads NOT_APPLICABLE.
+
+`moon_phase` counted its mean lunations in UT, from a 2000 epoch, at a constant month, and so drifted with ΔT and with
+Meeus's T² term: at -1999 the mean moon sat 1.02 days off the true one at the canon's eclipses, which with a noon reading
+could carry a true claim past its 1.5-day tolerance. It counts in Terrestrial Time with the T² term now: worst 0.75 day
+in every 500 years from -1999 to 3000, and the new or full moon of each of the 347 eclipses reads CONFIRMED. A modern
+date moves by about a thousandth of a day (2024-01-26: 0.0013 d; year 1000: 0.009 d).

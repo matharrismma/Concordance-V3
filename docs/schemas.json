@@ -6322,6 +6322,38 @@
  "ephemeris": {
   "artifact_key": "EPH_VERIFY",
   "checks": {
+   "eclipse": [
+    "CONFIRMED",
+    "abs_gamma",
+    "calendar",
+    "claimed",
+    "claimed_eclipse",
+    "counterexample",
+    "d",
+    "date_tolerance_days",
+    "days_from_noon_of_the_date",
+    "eclipses_nearest_the_date",
+    "g",
+    "gamma",
+    "greatest_eclipse_ut",
+    "iso_date",
+    "jde",
+    "kind",
+    "lunar",
+    "max",
+    "method",
+    "nearest",
+    "none",
+    "not_checked",
+    "recomputed",
+    "solar",
+    "tz_offset_hours",
+    "u",
+    "ut",
+    "what",
+    "window_days",
+    "year"
+   ],
    "equinox_solstice": [
     "_",
     "actual_iso",
@@ -6335,14 +6367,17 @@
    ],
    "julian_day": [
     "actual_julian_day",
+    "calendar",
     "claimed_julian_day",
     "diff",
     "iso_date",
     "julian_day",
-    "source"
+    "source",
+    "year"
    ],
    "moon_phase": [
     "_",
+    "calendar",
     "claimed_moon_phase",
     "claimed_phase",
     "distance_days",
@@ -6351,7 +6386,8 @@
     "phase_center_days",
     "phase_tolerance_days",
     "source",
-    "tolerance_days"
+    "tolerance_days",
+    "year"
    ],
    "orbital_period": [
     "claimed_orbital_period_s",
@@ -6406,6 +6442,7 @@
   "named_checks": [
    "ephemeris.julian_day",
    "ephemeris.moon_phase",
+   "ephemeris.eclipse",
    "ephemeris.equinox_solstice",
    "ephemeris.sunrise_sunset",
    "ephemeris.sky_coincidence"
@@ -6415,6 +6452,15 @@
     "EPH_VERIFY": {
      "additionalProperties": true,
      "properties": {
+      "claimed_eclipse": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "claimed_event_iso": {
        "type": [
         "number",
