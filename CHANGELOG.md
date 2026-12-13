@@ -5,6 +5,16 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A key's strength has a date (2026-12-13): `cryptography.key_strength` says the years its verdict holds for, and
+  `as_of` (a year or `YYYY-MM-DD`) judges one year on NIST's schedule. RSA of 2048 bits or more is acceptable through
+  2030, deprecated after 2030 and disallowed after 2035 (NIST IR 8547, October 2026, Tables 2 and 4, which replace
+  SP 800-57's projected 2031 end of 112-bit public keys); a shorter modulus is disallowed after 2013 (SP 800-131A);
+  AES-128, -192 and -256 have no transition (IR 8547, Table 6). A dated claim may use NIST's own word: `{"cipher":
+  "RSA", "key_bits": 2048, "as_of": 2033, "claimed_key_strength": "deprecated"}` holds. "strong" reads as acceptable
+  and "weak" as disallowed; in a deprecated year neither is decided. A year before 2014 is not decided. An undated
+  claim reads as before and now carries `periods`, `holds_through` (2030 for RSA-2048 strong) and `source`, so a seal
+  of it says when it goes stale; NIST's words with no year are not decided. Benchmark v2.10.0: 1,906 cases, 0 FP,
+  0 FN, with 3 new per-check rows written by hand. `tests/test_key_strength_dates.py`.
 - The trace (2026-12-13): `tools/trace.py` reads a verdict back to the source bytes it rests on, and changed bytes
   forward to the verdicts. `domain D` lists the files a verdict in D rests on, each with its sha256, and the
   fingerprint they hash to: the same files, in the same order, that key a remembered verdict (`bucket.py`), so the
