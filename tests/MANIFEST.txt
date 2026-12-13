@@ -9,6 +9,7 @@ test_alpha_anchored_checks.py
 test_angle.py
 test_approximation.py
 test_archaeology.py
+test_archaeology_calibration.py
 test_architecture.py
 test_astronomy.py
 test_atomic.py
@@ -67,6 +68,7 @@ test_electrochemistry.py
 test_elliptic_curves.py
 test_energy.py
 test_ephemeris.py
+test_ephemeris_crescent.py
 test_ephemeris_eclipse.py
 test_ephemeris_separation.py
 test_equation_audit_2026_10_01.py
