@@ -5,6 +5,18 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The trace beside the seal (2026-12-13): every seal minted through `receipts.mint` now files, beside it and outside its
+  hash, which checker gave the verdict: `cas/traces/<seal hash>/<trace hash>.json` names the engine version, the
+  checker's commit (from the install's address, a release archive or pip's recorded commit, or from the checkout's
+  HEAD read from .git's own files; "not known" otherwise, never guessed) and, for each domain on the trail, the verifier
+  fingerprint and every file it hashes with its sha256, the same files bucket.py keys a remembered verdict by. The seal's
+  address does not move: the same record under a changed checker keeps its one address and gains a second trace; the
+  same checker sealing it again writes nothing new, because a trace holds no clock. A trace that cannot be written
+  leaves the seal as it is. A verdict given while a host's library was in use says it is not traced to bytes.
+  `tools/trace.py seal HASH` reads each trace against today's bytes and names the files that changed. It lives in
+  `receipts.py`, which no verdict rests on, so no fingerprint, seal or count moves, and the core keeps 39 top-level
+  modules. `tests/test_seal_trace.py` (33). A seal made before this has no trace.
+
 - A key's strength has a date (2026-12-13): `cryptography.key_strength` says the years its verdict holds for, and
   `as_of` (a year or `YYYY-MM-DD`) judges one year on NIST's schedule. RSA of 2048 bits or more is acceptable through
   2030, deprecated after 2030 and disallowed after 2035 (NIST IR 8547, October 2026, Tables 2 and 4, which replace

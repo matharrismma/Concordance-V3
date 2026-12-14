@@ -14,6 +14,8 @@ beyond what the fingerprint itself loads, nothing is written, no verdict is reco
                                                                  #   ref (git diff --name-only REF -- src)
     PYTHONPATH=src python tools/trace.py remembered [--domain D] # each remembered verdict (the memo's records):
                                                                  #   does it still rest on today's bytes?
+    PYTHONPATH=src python tools/trace.py seal HASH               # the traces beside a seal: which checker gave it,
+                                                                 #   and which of the files it rests on have changed
     add --json for the whole answer as JSON
 
 What "rests on" covers, and what it does not
@@ -23,10 +25,12 @@ What "rests on" covers, and what it does not
     is why no verdict is remembered while one is in use. A verdict given with a library cannot be traced to bytes yet.
   * NOT COVERED: the printed source behind a table. A verifier names it by label ("Meeus ch. 7", "CODATA 2022"); no
     hash of the source document is kept. The trace ends at the table's bytes in this repository.
-  * A sealed record carries its packet's hash and its verdict; it does not carry the fingerprint. The remembered
-    verdicts (the memo) do, so `remembered` reads those.
+  * A sealed record carries its packet's hash and its verdict; it does not carry the fingerprint, so that a changed
+    checker moves no seal. The trace filed beside each seal since 2026-12-13 does (receipts.py, the trace beside a seal): `seal HASH` reads
+    it. A seal made before then has no trace; the remembered verdicts (the memo) carry the fingerprint, and
+    `remembered` reads those.
 
-Exit 0. `remembered` exits 0 whether or not verdicts rest on changed bytes: a changed fingerprint is a fact to read,
+Exit 0, and 2 for a refused argument. `remembered` and `seal` exit 0 whether or not verdicts rest on changed bytes: a changed fingerprint is a fact to read,
 and the memo already never serves such a record.
 """
 from __future__ import annotations
@@ -46,7 +50,7 @@ try:
 except Exception:  # noqa: BLE001
     pass
 
-from concordance_core import __version__, bucket, cas  # noqa: E402
+from concordance_core import __version__, bucket, cas, receipts  # noqa: E402
 from concordance_core import verifiers as _V  # noqa: E402
 
 PACKAGE = "concordance_core"
@@ -185,6 +189,44 @@ def remembered(domain: Optional[str] = None, directory: Optional[Path] = None) -
             "unreadable": unreadable, "by_domain": dict(sorted(by_domain.items())), "rows": rows}
 
 
+def seal(seal_hash: str, directory: Optional[Path] = None) -> Dict[str, Any]:
+    """The traces beside a seal, each read against today's bytes: which checker gave the verdict, and which of the
+    files it rests on differ today. `directory` is the CAS directory (the traces are in its traces/)."""
+    h = (seal_hash or "").strip().lower()
+    if not cas._valid_hash(h):
+        raise ValueError(f"not a seal's hash (64 hex): {seal_hash!r}")
+    rows: List[Dict[str, Any]] = []
+    for t in receipts.traces(h, base_dir=directory):
+        doms = []
+        for d in t.get("domains") or []:
+            changed: List[str] = []
+            gone: List[str] = []
+            for s in d.get("sources") or []:
+                p = bucket._source(str(s.get("module") or ""))
+                if p is None:
+                    gone.append(str(s.get("file")))
+                elif hashlib.sha256(p.read_bytes()).hexdigest() != s.get("sha256"):
+                    changed.append(str(s.get("file")))
+            doms.append({"domain": d.get("domain"), "fingerprint": d.get("fingerprint"),
+                         "fingerprint_today": bucket.verifier_fingerprint(str(d.get("domain") or "")),
+                         "files": len(d.get("sources") or []), "changed": changed, "gone": gone})
+        if t.get("library_in_use") or not any(x["files"] for x in doms):
+            state = "not traced"
+        elif any(x["changed"] or x["gone"] for x in doms):
+            state = "changed"
+        else:
+            state = "current"
+        rows.append({"engine": t.get("engine"), "checker": t.get("checker"),
+                     "library_in_use": bool(t.get("library_in_use")), "domains": doms, "state": state})
+    return {"seal": h, "sealed_here": cas.exists(h, base_dir=directory),
+            "today": {"engine": __version__, "checker": receipts.checker_commit()}, "traces": len(rows), "rows": rows}
+
+
+def _commit(c: Any) -> str:
+    c = c if isinstance(c, dict) else {}
+    return f"{c['commit'][:12]} ({c.get('from')})" if c.get("commit") else str(c.get("from") or "not known")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Trace a verdict to the source bytes it rests on, and back.")
     ap.add_argument("--json", action="store_true")
@@ -193,6 +235,7 @@ def main(argv=None) -> int:
     sub.add_parser("file").add_argument("paths", nargs="+")
     sub.add_parser("since").add_argument("ref")
     sub.add_parser("remembered").add_argument("--domain", default=None)
+    sub.add_parser("seal").add_argument("hash")
     a = ap.parse_args(argv)
 
     try:
@@ -202,6 +245,8 @@ def main(argv=None) -> int:
             ans = resting_on(a.paths)
         elif a.cmd == "since":
             ans = dict(resting_on(changed_since(a.ref)), since=a.ref)
+        elif a.cmd == "seal":
+            ans = seal(a.hash)
         else:
             ans = remembered(a.domain)
     except ValueError as e:
@@ -234,6 +279,23 @@ def main(argv=None) -> int:
             print(f"  checker files no domain's verdict rests on: {', '.join(ans['no_domain_rests_on'])}")
         if ans["not_checker_source"]:
             print(f"  not checker source, so no verdict rests on them: {', '.join(ans['not_checker_source'])}")
+    elif a.cmd == "seal":
+        print(f"seal {ans['seal'][:16]}: {ans['traces']} trace(s) beside it"
+              + ("" if ans["sealed_here"] else " (the seal itself is not on this node)") + ".")
+        print(f"  today: engine {ans['today']['engine']}, checker {_commit(ans['today']['checker'])}")
+        if not ans["rows"]:
+            print("  no trace: it was sealed before traces were kept (2026-12-13), or on another node")
+        for i, r in enumerate(ans["rows"], 1):
+            print(f"  {i}. engine {r['engine']}, checker {_commit(r['checker'])}: {r['state']}")
+            if r["library_in_use"]:
+                print("     a host's library was in use, so this verdict is not traced to bytes")
+            for d in r["domains"]:
+                moved = "" if d["fingerprint"] == d["fingerprint_today"] else f" -> {d['fingerprint_today']} today"
+                print(f"     {d['domain']}: {d['files']} files, fingerprint {d['fingerprint']}{moved}")
+                for f in d["changed"]:
+                    print(f"       changed: {f}")
+                for f in d["gone"]:
+                    print(f"       gone: {f}")
     else:
         print(f"{ans['records']} remembered verdicts in {ans['directory']}: {ans['current']} rest on today's bytes, "
               f"{ans['changed']} on bytes that have changed" +
