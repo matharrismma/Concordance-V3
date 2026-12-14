@@ -110,6 +110,7 @@ test_integer_probe.py
 test_integer_walk.py
 test_integrations.py
 test_isolation.py
+test_key_strength_dates.py
 test_labor.py
 test_law.py
 test_library.py

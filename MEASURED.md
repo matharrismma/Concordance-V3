@@ -10,7 +10,7 @@
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
 | suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
-| benchmark | v1.0.0: 60 cases, 3 modes | v2.9.0: **1,900 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 886 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
+| benchmark | v1.0.0: 60 cases, 3 modes | v2.10.0: **1,906 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 892 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early; v2.10.0 adds 6 by hand, for cryptography.key_strength on a date: RSA-2048 the day after 2030, RSA-3072 the year after 2035, and AES-128 beside RSA-3072 in 2036); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
 | misnamed packet field | silent NOT_APPLICABLE | SCHEMA_ERROR naming field + nearest valid name | named |
@@ -50,20 +50,20 @@ Tests skipped from v2 are listed in tests/SKIPPED_FROM_V2.txt (all org-module te
 
 ## Halting and order-freedom of the derivation closure (2026-11-02, at 94b55dd)
 
-The benchmark's 1,900 cases are single steps, so the closure that composes steps is measured on the derivation
+The benchmark's 1,906 cases are single steps, so the closure that composes steps is measured on the derivation
 tier, `tests/fixtures/derivation_tier.py`: every listing of two or more steps, or a cycle, that the tests hand to
 `verify_derivation`, each as its source writes it. One more, a body whose test stubs the verifier, is excluded
 and not measured. Both tools force the memo off, keep every store in a temporary directory, warm the verifiers
 first and measure one derivation at a time. `tests/test_measured_derivations.py` computes every number below
-again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.9.0
-(2026-12-13, 1,900 cases, up from v2.8.0's 1,896): only its count moved, and the tier reads as it did.
+again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.10.0
+(2026-12-13, 1,906 cases, up from v2.9.0's 1,900): only its count moved, and the tier reads as it did.
 
 **Measurement 1, how the closure halts:** `PYTHONPATH=src python tools/halt_telemetry.py --json halt.json`
 
 | halting | benchmark | tier |
 |---|---|---|
-| derivations | 1,900 | 63 |
-| by halt.passes | 2: 1,900 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
+| derivations | 1,906 | 63 |
+| by halt.passes | 2: 1,906 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
 | cap fired | 0 | 0 |
 | INCOMPLETE | 1 | 15 |
 | SYSTEM_ERROR | 2 | 2 |
@@ -190,7 +190,7 @@ orders, because Kahn's algorithm leaves both steps and they keep their listed or
 is called more often than the trail has steps carrying it whose verifier ran.
 
 **What it means.** The population is the tier's test fixtures, several listed in reverse on purpose, not callers'
-traffic. The benchmark gains nothing: its 1,900 derivations are single steps, a single step has only one order, and
+traffic. The benchmark gains nothing: its 1,906 derivations are single steps, a single step has only one order, and
 each takes 2 passes (measurement 1). On this population the control reaches the floor, so no ranker, learned or
 not, could beat it: whatever fills `_evaluation_order` takes at least the floor. The one room this measurement shows
 for a ranker lies outside the tier, on a cycle like the one above. Whether to put a topological order into the
@@ -208,23 +208,23 @@ case as given: the verdict, each step's status, `broken_at`, `gap_at` and `error
 step's refutation check names and bands, and the read. It is an audit, never a vote: agreement under restatement
 never raises or lowers a verdict, and nothing in src/ reads it. As in measurements 1 to 3, the memo is off, every
 store is temporary, the verifiers are warmed and one derivation runs at a time. The numbers below are one fresh run
-of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.9.0
-(2026-12-13, 1,900 cases, up from 1,896): the cases audited, the restated runs, R1's benchmark column, every
+of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.10.0
+(2026-12-13, 1,906 cases, up from 1,900): the cases audited, the restated runs, R1's benchmark column, every
 declined count and the per-domain table below. That run changed nothing else this section quotes.
 `tests/test_measured_restatement_audit.py` computes every number below again from the tools and fails if one is
 stale.
 
-**What was audited.** 1,900 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
+**What was audited.** 1,906 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
 source asserts a verdict on, and on the derivation path where no source asserts one (57 derivation, 5 compose, 2 mcp,
-1 mcp-document, 2 audit). 2,269 restated runs were compared.
+1 mcp-document, 2 audit). 2,275 restated runs were compared.
 
 | restatement | applied, benchmark | applied, tier row-paths | declined |
 |---|---|---|---|
-| R1 key order | 1,900 | 61 | 6 |
-| R2 equality swap | 57 | 4 | 1,906 |
-| R3 whitespace between tokens | 115 | 4 | 1,848 |
-| R4 symbol rename | 62 | 1 | 1,904 |
-| R5 step-id rename | 0 | 65 | 1,902 |
+| R1 key order | 1,906 | 61 | 6 |
+| R2 equality swap | 57 | 4 | 1,912 |
+| R3 whitespace between tokens | 115 | 4 | 1,854 |
+| R4 symbol rename | 62 | 1 | 1,910 |
+| R5 step-id rename | 0 | 65 | 1,908 |
 
 **Every change.** None: 0 changes of any kind. Exit-1 changes first (a HOLDS/BROKEN flip, or a verdict that became
 HOLDS on a case labelled false or on a tier row whose source asserts a verdict other than HOLDS): 0, and KNOWN holds
@@ -264,7 +264,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | condensed_matter | 20 | 20 | 0 | 0 | 0 | 0 |
 | construction | 18 | 18 | 0 | 0 | 0 | 0 |
 | count_residual | 2 | 2 | 0 | 0 | 0 | 0 |
-| cryptography | 7 | 7 | 0 | 0 | 0 | 0 |
+| cryptography | 13 | 13 | 0 | 0 | 0 | 0 |
 | cybersecurity | 12 | 12 | 0 | 0 | 0 | 0 |
 | document_validation | 10 | 10 | 0 | 0 | 0 | 0 |
 | ecology | 10 | 10 | 0 | 0 | 0 | 0 |

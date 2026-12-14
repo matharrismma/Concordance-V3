@@ -26,7 +26,9 @@ Checks performed:
   * cryptography.key_strength
       Symmetric key length in {128, 192, 256} for AES; or asymmetric
       RSA modulus length >= 2048 bits per NIST current guidance. Claim
-      ('strong'/'weak') matches.
+      ('strong'/'weak') matches. The verdict is dated: it names the
+      years it holds for, and `as_of` judges one year, where the claim
+      may also be NIST's own word (acceptable, deprecated, disallowed).
 
 CRYPTO_VERIFY packet shape (any subset of fields):
     {
@@ -49,6 +51,7 @@ CRYPTO_VERIFY packet shape (any subset of fields):
       "cipher": "AES",                  # AES | RSA
       "key_bits": 256,
       "claimed_key_strength": "strong",
+      "as_of": 2031,                    # optional: a year, "YYYY" or "YYYY-MM-DD"
     }
 """
 from __future__ import annotations
@@ -56,6 +59,8 @@ import base64
 import binascii
 import hashlib
 import hmac
+import re
+from datetime import date as _date
 from typing import Any, Dict, List
 
 from .base import VerifierResult, na, confirm, mismatch, error
@@ -83,6 +88,60 @@ _HASH_STRENGTH = {
 
 _AES_VALID_KEY_BITS = {128, 192, 256}
 _RSA_MIN_BITS_NIST = 2048
+
+# A KEY'S STRENGTH HAS A DATE (2026-12-13). The same RSA modulus is acceptable in one year and disallowed in another,
+# so a key-strength verdict names the years it holds for, and `as_of` judges one year. NIST's schedule, as held here:
+#   RSA, modulus < 2048 bits (< 112 bits of security): disallowed after 2013 (SP 800-131A, January 2011; Rev. 2,
+#       March 2019: "disallowed if len(n) < 2048").
+#   RSA, modulus >= 2048 bits (>= 112 bits): deprecated after 2030 and disallowed after 2035 (NIST IR 8547, October
+#       2026, Table 2 for signatures and Table 4 for key establishment; it replaces SP 800-57's projected 2031 end of
+#       112-bit public keys).
+#   AES-128, -192, -256: no transition (IR 8547 Table 6).
+# The schedule held begins in 2014, the first year after the 1024-bit transition; a year before it is not decided.
+_SCHEDULE_FROM = 2014
+_RSA_ACCEPTABLE_THROUGH = 2030
+_RSA_DEPRECATED_THROUGH = 2035
+_NIST_STATUS = ("acceptable", "deprecated", "disallowed")
+
+
+def _key_schedule(cipher: str, bits: int) -> tuple:
+    """(the source of this key's schedule, the schedule in words)."""
+    if cipher == "AES":
+        return "NIST IR 8547 (October 2026), Table 6", "acceptable, with no transition"
+    if bits < _RSA_MIN_BITS_NIST:
+        return ("NIST SP 800-131A (January 2011; Rev. 2, March 2019)",
+                f"disallowed after {_SCHEDULE_FROM - 1}")
+    return ("NIST IR 8547 (October 2026), Tables 2 and 4",
+            f"acceptable through {_RSA_ACCEPTABLE_THROUGH}, deprecated after {_RSA_ACCEPTABLE_THROUGH} and "
+            f"disallowed after {_RSA_DEPRECATED_THROUGH}")
+
+
+def _key_periods(cipher: str, bits: int) -> List[Dict[str, Any]]:
+    """The years each NIST status holds for this key, from the first year of the schedule held (None: no end)."""
+    if cipher == "RSA" and bits >= _RSA_MIN_BITS_NIST:
+        return [{"from": _SCHEDULE_FROM, "through": _RSA_ACCEPTABLE_THROUGH, "status": "acceptable"},
+                {"from": _RSA_ACCEPTABLE_THROUGH + 1, "through": _RSA_DEPRECATED_THROUGH, "status": "deprecated"},
+                {"from": _RSA_DEPRECATED_THROUGH + 1, "through": None, "status": "disallowed"}]
+    return [{"from": _SCHEDULE_FROM, "through": None, "status": "disallowed" if cipher == "RSA" else "acceptable"}]
+
+
+def _key_status(periods: List[Dict[str, Any]], year: int) -> str:
+    for p in periods:
+        if p["from"] <= year and (p["through"] is None or year <= p["through"]):
+            return p["status"]
+    raise ValueError(f"{year} is before the schedule held")   # the caller refuses such a year first
+
+
+def _as_of_year(value: Any) -> int:
+    """`as_of` as a year: an integer, or text "YYYY" or "YYYY-MM-DD" (a real date)."""
+    if isinstance(value, str):
+        text = value.strip()
+        if re.fullmatch(r"\d{4}", text):
+            return _exact_integer(text, "as_of")
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+            return _date.fromisoformat(text).year       # raises ValueError on a day that is no day
+        raise ValueError(f"as_of must be a year or a date YYYY-MM-DD, got {value!r}")
+    return _exact_integer(value, "as_of")
 
 
 def _data_to_bytes(data: Any) -> bytes:
@@ -220,14 +279,52 @@ def verify_key_strength(spec: Dict[str, Any]) -> VerifierResult:
         actual = "strong" if b >= _RSA_MIN_BITS_NIST else "weak"
     else:
         return na(name, f"no strength classification for cipher {cipher!r}")
-    data = {"cipher": cipher, "key_bits": b, "actual": actual, "claimed": claim}
-    if claim == actual:
-        return confirm(name,
-                       f"{cipher}-{b} is {actual} (matches claim)",
-                       data)
-    return mismatch(name,
-                    f"{cipher}-{b} is {actual}, claimed {claim}",
-                    data)
+    periods = _key_periods(cipher, b)
+    source, schedule = _key_schedule(cipher, b)
+    aes_size = cipher != "AES" or b in _AES_VALID_KEY_BITS
+    if spec.get("as_of") is None:
+        if claim in _NIST_STATUS:
+            return na(name, f"a key's NIST status depends on the year: give as_of (a year or YYYY-MM-DD) to judge "
+                            f"{cipher}-{b} {claim}")
+        data = {"cipher": cipher, "key_bits": b, "actual": actual, "claimed": claim}
+        dated = ""
+        if aes_size:                                  # an AES size that is none of FIPS 197's has no schedule
+            # the years this verdict holds for, so that a seal of it says when it goes stale
+            holds_through = periods[0]["through"] if actual == "strong" else None
+            data.update(periods=periods, holds_through=holds_through, source=source)
+            dated = f"; {cipher}-{b} is {schedule} ({source})"
+            if holds_through is not None:
+                dated += "; give as_of to judge a year"
+        if claim == actual:
+            return confirm(name,
+                           f"{cipher}-{b} is {actual} (matches claim){dated}",
+                           data)
+        return mismatch(name,
+                        f"{cipher}-{b} is {actual}, claimed {claim}{dated}",
+                        data)
+    try:                                   # an input (THE RULE), a year or a date
+        year = _as_of_year(spec.get("as_of"))
+    except (TypeError, ValueError) as e:
+        return error(name, str(e))
+    if year < _SCHEDULE_FROM:
+        return na(name, f"the NIST schedule held here begins in {_SCHEDULE_FROM}; {year} is before it")
+    if not aes_size:
+        return error(name, f"AES keys are 128, 192 or 256 bits (FIPS 197), not {b}")
+    status = _key_status(periods, year)
+    data = {"cipher": cipher, "key_bits": b, "as_of": year, "status": status, "claimed": claim,
+            "periods": periods, "source": source}
+    if claim in _NIST_STATUS:
+        held = claim == status
+    elif claim in ("strong", "weak"):
+        if status == "deprecated":            # usable with some security risk: NIST's word, neither of these
+            return na(name, f"{cipher}-{b} is deprecated in {year}, usable with some security risk ({source}), "
+                            f"so neither strong nor weak: claim it as deprecated")
+        held = claim == ("strong" if status == "acceptable" else "weak")
+    else:
+        held = False
+    if held:
+        return confirm(name, f"{cipher}-{b} is {status} in {year} (matches claim); {source}", data)
+    return mismatch(name, f"{cipher}-{b} is {status} in {year}, claimed {claim}; {source}", data)
 
 
 _RULES = [

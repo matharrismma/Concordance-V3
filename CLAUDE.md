@@ -32,7 +32,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 - **A measurement is never served from the bucket.** `bucket.py` memoises verdicts for production; the suite
   (conftest), the benchmark, the coverage gate and the mutation tool all run with `CONCORDANCE_MEMO=0`. A gate
   that reads a memo measures nothing — the coverage gate dropped to 2/443 the first time this was forgotten.
-- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,900 cases, four tiers) fails on any
+- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,906 cases, four tiers) fails on any
   false positive or false negative; `--check` verifies that every registered domain has a golden pair;
   `tools/check.py` runs both. A verifier change
   that drops a case must be explained in `MEASURED.md`, not deleted from the data.

@@ -3767,17 +3767,24 @@
    "key_strength": [
     "AES",
     "RSA",
+    "acceptable",
     "actual",
+    "as_of",
     "cipher",
     "claimed",
     "claimed_key_strength",
+    "deprecated",
     "key_bits",
+    "periods",
+    "source",
+    "status",
     "strong",
+    "through",
     "weak"
    ]
   },
   "domain": "cryptography",
-  "example": "{\n      \"hash_algorithm\": \"sha256\",\n      \"data\": \"hello world\",\n      \"claimed_hash_hex\": \"b94d27b9...\",\n\n      \"hash_strength_algorithm\": \"md5\",\n      \"claimed_hash_strength\": \"broken\",\n\n      \"hmac_algorithm\": \"sha256\",\n      \"hmac_key\": \"secret\",\n      \"hmac_data\": \"hello\",\n      \"claimed_hmac_hex\": \"...\",\n\n      \"encoded\": \"aGVsbG8=\",\n      \"encoded_form\": \"base64\",         # base64 | hex\n      \"claimed_decoded\": \"hello\",       # accept str (utf-8) or hex bytes\n\n      \"cipher\": \"AES\",                  # AES | RSA\n      \"key_bits\": 256,\n      \"claimed_key_strength\": \"strong\",\n    }",
+  "example": "{\n      \"hash_algorithm\": \"sha256\",\n      \"data\": \"hello world\",\n      \"claimed_hash_hex\": \"b94d27b9...\",\n\n      \"hash_strength_algorithm\": \"md5\",\n      \"claimed_hash_strength\": \"broken\",\n\n      \"hmac_algorithm\": \"sha256\",\n      \"hmac_key\": \"secret\",\n      \"hmac_data\": \"hello\",\n      \"claimed_hmac_hex\": \"...\",\n\n      \"encoded\": \"aGVsbG8=\",\n      \"encoded_form\": \"base64\",         # base64 | hex\n      \"claimed_decoded\": \"hello\",       # accept str (utf-8) or hex bytes\n\n      \"cipher\": \"AES\",                  # AES | RSA\n      \"key_bits\": 256,\n      \"claimed_key_strength\": \"strong\",\n      \"as_of\": 2031,                    # optional: a year, \"YYYY\" or \"YYYY-MM-DD\"\n    }",
   "laws": {},
   "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a check fires when its trigger fields are present (see the module's run()). `laws` is the shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what the claim sets); `units` is the unit each field reads and each output hands on, as a bind between steps reads them. Both are read from the checks; a check not listed says nothing",
   "named_checks": [
@@ -3792,6 +3799,15 @@
     "CRYPTO_VERIFY": {
      "additionalProperties": true,
      "properties": {
+      "as_of": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "cipher": {
        "type": [
         "number",
