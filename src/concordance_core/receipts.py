@@ -14,12 +14,20 @@ this engine exists to defeat.
 A receipt is minted for BROKEN verdicts too (proof a claim is false is as valuable as proof
 it holds); only PASS results enter the ledger chain (the ledger records resolved precedents).
 
-Sovereign: stdlib + the floor (cas, ledger, record) only.
+THE TRACE BESIDE THE SEAL (2026-12-13, the owner's pick): which checker gave a verdict is kept beside its seal, not in
+it, so the same verdict under a changed checker keeps its one address. See "the trace beside a seal" below.
+
+Sovereign: stdlib + the floor (cas, ledger, record) only; the trace reads bucket's fingerprint and whether a host's
+library is in use, imported where it is taken.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import re
 import threading
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import cas, ledger, redact
@@ -156,7 +164,8 @@ def mint(result: Dict[str, Any], *, config: EngineConfig, domain: str = "mathema
       1. record — the canonical WitnessRecord (portion: the record);
       2. seal   — content-address it in the CAS (portion: content_hash + cite_url);
       3. chain  — append PASS records to the hash chain (portion: ledgered + precedent), O(1) via the
-                  ledger's head pointer and serialized so concurrent sealers cannot fork the chain.
+                  ledger's head pointer and serialized so concurrent sealers cannot fork the chain;
+      4. trace  — file which checker gave the verdict beside the seal, outside its hash (store_trace).
 
     Returns {ok: True, content_hash, cite_url, ledgered} on success (the CAS write succeeded and the
     seal is re-fetchable), or {ok: False, error} on failure. Never raises — but never lies: ok is True
@@ -186,12 +195,244 @@ def mint(result: Dict[str, Any], *, config: EngineConfig, domain: str = "mathema
                     ledgered = True  # identical content already chained — idempotent
                 except Exception:  # noqa: BLE001 — ledger append failed; the CAS seal still stands
                     ledgered = False
+        # 4. TRACE (portion: which checker gave it) — filed BESIDE the seal, outside its hash, so the same verdict
+        #    under a changed checker keeps its one address and gains a second trace (below). Never fails it.
+        try:
+            store_trace(content_hash, trace_of(result, domain=domain, seal_hash=content_hash))
+        except Exception:  # noqa: BLE001 — a trace that cannot be written leaves the seal as it is
+            pass
         return {"ok": True, "content_hash": content_hash, "ledgered": ledgered,
                 # /s/<hash> is the human-readable, crawlable, citable receipt page (server-rendered);
                 # /seal?hash= remains the raw JSON for machines.
                 "cite_url": f"{_public_base(config)}/s/{content_hash}"}
     except Exception as exc:  # noqa: BLE001 — never break a verdict because sealing failed
         return {"ok": False, "error": f"{type(exc).__name__}: {str(exc)[:160]}"}
+
+
+# ── the trace beside a seal ──────────────────────────────────────────────────────────────────────────────────────────
+# A seal's address is the hash of its record, and the record holds the verdict, not the code that gave it. That is on
+# purpose (2026-12-04, and the owner's pick of 2026-12-13): the same verdict under a changed checker is one record with
+# one address, so no seal moves when the checker is fixed. What gave the verdict is kept BESIDE the seal, the way a
+# checked packet is (cas.store_spec), and the seal's hash does not cover it:
+#
+#     <cas>/traces/<seal hash>/<trace hash>.json
+#
+# One file per checker that gave this verdict: sealing it again under the same checker writes the same bytes to the
+# same name, so nothing new; under a changed checker a second trace lands beside the first. A trace holds no clock, so
+# two runs of one checker cannot differ. It names:
+#   * engine          the package's version (__version__);
+#   * checker         the commit and where that was read: the install's own address (a release archive, or the commit
+#                     pip recorded) or the checkout's HEAD; where neither names one, "not known" and why. Never guessed.
+#   * domains         for each domain on the trail, its verifier fingerprint and every file that fingerprint hashes
+#                     (module, file, sha256): the same files, in the same order, bucket.py keys a remembered verdict
+#                     by, so a trace is read later against that day's bytes file by file (tools/trace.py seal HASH);
+#   * library_in_use  whether a host's library was in use; what it answers is in neither the packet nor the code, so
+#                     such a verdict is not traced to bytes, and the trace says so (not_traced).
+# What no trace reaches: the printed source behind a table, which a verifier names by label, not by hash.
+# This lives here, not in a module of its own: no verdict rests on receipts (tools/trace.py file
+# src/concordance_core/receipts.py), so the trace moved no fingerprint, and the core keeps its module count.
+
+_PKG = Path(__file__).resolve().parent
+_COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?\Z")               # a git commit: sha-1, or sha-256
+_ARCHIVE = re.compile(r"/archive/([0-9a-f]{40})\.(?:tar\.gz|zip)\Z")   # GitHub's archive of one commit
+_CHECKER: Optional[Dict[str, Any]] = None
+_RESTS: Dict[str, Dict[str, Any]] = {}
+
+COMMIT_NOT_KNOWN = "not known: neither the install's address nor a checkout's HEAD names a commit"
+LIBRARY_NOT_TRACED = ("a host's library was in use: what it answered is in neither the packet nor the code, so this "
+                      "verdict is not traced to bytes")
+
+
+def checker_commit() -> Dict[str, Any]:
+    """The commit this process's checker was installed or checked out at, and where that was read. Read once."""
+    global _CHECKER
+    if _CHECKER is None:
+        _CHECKER = _commit_from_install() or _commit_from_checkout(_PKG) or {"commit": None, "from": COMMIT_NOT_KNOWN}
+    return dict(_CHECKER)
+
+
+def _commit_from_install() -> Optional[Dict[str, Any]]:
+    """The commit in the address pip recorded, only for the install whose files are the ones running: a source tree on
+    the path beside an install is not that install, and its address would name another commit."""
+    try:
+        import importlib.metadata as md
+        dist = md.distribution("concordance-core")
+        if Path(str(dist.locate_file("concordance_core/__init__.py"))).resolve() != _PKG / "__init__.py":
+            return None
+        raw = json.loads(dist.read_text("direct_url.json") or "{}")
+    except Exception:  # noqa: BLE001 — no install, or none readable: not this source
+        return None
+    return commit_from_address(raw)
+
+
+def commit_from_address(raw: Any) -> Optional[Dict[str, Any]]:
+    """The commit a direct_url.json names (PEP 610), or None: pip's vcs_info, else a release archive's URL."""
+    if not isinstance(raw, dict):
+        return None
+    vcs = raw.get("vcs_info")
+    if isinstance(vcs, dict) and isinstance(vcs.get("commit_id"), str) and _COMMIT.match(vcs["commit_id"]):
+        return {"commit": vcs["commit_id"], "from": "the install's address (the commit pip recorded)"}
+    m = _ARCHIVE.search(str(raw.get("url") or ""))
+    if m:
+        return {"commit": m.group(1), "from": "the install's address (a release archive)"}
+    return None
+
+
+def _commit_from_checkout(pkg: Path) -> Optional[Dict[str, Any]]:
+    """The HEAD of the checkout the package runs from (src/concordance_core in a clone, as nh-v3 runs), read from
+    .git's own files: nothing is run. The file hashes in the trace are what ran, committed or not."""
+    if pkg.parent.name != "src":
+        return None
+    try:
+        commit = git_head(pkg.parent.parent / ".git")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return {"commit": commit, "from": "the checkout's HEAD"} if commit else None
+
+
+def git_head(dotgit: Path) -> Optional[str]:
+    """The commit HEAD names, from the files of a .git directory or a worktree's .git file; None if unreadable."""
+    if dotgit.is_file():                                                # a worktree: .git names its own git dir
+        line = dotgit.read_text(encoding="utf-8").strip()
+        if not line.startswith("gitdir:"):
+            return None
+        gitdir = (dotgit.parent / line[len("gitdir:"):].strip()).resolve()
+    elif dotgit.is_dir():
+        gitdir = dotgit
+    else:
+        return None
+    head = (gitdir / "HEAD").read_text(encoding="utf-8").strip()
+    if _COMMIT.match(head):                                             # detached
+        return head
+    if not head.startswith("ref: "):
+        return None
+    ref = head[len("ref: "):].strip()
+    if not ref.startswith("refs/") or ".." in ref.split("/"):
+        return None
+    common = gitdir
+    if (gitdir / "commondir").is_file():                                # a worktree's branches live in the main repo
+        common = (gitdir / (gitdir / "commondir").read_text(encoding="utf-8").strip()).resolve()
+    for base in (gitdir, common):
+        loose = base.joinpath(*ref.split("/"))
+        if loose.is_file():
+            value = loose.read_text(encoding="utf-8").strip()
+            return value if _COMMIT.match(value) else None
+    packed = common / "packed-refs"
+    if packed.is_file():
+        for line in packed.read_text(encoding="utf-8").splitlines():
+            sha, _, name = line.partition(" ")
+            if name.strip() == ref and _COMMIT.match(sha):
+                return sha
+    return None
+
+
+def _file_of(module: str) -> str:
+    """A module's file, relative to the package's parent, with forward slashes; the module name if unknown."""
+    from . import bucket
+    p = bucket._source(module)
+    if p is None:
+        return module
+    try:
+        return p.resolve().relative_to(_PKG.parent).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
+def domain_bytes(domain: str) -> Dict[str, Any]:
+    """A domain's fingerprint and the files it hashes, each with its sha256. Taken once a process, as the fingerprint
+    is; if the bytes read here do not hash to the fingerprint this process keyed its verdicts by, the trace says so."""
+    from . import bucket
+    d = (domain or "").strip().lower()
+    if d in _RESTS:
+        return _RESTS[d]
+    try:
+        sources = bucket._sources(d)
+    except Exception:  # noqa: BLE001 — a domain whose sources cannot be read is traced as unknown, never fails a seal
+        sources = {}
+    if not sources:
+        entry: Dict[str, Any] = {"domain": d, "fingerprint": "unknown", "sources": []}
+    else:
+        h = hashlib.sha256()
+        for module in sorted(sources):
+            h.update(module.encode("utf-8") + b"\0" + sources[module])
+        fingerprint = bucket.verifier_fingerprint(d)
+        entry = {"domain": d, "fingerprint": fingerprint,
+                 "sources": [{"module": m, "file": _file_of(m), "sha256": hashlib.sha256(sources[m]).hexdigest()}
+                             for m in sorted(sources)]}
+        if h.hexdigest()[:16] != fingerprint:
+            entry["note"] = "these files are not the bytes this process's fingerprint was taken from"
+    _RESTS[d] = entry
+    return entry
+
+
+def _trail_domains(result: Dict[str, Any], domain: str) -> List[str]:
+    named = {str(e.get("domain") or "").strip().lower() for e in (result.get("trail") or []) if isinstance(e, dict)}
+    named.discard("")
+    return sorted(named or {(domain or "").strip().lower()})
+
+
+def _library_in_use() -> bool:
+    """Whether a host's library is in use. In a cell, current() raises NeedsTheLibrary (a BaseException, so no check
+    can read it as a miss): the front holds one, so one is in use. The trace is no check; it records that and goes on."""
+    from . import library
+    try:
+        return library.current() is not None
+    except library.NeedsTheLibrary:
+        return True
+
+
+def trace_of(result: Dict[str, Any], *, domain: str, seal_hash: str) -> Dict[str, Any]:
+    """What gave this verdict: the engine, the checker's commit, and the bytes of each domain on its trail."""
+    from . import __version__
+    t: Dict[str, Any] = {"seal": seal_hash, "engine": __version__, "checker": checker_commit(),
+                         "domains": [domain_bytes(d) for d in _trail_domains(result, domain)],
+                         "library_in_use": _library_in_use()}
+    if t["library_in_use"]:
+        t["not_traced"] = LIBRARY_NOT_TRACED
+    return t
+
+
+def _traces_dir(base_dir: Optional[Path]) -> Path:
+    return (base_dir or cas._cas_dir()) / "traces"
+
+
+def store_trace(seal_hash: str, trace: Dict[str, Any], *, base_dir: Optional[Path] = None) -> Optional[str]:
+    """File a trace beside its seal under the trace's own hash; the trace's hash, or None for a hash that is not one."""
+    from .validate import canonical_json_bytes, sha256_bytes
+    if not cas._valid_hash(seal_hash):
+        return None
+    b = canonical_json_bytes(trace)
+    h = sha256_bytes(b)
+    p = _traces_dir(base_dir) / seal_hash / (h + ".json")
+    if not p.exists() or p.read_bytes() != b:
+        cas.write_whole(p, b)
+    return h
+
+
+def traces(seal_hash: str, *, base_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Every trace beside a seal, the first written first. A file whose bytes do not hash to its name is not read."""
+    from .validate import sha256_bytes
+    if not cas._valid_hash(seal_hash):
+        return []
+    d = _traces_dir(base_dir) / seal_hash
+    if not d.is_dir():
+        return []
+    found = []
+    for p in d.glob("*.json"):
+        if not cas._valid_hash(p.stem):
+            continue
+        try:
+            b = p.read_bytes()
+            when = p.stat().st_mtime
+        except OSError:
+            continue
+        if sha256_bytes(b) != p.stem:
+            continue
+        try:
+            found.append((when, p.stem, json.loads(b.decode("utf-8"))))
+        except ValueError:
+            continue
+    return [t for _w, _h, t in sorted(found, key=lambda x: (x[0], x[1]))]
 
 
 _VALUE_PII = ("EMAIL", "SSN")   # a URL, an IP address or a long run of digits is an input some checks take

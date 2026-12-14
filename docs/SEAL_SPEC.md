@@ -42,6 +42,13 @@ Two more things the record does not hold. **No time:** when it was sealed is in 
 same check gives the same hash on any day. **No engine version:** a later release that words a `detail` differently gives
 the same claim another hash, and both records stand.
 
+**Which checker gave it is filed beside the seal**, not in it (since 2026-12-13): `cas/traces/<seal hash>/<trace hash>.json`
+names the engine version, the checker's commit (read from the install's address or the checkout's HEAD, or "not known")
+and, for each domain on the trail, the verifier fingerprint and the sha256 of every file it hashes. The seal's hash does
+not cover it, so the same record under a changed checker keeps its address and gains a second trace beside the first.
+`tools/trace.py seal HASH` reads each trace against today's bytes. A verdict given while a host's library was in use says
+it is not traced to bytes; the printed source behind a table is named by label, not by hash, and no trace reaches it.
+
 ## Replay
 `GET https://narrowhighway.org/seal?hash=<content_hash>` returns the record as JSON; re-run the four steps above
 and compare, or `python tools/verify_seal.py record.json`. (`/s/<content_hash>` is the address to cite: the same JSON,

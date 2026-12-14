@@ -55,7 +55,7 @@ src/concordance_core/
   derivation.py   steps → trail; `bind`/`uses` chain outputs into inputs
   verifiers/      one module per domain; ARTIFACT_KEY packets; plugins via entry-point group concordance.verifiers
   schema.py       AST-derived packet schemas; validate_steps
-  receipts.py cas.py ledger.py signing.py   seal, store, chain, keys
+  receipts.py cas.py ledger.py signing.py   seal, store, chain, keys; the trace beside a seal (receipts.py)
   library.py      what a check has to look up (sounds, origins, Strong's), asked of the host that runs the engine
   bucket.py       the smallest bucket: verdict memo keyed by (spec_hash, domain, engine, verifier fingerprint)
   transparency.py COSE_Sign1 statements, Rekor rekord publication, attest sidecars (docs/RECEIPT_SPEC.md)
