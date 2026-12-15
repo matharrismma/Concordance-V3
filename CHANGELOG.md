@@ -12,7 +12,13 @@ and the receipt format. See `docs/VERSIONING.md`.
   was ignored, and the claim is declined. Readers that encode a negation ("2024 is not a leap year") are unchanged.
   `tools/negations.py` (a new gate): 24 cases, wrong verdicts 11 → 0 (MEASURED.md, measurement 12). Benchmark
   unchanged. `tests/test_negation_in_claim.py`.
-
+- The Rust receipt checker verifies signatures (2026-12-15): `verify-rs/` now applies every rule
+  `docs/verify_receipt.py` does to the Ed25519 statement (CBOR tag 18, alg EdDSA, the header claim set's and the CWT
+  subject's `content_hash` against the payload, the payload against the record) and verifies the ML-DSA-65 signature
+  (RustCrypto `ml-dsa` 0.1.3) where it only reported a gap before. `--public-key` / `--pq-public-key` pin the issuer's
+  keys; without them only internal consistency is proven, and the CLI says so. Its golden test reads the repo's one
+  fixture (its copy is deleted). `cargo test`: 24 receipt + 7 certificate tests; `verify-rs/crosscheck.py`: Rust and
+  Python agree on the golden and 8 tampers (9/9). A `verify-rs` CI job runs fmt, clippy, the tests and the cross-check.
 - Two false goldens claim a falsehood, not a malformed value (2026-12-15): agriculture's false golden claimed
   `claimed_zone: "7b_NOT"` and oceanography's `claimed_classification: "marine_NOT"`, values outside each verifier's
   vocabulary, so both read SYSTEM_ERROR, never BROKEN (MEASURED.md's open verifier gap). The verifiers were right: a
