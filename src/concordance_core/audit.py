@@ -635,116 +635,6 @@ def _x_hourly_annual(text: str):
     return out
 
 
-def _x_compound(text: str):
-    """The word 'compound' is REQUIRED in the matched span — 'at 5% for 10 years' alone is
-    ambiguous between simple and compound interest, so it is honestly skipped."""
-    out = []
-    for m in re.finditer(_NUM + r"[^.\n]{0,30}?\bat\s*(\d+(?:\.\d+)?)\s*%[^.\n]{0,40}?"
-                         r"\bcompound\w*\b[^.\n]{0,40}?(\d+(?:\.\d+)?)\s*years?"
-                         r"[^.\n]{0,30}?(?:=|is|grows to|becomes|yields|worth)\s*" + _HEDGE + _NUM,
-                         text, re.I):
-        out.append((_q(text, m), "finance",
-                    {"FIN_VERIFY": {"principal": _f(m.group(1)), "rate": _f(m.group(2)) / 100.0,
-                                    "years": _f(m.group(3)), "claimed_future_value": _f(m.group(4)),
-                                    "claimed_future_value_as_written": m.group(4)}}))
-    # the other common ordering: "... for N years compounded ... = X"
-    for m in re.finditer(_NUM + r"[^.\n]{0,30}?\bat\s*(\d+(?:\.\d+)?)\s*%[^.\n]{0,30}?"
-                         r"for\s*(\d+(?:\.\d+)?)\s*years?[^.\n]{0,30}?\bcompound\w*\b"
-                         r"[^.\n]{0,30}?(?:=|is|grows to|becomes|yields|worth)\s*" + _HEDGE + _NUM,
-                         text, re.I):
-        out.append((_q(text, m), "finance",
-                    {"FIN_VERIFY": {"principal": _f(m.group(1)), "rate": _f(m.group(2)) / 100.0,
-                                    "years": _f(m.group(3)), "claimed_future_value": _f(m.group(4)),
-                                    "claimed_future_value_as_written": m.group(4)}}))
-    # the third ordering (2026-10-08, the failure report H2): "... compounded annually grows to X over/in/after N years"
-    for m in re.finditer(_NUM + r"[^.\n]{0,30}?\bat\s*(\d+(?:\.\d+)?)\s*%[^.\n]{0,40}?\bcompound\w*\b[^.\n]{0,30}?"
-                         r"(?:=|is|grows to|becomes|yields|worth)\s*" + _HEDGE + _NUM +
-                         r"[^.\n]{0,20}?\b(?:over|in|after|within)\s*(\d+(?:\.\d+)?)\s*years?", text, re.I):
-        out.append((_q(text, m), "finance",
-                    {"FIN_VERIFY": {"principal": _f(m.group(1)), "rate": _f(m.group(2)) / 100.0,
-                                    "years": _f(m.group(4)), "claimed_future_value": _f(m.group(3)),
-                                    "claimed_future_value_as_written": m.group(3)}}))
-    return out
-
-
-_LOAN_PAY = re.compile(
-    r"\$?\s*(\d[\d,]*(?:\.\d+)?)\s*(?:k\b|thousand\b|million\b)?\s*(?:dollar\s+)?(?:loan|mortgage)\b"   # 1 principal
-    r"[^.\n]{0,40}?(?:at|@|of)\s*(\d+(?:\.\d+)?)\s*%\s*"                                                 # 2 annual rate %
-    r"(?:apr|a\.?p\.?r\.?|annual(?:ly)?|a\s+year|per\s+year|/\s*yr|nominal|interest)?"
-    r"[^.\n]{0,40}?(?:over|for|across|with\s+a\s+(?:term|life)\s+of|repaid\s+over)\s+"
-    r"(\d+(?:\.\d+)?)\s*(months?|mos?\b|years?|yrs?\b)"                                                  # 3 term, 4 unit
-    r"[^.\n]{0,40}?(?:is|=|costs?|comes?\s+to|of|means|works?\s+out\s+to)\s*\$?\s*"
-    r"(\d[\d,]*(?:\.\d+)?)\s*(?:a|per|/|each)\s*month", re.I)                                            # 5 payment
-
-
-def _x_loan_payment(text: str):
-    """"a 12,000 loan at 6% annual over 12 months is 1032.80 a month" — a monthly amortization payment,
-    M = P·r(1+r)^n / ((1+r)^n − 1), routed to the real_estate monthly-mortgage verifier. Four slots
-    anchor it — a principal on a 'loan'/'mortgage', an annual rate %, a term in months or years, and a
-    claimed monthly payment — so a wrong payment breaks honestly (it recomputes). The % is read as the
-    ANNUAL rate (standard), and a term in years is ×12."""
-    out = []
-    for m in _LOAN_PAY.finditer(text):
-        term = _f(m.group(3))
-        months = term * 12 if m.group(4).lower().startswith(("year", "yr")) else term
-        out.append((_q(text, m), "real_estate",
-                    {"RE_VERIFY": {"loan_principal": _f(m.group(1)), "annual_rate": _f(m.group(2)) / 100.0,
-                                   "loan_term_months": months, "claimed_monthly_payment": _f(m.group(5))}}))
-    return out
-
-
-_LTV = re.compile(
-    r"\$?\s*(?P<loan>\d[\d,]*(?:\.\d+)?)\s*(?:k\b|thousand\b|million\b)?\s*(?:dollar\s+)?loan\b"
-    r"[^.\n]{0,45}?(?:on|against|for|with|versus|vs\.?)\s+(?:a\s+|an\s+|the\s+)?"
-    r"\$?\s*(?P<value>\d[\d,]*(?:\.\d+)?)\s*(?:k\b|thousand\b|million\b)?\s*(?:dollar\s+)?"
-    r"(?:property|home|hous\w*|place|building|appraisal|appraised\s+value|value|asset|collateral|car|vehicle)\b"
-    r"[^.\n]{0,45}?(?:is|=|of|at|gives?|means)\s*(?:an?\s+)?"
-    r"(?:(?:ltv|loan.to.value)\s*(?:of|=|is|:|at)?\s*(?P<r1>\d+(?:\.\d+)?)\s*(?P<p1>%|percent)?"   # LTV of 80%
-    r"|(?P<r2>\d+(?:\.\d+)?)\s*(?P<p2>%|percent)?\s*(?:ltv|loan.to.value))\b", re.I)                # 80% LTV
-
-
-def _x_ltv(text: str):
-    """"a 240,000 loan on a 300,000 property is 80% LTV" — real_estate loan-to-value (LTV = loan/value),
-    the core lending and DeFi-collateral ratio. A loan amount, a value (property/home/collateral/…), and
-    a claimed LTV with the words 'LTV' or 'loan-to-value' present on either side of the number — the
-    keyword anchors it so an ordinary loan+price sentence is never read as a ratio. A wrong LTV breaks
-    honestly. '80%' -> 0.8; a bare 0.8 reads as the decimal."""
-    out = []
-    for m in _LTV.finditer(text):
-        raw = _f(m.group("r1") or m.group("r2"))
-        pct = m.group("p1") or m.group("p2")
-        ltv = raw / 100.0 if (pct or raw > 1.5) else raw
-        out.append((_q(text, m), "real_estate",
-                    {"RE_VERIFY": {"loan_amount": _f(m.group("loan")), "appraised_value": _f(m.group("value")),
-                                   "claimed_ltv": ltv}}))
-    return out
-
-
-_DSCR = re.compile(
-    r"\$?\s*(?P<noi>\d[\d,]*(?:\.\d+)?)\s*(?:k\b|thousand\b|million\b)?\s*(?:in\s+|of\s+)?"
-    r"(?:noi|net\s+operating\s+income)\b"                                                          # NOI, number-first
-    r"[^.\n]{0,55}?\$?\s*(?P<ads>\d[\d,]*(?:\.\d+)?)\s*(?:k\b|thousand\b|million\b)?\s*(?:in\s+|of\s+)?"
-    r"(?:annual\s+)?debt\s+service\b"                                                              # annual debt service
-    r"[^.\n]{0,55}?(?:is|=|of|gives?|means|has|at)\s*(?:an?\s+)?"
-    r"(?:(?:dscr|debt.service.coverage(?:\s+ratio)?)\s*(?:of|=|is|:)?\s*(?P<d1>\d+(?:\.\d+)?)"      # DSCR of 1.055
-    r"|(?P<d2>\d+(?:\.\d+)?)\s*(?:dscr|debt.service.coverage(?:\s+ratio)?))\b", re.I)               # 1.055 DSCR
-
-
-def _x_dscr(text: str):
-    """"24,000 NOI and 22,755 in annual debt service is a DSCR of 1.055" — real_estate debt-service
-    coverage (DSCR = NOI / annual debt service), the ratio a lender underwrites on. Net operating income,
-    annual debt service, and a claimed DSCR all labelled, with 'DSCR' or 'debt service coverage' on either
-    side of the number — the labels anchor it, so a wrong DSCR breaks honestly and a non-claim fires
-    nothing. Amounts are stated number-first (the memo form)."""
-    out = []
-    for m in _DSCR.finditer(text):
-        out.append((_q(text, m), "real_estate",
-                    {"RE_VERIFY": {"net_operating_income": _f(m.group("noi")),
-                                   "annual_debt_service": _f(m.group("ads")),
-                                   "claimed_dscr": _f(m.group("d1") or m.group("d2"))}}))
-    return out
-
-
 def _x_balance_sheet(text: str):
     """"assets of 1,000, liabilities of 600, and equity of 400" — the balance-sheet identity
     (assets = liabilities + equity), GAAP/IFRS, which is also the proof-of-reserves check ('reserves'
@@ -3549,6 +3439,11 @@ def _x_archaeology(text: str):
     return out
 
 
+# MONEY, IN ANY WORD ORDER (2026-12-15): the loan-payment, LTV, DSCR and compound-interest readers are the
+# order-free ones in slotfill (see MONEY there); they took the place of four fixed-order regexes.
+from .slotfill import MONEY as _MONEY_READERS  # noqa: E402 — no cycle: slotfill imports nothing of ours
+_MONEY = dict(_MONEY_READERS)
+
 _EXTRACTORS: Tuple[Tuple[str, Callable], ...] = (
     ("sum", _x_sum), ("product", _x_product), ("quotient", _x_quotient), ("arith_words", _x_arith_words),
     ("rational_roots", _x_rational_roots), ("substance", _x_substance),
@@ -3578,9 +3473,9 @@ _EXTRACTORS: Tuple[Tuple[str, Callable], ...] = (
     ("sequence_fact", _x_sequence_fact), ("primality", _x_primality), ("divisor_count", _x_divisor_count),
     ("units_each", _x_each), ("percent", _x_percent),
     ("gross_pay", _x_gross_pay), ("annual_hourly", _x_annual_hourly),
-    ("loan_payment", _x_loan_payment), ("ltv", _x_ltv), ("dscr", _x_dscr),
+    ("loan_payment", _MONEY["loan_payment"]), ("ltv", _MONEY["ltv"]), ("dscr", _MONEY["dscr"]),
     ("balance_sheet", _x_balance_sheet),
-    ("compound_interest", _x_compound), ("rule_of_72", _x_rule72),
+    ("compound_interest", _MONEY["compound_interest"]), ("rule_of_72", _x_rule72),
     ("hourly_annual", _x_hourly_annual), ("math_constant", _x_math_constant),
     ("elapsed_years", _x_elapsed_years), ("day_of_week", _x_day_of_week),
     ("leap_year", _x_leap_year), ("nutrition_label", _x_nutrition),
@@ -4000,6 +3895,61 @@ def _material_fragments(norm: str, quotes: List[str], locate) -> List[str]:
     return out
 
 
+# ── AN UNNAMED AUTHORITY IS NOT A SOURCE (2026-12-15) ───────────────────────────────────────────────
+# "Studies show …", "experts agree …", "it is well known …" lean on someone the text never names, so there is
+# nothing to check the leaning against. Such a phrase is never called wrong: it is reported beside the verdict as
+# something that could not be checked, with the reason. A number in the same sentence is still checked — the
+# arithmetic holds or breaks whoever says it — but the attribution itself was not, so the headline cannot be HOLDS.
+# A named or specific source ("Harvard researchers found", "the 2020 study found", "these experts say") is not
+# flagged: the word before the noun is a capital, a number or a determiner, and the phrase is left alone.
+_UNNAMED_AUTHORITY = re.compile(
+    r"\b(?:(?:many|most|some|several|numerous|recent|new|countless|leading|top)\s+)?"
+    r"(?P<who>studies|research|researchers|experts|scientists|doctors|economists|scholars|science|surveys|polls)"
+    r"\s+(?:(?:have|has|all|now|widely|generally|largely|clearly)\s+)?"
+    r"(?:shown|show|shows|suggest|suggests|suggested|prove|proves|proved|proven|found|find|finds|agree|agrees|agreed|"
+    r"say|says|said|confirm|confirms|confirmed|indicate|indicates|indicated|recommend|recommends|recommended|"
+    r"demonstrate|demonstrates|demonstrated|tell\s+us|tells\s+us|warn|warns)\b"
+    r"|\baccording\s+to\s+(?:many\s+|most\s+|some\s+)?(?P<who2>experts|studies|research|researchers|scientists|doctors|sources)\b"
+    r"|\b(?:it\s+is|it's)\s+(?:a\s+)?(?:widely|well|commonly|generally|universally)[-\s](?:known|accepted|agreed|"
+    r"recognized|recognised|established)\b"
+    r"|\b(?:everyone|everybody)\s+knows\b"
+    r"|\b(?:many|most)\s+people\s+(?:say|agree|know)\b", re.I)
+_NAMED_DET = frozenset("the this that these those our his her their its my your whose which".split())
+_OPENERS = frozenset("so and but or now today yes also well still then plus however indeed yet because since and, "
+                     "actually honestly basically clearly obviously sadly fortunately unfortunately remember look "
+                     "listen hey".split())
+_UNNAMED_REASON = ("rests on an unnamed authority ('{}'): it names no study, person or data that could be checked, "
+                   "so it was not checked — it is not called wrong")
+
+
+def unnamed_authorities(text: str) -> List[Dict[str, str]]:
+    """Each phrase in the text that leans on an authority it does not name, with its sentence and the reason it
+    could not be checked. Pure."""
+    out: List[Dict[str, str]] = []
+    for m in _UNNAMED_AUTHORITY.finditer(text or ""):
+        if m.group("who"):
+            # the word just before the phrase: a determiner, a number, or a capital that does not open the sentence
+            # names a source ("the 2020 study", "Harvard researchers") — that is left alone
+            toks = re.split(r"[.!?;\n]", text[max(0, m.start() - 60):m.start()])[-1].split()
+            last = toks[-1] if toks else ""
+            if last and (last.lower() in _NAMED_DET or last[0].isdigit()
+                         or (last[0].isupper() and last.lower().strip(",") not in _OPENERS)):
+                continue
+        s0 = max((x.end() for x in _SENT_BREAK.finditer(text, 0, m.start())), default=0)
+        e = _SENT_BREAK.search(text, m.end())
+        sentence = re.sub(r"\s+", " ", text[s0:e.start() if e else len(text)]).strip()
+        phrase = re.sub(r"\s+", " ", m.group(0)).strip()
+        out.append({"phrase": phrase, "sentence": sentence, "status": "CANNOT_CHECK",
+                    "reason": _UNNAMED_REASON.format(phrase)})
+    return out
+
+
+def _authority_note(flags: List[Dict[str, str]]) -> str:
+    if not flags:
+        return ""
+    return ("Can't check: " + "; ".join(f"'{f['sentence']}' {f['reason']}" for f in flags[:4]) + ".")
+
+
 def audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True, attach=None) -> Dict[str, Any]:
     """Extract -> compose the stated chain -> decline what the text does not assert -> verify the rest as one
     derivation -> attach one seal to that fragment -> say what was NOT checked.
@@ -4020,12 +3970,17 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
     steps = _read(plain)
     unread = _logic_unread(plain)
     unread_note = _LOGIC_UNREAD_NOTE.format("; ".join(f"'{x}'" for x in unread[:3])) if unread else ""
+    authorities = unnamed_authorities(plain)
     if not steps:
-        return {"claims_found": 0, "results": [], "verdict": "NOTHING_TO_CHECK",
-                "note": ("No unambiguously checkable claim was found. The auditor extracts only "
-                         "certain patterns (sums, percentages, pay, interest, dates, labels) — "
-                         "it would rather miss a claim than check the wrong one."
-                         + (" " + unread_note if unread_note else ""))}
+        empty = {"claims_found": 0, "results": [], "verdict": "NOTHING_TO_CHECK",
+                 "note": ("No unambiguously checkable claim was found. The auditor extracts only "
+                          "certain patterns (sums, percentages, pay, interest, dates, labels) — "
+                          "it would rather miss a claim than check the wrong one."
+                          + (" " + unread_note if unread_note else "")
+                          + (" " + _authority_note(authorities) if authorities else ""))}
+        if authorities:
+            empty["unnamed_authority"] = authorities
+        return empty
     compose_uses(steps, plain)
     norm, locate = _norm_pos(plain)
     governed = []
@@ -4097,7 +4052,7 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
             r["guidance"] = t["guidance"]
         results.append(r)
     leftover = _material_fragments(norm, [s_["claim"] for s_ in steps], locate)
-    complete = not leftover and not governed
+    complete = not leftover and not governed and not authorities
     verdict = dres["verdict"]
     if governed and not checked:
         verdict = "INCOMPLETE"
@@ -4108,6 +4063,8 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
         note += "Not checked: " + "; ".join(f"'{x}'" for x in leftover[:4]) + ". "
     if governed:
         note += "Declined (governed, not asserted plainly): " + "; ".join(f"'{s_['claim']}'" for s_ in governed[:4]) + ". "
+    if authorities:
+        note += _authority_note(authorities) + " "
     if unread_note:
         note += unread_note + " "
     note += "Every claim shows its source quote; nothing was generated."
@@ -4125,6 +4082,9 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
                      "governed": [{"claim": s_["claim"], "by": s_["governed"]} for s_ in governed]},
         "note": note,
     }
+    if authorities:
+        out["unnamed_authority"] = authorities
+        out["coverage"]["unnamed_authority"] = [f["sentence"] for f in authorities]
     # the questions at the top: each fact a check asked for and the text did not state, once, with the claim it
     # was asked at (the source quote) and the domain whose packet takes the answer, so a caller learns what to
     # send without reading every result
