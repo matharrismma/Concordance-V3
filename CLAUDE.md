@@ -21,7 +21,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 - **Lean core.** The lazy import closure from the 8 tools must stay ⊆ `CORE_MODULES.txt` (`tools/closure.py`;
   the closure gate in `tools/check.py` diffs it). Adding a module means adding it to `ENTRYPOINTS` in
   `tools/check.py` *and* regenerating `CORE_MODULES.txt` — and being able to say why it belongs in the core rather than in the
-  .org application. Target ≤ 40 top-level modules; currently 38 (`src/concordance_core/*.py`, incl. __init__ and __main__).
+  .org application. Target ≤ 40 top-level modules; currently 39 (`src/concordance_core/*.py`, incl. __init__ and __main__).
 - **Eight tools.** `tool_registry.py` is the single source of truth. Anything else is an application's
   business and registers on its own server in front of this one. Do not add a ninth.
 - **One canonical form, one hash.** `validate.canonical_json_bytes` is the only serialisation that is hashed.
@@ -103,10 +103,10 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
 
 ## State (keep this section current)
 
-- v3.0.0a2 tagged 2026-12-07 (a GitHub pre-release, on the owner's yes). CI green. 14,420 tests. Benchmark v2.3.0: 1,858 / 0 FP.
-  Closure 61 modules.
+- v3.0.0a2 tagged 2026-12-07 (a GitHub pre-release, on the owner's yes). CI green. 15,342 tests collected (68 behind `-m slow`).
+  Benchmark v2.11.0: 1,906 / 0 FP / 0 FN. Closure 61 modules.
 - Inverted reading landed: band()/bound(), refutations manifest, counterexamples, scribe narrow_way. Band
-  coverage 49.2% of attempted refutations (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
+  coverage 49.1% of attempted refutations (1,502 of 3,061) (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
 - Transparency layer live-proven against the public Rekor log (index 3428399704); production has no issuer
   key yet, so its receipts say "self-attested".
 - Next per PRODUCT_PLAN M1/M2: listings (PyPI, MCP registries), scribe benchmark with non-Claude writers,

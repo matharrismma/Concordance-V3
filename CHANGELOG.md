@@ -5,6 +5,14 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Two false goldens claim a falsehood, not a malformed value (2026-12-15): agriculture's false golden claimed
+  `claimed_zone: "7b_NOT"` and oceanography's `claimed_classification: "marine_NOT"`, values outside each verifier's
+  vocabulary, so both read SYSTEM_ERROR, never BROKEN (MEASURED.md's open verifier gap). The verifiers were right: a
+  malformed value is not a falsehood. The goldens now claim tomato in zone 13a (its range is 4a to 11b) and 35 ppt as
+  brackish (it is marine); both read BROKEN with a counterexample. Benchmark v2.11.0: 1,906 cases, 0 FP, 0 FN; the
+  benchmark's SYSTEM_ERROR count is 0 (was 2) and the band count is 1,502 of 3,061 (was 1,501 of 3,059). No verifier
+  changed.
+
 - Money sentences in any word order (2026-12-15): the loan-payment, compound-interest, LTV and DSCR readers now find
   their slots by label, whatever the word order. Four fixed-order regexes are deleted. "My mortgage is $300,000 at 6%
   for 30 years and the payment is $1,798.65 a month" now holds, and the same sentence with a wrong payment breaks.

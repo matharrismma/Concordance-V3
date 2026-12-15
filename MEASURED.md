@@ -10,7 +10,7 @@
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
 | suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
-| benchmark | v1.0.0: 60 cases, 3 modes | v2.10.0: **1,906 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 892 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early; v2.10.0 adds 6 by hand, for cryptography.key_strength on a date: RSA-2048 the day after 2030, RSA-3072 the year after 2035, and AES-128 beside RSA-3072 in 2036); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
+| benchmark | v1.0.0: 60 cases, 3 modes | v2.11.0: **1,906 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 892 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early; v2.10.0 adds 6 by hand, for cryptography.key_strength on a date: RSA-2048 the day after 2030, RSA-3072 the year after 2035, and AES-128 beside RSA-3072 in 2036; v2.11.0 adds none and rewrites two false domain goldens, agriculture's and oceanography's, which claimed a value outside the verifier's vocabulary and read SYSTEM_ERROR, so that each claims a wrong value the verifier refutes); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
 | misnamed packet field | silent NOT_APPLICABLE | SCHEMA_ERROR naming field + nearest valid name | named |
@@ -55,8 +55,10 @@ tier, `tests/fixtures/derivation_tier.py`: every listing of two or more steps, o
 `verify_derivation`, each as its source writes it. One more, a body whose test stubs the verifier, is excluded
 and not measured. Both tools force the memo off, keep every store in a temporary directory, warm the verifiers
 first and measure one derivation at a time. `tests/test_measured_derivations.py` computes every number below
-again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.10.0
-(2026-12-13, 1,906 cases, up from v2.9.0's 1,900): only its count moved, and the tier reads as it did.
+again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.11.0
+(2026-12-15, 1,906 cases): v2.10.0 moved only the count, up from v2.9.0's 1,900; v2.11.0 moved the two SYSTEM_ERRORs
+to 0, because the agriculture and oceanography false goldens now claim a wrong value inside the verifier's vocabulary.
+The tier reads as it did.
 
 **Measurement 1, how the closure halts:** `PYTHONPATH=src python tools/halt_telemetry.py --json halt.json`
 
@@ -66,15 +68,13 @@ again from the tools and fails if one is stale. The benchmark column was read ag
 | by halt.passes | 2: 1,906 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
 | cap fired | 0 | 0 |
 | INCOMPLETE | 1 | 15 |
-| SYSTEM_ERROR | 2 | 2 |
+| SYSTEM_ERROR | 0 | 2 |
 
 A pass in which nothing moves ends the closure, so a single step takes 2 passes and a chain of k steps listed in
 reverse takes k + 1. The cap is k + 1 passes and fires only where `halt.reason` is "cap": it never did. Every
 INCOMPLETE and SYSTEM_ERROR, with the causes its trail shows:
 
 - benchmark INCOMPLETE `lighthouse:d6a2ca4b1a8a:mathematics:incorrect`: status: NOT_APPLICABLE
-- benchmark SYSTEM_ERROR `golden:agriculture:false`: status: ERROR
-- benchmark SYSTEM_ERROR `golden:oceanography:false`: status: ERROR
 - tier INCOMPLETE `ORDER_FREE['bridge INCOMPLETE']`: bridge
 - tier INCOMPLETE `CYCLE`: unsettled: cycle
 - tier INCOMPLETE `SELF_CYCLE`: unsettled: cycle
@@ -137,10 +137,11 @@ test fixtures, several deliberately listed in reverse, not callers' traffic: thi
 passes such an order saves under measurement 2's identity gate, never shipping one. Product line: cheaper
 derivations for callers who list against their edges, with no model, or no change if the saving is immaterial.
 
-**Open verifier gap:** the false goldens for agriculture and oceanography return SYSTEM_ERROR, not BROKEN. Each
-claims a value outside its verifier's vocabulary (`claimed_zone: "7b_NOT"`, `claimed_classification:
-"marine_NOT"`), and the verifier answers ERROR, which a derivation reads as our own failure, not a falsehood. The
-benchmark counts both correct, since neither HOLDS, so no number here moves; a false claim should read BROKEN.
+**Closed 2026-12-15 (benchmark v2.11.0):** the false goldens for agriculture and oceanography read SYSTEM_ERROR, not
+BROKEN. Each claimed a value outside its verifier's vocabulary (`claimed_zone: "7b_NOT"`, `claimed_classification:
+"marine_NOT"`), which the verifier rightly answers as ERROR: a malformed value is not a falsehood. The defect was in
+the goldens, not the verifiers. Each now claims a wrong value inside the vocabulary: tomato in zone 13a (its range is
+4a to 11b) and 35 ppt as brackish (it is marine). Both read BROKEN with a counterexample; the true goldens are unchanged.
 
 ## A topological evaluation order: measurement 3 (2026-11-03, at 757712c)
 

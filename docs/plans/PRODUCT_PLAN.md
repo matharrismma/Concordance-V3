@@ -185,5 +185,5 @@ planning (second region, second pack, hire or contract one maintainer).
 1. Decide §4 name/domain and §3 pricing in one sitting; don't revisit for 90 days.
 2. `git init concordance-3`; run `V3_PLAN.md` P0 (freeze, measure, closure script). Half a day.
 3. Write the five-minute README before any code moves — it is the spec for M1.
-4. Pick the first real JDA memo for the M2 pilot and list its numbers; that list is the Public Finance
-   pack's acceptance test.
+4. List the numbers in the synthetic fixture memo for the M2 pilot; that list is the Public Finance pack's
+   acceptance test. Nothing from the JDA (see M2 and CLAUDE.md).
