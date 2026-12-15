@@ -5,6 +5,15 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Money sentences in any word order (2026-12-15): the loan-payment, compound-interest, LTV and DSCR readers now find
+  their slots by label, whatever the word order. Four fixed-order regexes are deleted. "My mortgage is $300,000 at 6%
+  for 30 years and the payment is $1,798.65 a month" now holds, and the same sentence with a wrong payment breaks.
+  Two readings that called true claims BROKEN are fixed: a scale ("$300k" was read as 300) and a stated compounding
+  frequency ("monthly" was read as annual). `tools/money_orders.py`: 26 cases, right verdicts 4 → 26, wrong 2 → 0
+  (MEASURED.md, measurement 11). `tests/test_money_any_order.py`.
+- An unnamed authority is not a source (2026-12-15): `audit` reports phrases such as "studies show", "experts agree"
+  and "it is well known" in `unnamed_authority` (CANNOT_CHECK, with the reason), never as wrong. A number beside one is
+  still checked, and the headline is PARTIAL rather than HOLDS. No seal moves. `tests/test_unnamed_authority.py`.
 - The trace beside the seal (2026-12-13): every seal minted through `receipts.mint` now files, beside it and outside its
   hash, which checker gave the verdict: `cas/traces/<seal hash>/<trace hash>.json` names the engine version, the
   checker's commit (from the install's address, a release archive or pip's recorded commit, or from the checkout's

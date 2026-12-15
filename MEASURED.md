@@ -1020,3 +1020,37 @@ to 2.5° as for the planets:
 The last line fits neither year as written; the matching cited marks it an inaccurate observation, the Moon about
 11° from the star. It is left refuted: a check that bent to save it would not be one. The test is
 `tests/test_ephemeris_moon_separation.py`.
+
+## Money sentences in any word order: measurement 11 (2026-12-15, on 3c659b2 and this change)
+
+The four money checks the auditor reads from prose (a monthly loan payment, compound growth, loan-to-value, debt-service
+coverage) were each one fixed-order regex. They are now order-free readers in `slotfill.py` (`MONEY`), under the same
+extractor names, and the four regexes are deleted. A reader sorts each number of a sentence by what it carries (a %
+is a rate, a number with years or months is a term, a number before "a month" is a monthly amount, anything else is
+an amount) and fills the packet from the labels beside the amounts. Every slot has to be filled exactly once, or
+nothing is extracted.
+
+`tools/money_orders.py` holds 26 cases: 8 orders of one mortgage claim with the right payment and with a wrong one,
+5 of compound growth, 3 of LTV and 2 of DSCR. Measured with `CONCORDANCE_MEMO=0`:
+
+| checker | right verdict | wrong verdict | nothing read |
+|---|---|---|---|
+| 3c659b2 (`--src` a worktree of it) | 4 | 2 | 20 |
+| this change | 26 | 0 | 0 |
+
+**The two wrong verdicts at 3c659b2 called true claims BROKEN.** "a $300k mortgage at 6% for 30 years is $1,798.65 a
+month" was read with a principal of 300, because the regex dropped the k. "$10,000 at 5% compounded monthly for 10
+years grows to $16,470.09" was read as compounded annually, because the regex ignored the frequency. The readers now
+take a scale as written ($300k, 300k, $1.2 million; a one-letter M or B only after a $) and a stated frequency
+(daily, weekly, monthly, quarterly, semi-annually, annually). "Continuously", or two frequencies, extracts nothing.
+
+What still is not read, on purpose: a payment with no month on it ("is $1,798.65"); a rate stated per month; three
+amounts that no loan or price word tells apart; compound growth without the word "compound" (it could be simple
+interest). `tests/test_money_any_order.py` pins each order, each wrong twin and each near miss that must stay unread.
+
+**An unnamed authority is not a source.** "Studies show …", "experts agree …", "according to experts …", "it is well
+known …" and "everyone knows …" are now reported in `unnamed_authority` as CANNOT_CHECK, with the reason, and never
+as wrong. A number in the same sentence is still checked, but the headline cannot be HOLDS while the attribution stands
+unchecked, so it reads PARTIAL. A source that is named or specific ("Harvard researchers found", "the 2020 study
+found", "these experts say") is not flagged. Seals do not move, because a seal covers only the checked claims.
+`tests/test_unnamed_authority.py`.
