@@ -14,7 +14,7 @@ Setup (pick one), then `python integrations/examples/try_onboard.py`:
     pip install llama-cpp-python
     # download e.g. Qwen2.5-0.5B-Instruct-Q4_K_M.gguf from Hugging Face, then set MODEL below.
 
-The engine itself must be importable: `pip install concordance` (or run from the repo with
+The engine itself must be importable: `pip install concordance-core` (or run from the repo with
 PYTHONPATH=src).
 """
 import os

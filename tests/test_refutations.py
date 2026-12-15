@@ -2,13 +2,23 @@
 BROKEN a re-runnable counterexample; the manifest is sealed into the record and read by the page."""
 from __future__ import annotations
 
+import copy
+import sys
+from pathlib import Path
+
 import pytest
 
-from concordance import cas
-from concordance.config import EngineConfig
-from concordance.derivation import refutations, verify_derivation
-from concordance.mcp import server as S
-from concordance.verifiers.base import band, merge_checks
+from concordance_core import cas
+from concordance_core.config import EngineConfig
+from concordance_core.derivation import refutations, verify_derivation
+from concordance_core.mcp import server as S
+from concordance_core.verifiers.base import band, merge_checks
+
+# the derivations live in the tier (tests/fixtures/derivation_tier.py), their one home
+_FIXTURES = str(Path(__file__).resolve().parent / "fixtures")
+if _FIXTURES not in sys.path:
+    sys.path.insert(0, _FIXTURES)
+from derivation_tier import CLEAN, EDGE, FAULT_LOCUS, MISS, OTDR  # noqa: E402
 
 PKT = {"PUBFIN_VERIFY": {"par": 12_000_000, "annual_rate": 0.045, "term_months": 240,
                          "claimed_monthly_pi": 75917.93, "claimed_total_interest": 6220302.03}}
@@ -61,15 +71,15 @@ def test_broken_carries_a_rerunnable_counterexample_and_is_sealed(tmp_path, monk
 
 def test_receipt_page_shows_the_band(tmp_path, monkeypatch):
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    from concordance import http_api
+    from concordance_core import http_api
     r = S._call_tool("verify", {"steps": [{"id": "m", "domain": "public_finance", "spec": PKT}]}, EngineConfig())
     h = r["seal"]["content_hash"]
-    html = http_api._receipt_html(cas.fetch(h), h).decode()
+    html = http_api._receipt_html(cas.fetch(h), h)[2].decode()
     assert "must lie in" in html and "monthly_pi" in html and "survived" in html
 
 
 def test_bound_is_a_one_sided_band():
-    from concordance.verifiers.base import bound
+    from concordance_core.verifiers.base import bound
     ok = bound("d.c", 1.31, 1.25, "min", "dscr")
     assert ok.status == "CONFIRMED" and ok.data["band"]["low"] == 1.25 and ok.data["band"]["high"] is None
     bad = bound("d.c", 0.83, 0.80, "max", "ltv")
@@ -79,7 +89,7 @@ def test_bound_is_a_one_sided_band():
 
 
 def test_scribe_narrow_way_eliminates_and_brackets():
-    from concordance.scribe import score_pass
+    from concordance_core.scribe import score_pass
     pk = {"pi": [{"id": "m", "domain": "public_finance", "spec": {"PUBFIN_VERIFY": {
         "par": 12_000_000, "annual_rate": 0.045, "term_months": 240, "claimed_monthly_pi": 0}}}]}
     drafts = [{"writer": "a", "claims": [{"id": "pi", "value": 75917.93}, {"id": "fee", "value": 120000}]},
@@ -97,7 +107,7 @@ def test_scribe_narrow_way_eliminates_and_brackets():
 
 
 def test_scribe_run_is_staged_brackets_only_tighten():
-    from concordance.scribe import run
+    from concordance_core.scribe import run
     pk = {"pi": [{"id": "m", "domain": "public_finance", "spec": {"PUBFIN_VERIFY": {
         "par": 12_000_000, "annual_rate": 0.045, "term_months": 240, "claimed_monthly_pi": 0}}}]}
 
@@ -123,13 +133,8 @@ def test_scribe_run_is_staged_brackets_only_tighten():
 
 def test_margin_and_trace_read_like_an_otdr(tmp_path, monkeypatch):
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    par = {"id": "par", "domain": "public_finance", "spec": {"PUBFIN_VERIFY": {
-        "net_proceeds": 12_000_000, "issuance_cost_pct": 0.02, "round_up_to": 5000, "claimed_par": 12_245_000}}}
-    def debt(sid, claim):
-        return {"id": sid, "domain": "public_finance", "bind": {"PUBFIN_VERIFY.par": "par.actual_par"},
-                "spec": {"PUBFIN_VERIFY": {"par": 0, "annual_rate": 0.045, "term_months": 240,
-                                           "interest_only_months": 24, "claimed_monthly_pi": claim}}}
-    r = S._call_tool("verify", {"steps": [par, debt("tight", 82816.00), debt("bad", 82900)]}, EngineConfig())
+    # [par, tight (82816.00) and bad (82900), each binding par.actual_par]
+    r = S._call_tool("verify", {"steps": copy.deepcopy(OTDR)}, EngineConfig())
     ev = {e["id"]: e for e in r["trace"]["events"]}
     assert ev["par"]["distance"] == 1 and ev["tight"]["distance"] == 2       # depth from `uses`
     assert ev["par"]["event"] == "pass" and ev["par"]["used"] == 0.0
@@ -140,28 +145,25 @@ def test_margin_and_trace_read_like_an_otdr(tmp_path, monkeypatch):
     # sealed: the budget is in the record and on the page
     rec = cas.fetch(r["seal"]["content_hash"])
     assert rec["gate_results"][0]["details"]["budget"]["worst_step"] == "bad"
-    from concordance import http_api
-    html = http_api._receipt_html(rec, r["seal"]["content_hash"]).decode()
+    from concordance_core import http_api
+    html = http_api._receipt_html(rec, r["seal"]["content_hash"])[2].decode()
     assert "Link budget: chain fails at bad" in html and "margin:" in html
     # a clean chain reports its tightest splice
-    r2 = S._call_tool("verify", {"steps": [par, debt("ok", 82815.95)]}, EngineConfig())
+    r2 = S._call_tool("verify", {"steps": copy.deepcopy(CLEAN)}, EngineConfig())
     assert r2["trace"]["budget"]["read"].startswith("chain clears; tightest event ok")
 
 
 def test_bound_reports_headroom():
-    from concordance.verifiers.base import bound
+    from concordance_core.verifiers.base import bound
     assert abs(bound("d", 1.60, 1.25, "min", "dscr").data["band"]["used"] - 1.25 / 1.60) < 1e-9   # 78% of the way to the floor
     assert abs(bound("d", 0.60, 0.80, "max", "ltv").data["band"]["used"] - 0.75) < 1e-9
     assert bound("d", 0.90, 0.80, "max", "ltv").data["band"]["used"] > 1
 
 
 def test_trace_strata_and_connections_locate_the_fault():
-    from concordance.derivation import verify_derivation
-    steps = [{"id": "n", "domain": "mathematics", "spec": {"mode": "numeric", "params": {"numeric_expr": "12000000*0.02", "claimed_value": 240000}}},
-             {"id": "par", "domain": "public_finance", "uses": ["n"], "spec": {"PUBFIN_VERIFY": {
-                 "net_proceeds": 12_000_000, "issuance_cost_pct": 0.02, "round_up_to": 5000, "claimed_par": 12_245_000}}},
-             {"id": "bad", "domain": "public_finance", "bind": {"PUBFIN_VERIFY.par": "par.actual_par"}, "spec": {"PUBFIN_VERIFY": {
-                 "par": 0, "annual_rate": 0.045, "term_months": 240, "interest_only_months": 24, "claimed_monthly_pi": 82900}}}]
+    from concordance_core.derivation import verify_derivation
+    # [n: 12000000*0.02 = 240000, par uses n, bad binds par.actual_par and claims 82900]
+    steps = copy.deepcopy(FAULT_LOCUS)
     r = verify_derivation(steps)
     ev = {e["id"]: e for e in r["trace"]["events"]}
     assert ev["n"]["stratum"] == "pure" and ev["n"]["used"] is not None          # pure steps carry a margin too
@@ -174,7 +176,7 @@ def test_trace_strata_and_connections_locate_the_fault():
 
 def test_holds_carries_a_bayesian_trust_from_benchmark_counts(tmp_path, monkeypatch):
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(tmp_path))
-    from concordance.capabilities import _beta_upper, trust
+    from concordance_core.capabilities import _beta_upper, trust
     t = trust()
     if not t.get("available"):
         pytest.skip("no recorded benchmark (tools/benchmark.py --record)")
@@ -187,16 +189,12 @@ def test_holds_carries_a_bayesian_trust_from_benchmark_counts(tmp_path, monkeypa
 
 
 def test_energy_and_the_valve():
-    from concordance.derivation import verify_derivation
-    from concordance.scribe import run
-    par = {"id": "par", "domain": "public_finance", "spec": {"PUBFIN_VERIFY": {
-        "net_proceeds": 12_000_000, "issuance_cost_pct": 0.02, "round_up_to": 5000, "claimed_par": 12_245_000}}}
-    def debt(sid, claim):
-        return {"id": sid, "domain": "public_finance", "bind": {"PUBFIN_VERIFY.par": "par.actual_par"},
-                "spec": {"PUBFIN_VERIFY": {"par": 0, "annual_rate": 0.045, "term_months": 240, "interest_only_months": 24, "claimed_monthly_pi": claim}}}
-    e_clean = verify_derivation([par, debt("ok", 82815.95)])["trace"]["budget"]["energy"]
-    e_edge = verify_derivation([par, debt("edge", 82816.00)])["trace"]["budget"]["energy"]
-    e_miss = verify_derivation([par, debt("bad", 82900)])["trace"]["budget"]["energy"]
+    from concordance_core.derivation import verify_derivation
+    from concordance_core.scribe import run
+    # [par, debt claiming 82815.95 (ok), 82816.00 (edge) or 82900 (bad), binding par.actual_par]
+    e_clean = verify_derivation(copy.deepcopy(CLEAN))["trace"]["budget"]["energy"]
+    e_edge = verify_derivation(copy.deepcopy(EDGE))["trace"]["budget"]["energy"]
+    e_miss = verify_derivation(copy.deepcopy(MISS))["trace"]["budget"]["energy"]
     assert e_clean < e_edge < e_miss and e_miss >= 1.0            # a miss is a full unit; the edge costs most of one
 
     pk = {"pi": [{"id": "m", "domain": "public_finance", "spec": {"PUBFIN_VERIFY": {

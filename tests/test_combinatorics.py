@@ -1,6 +1,6 @@
 """Unit-pin the combinatorics verifier (A2, 2026-10-06). C(5,2)=10; P(5,2)=20."""
 from __future__ import annotations
-from concordance.verifiers import combinatorics as C
+from concordance_core.verifiers import combinatorics as C
 
 
 def test_combinations():

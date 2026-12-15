@@ -38,7 +38,7 @@
  },
  "agriculture": {
   "false": {
-   "claimed_zone": "7b_NOT",
+   "claimed_zone": "13a",
    "crop": "tomato"
   },
   "packet_key": "AG_VERIFY",
@@ -1081,7 +1081,7 @@
   },
   "packet_key": "HIST_VERIFY",
   "true": {
-   "claimed_elapsed_years": 1497,
+   "claimed_elapsed_years": 1496,
    "from_BCE": 44,
    "from_year": -44,
    "to_CE": 1453,
@@ -1626,7 +1626,7 @@
  },
  "oceanography": {
   "false": {
-   "claimed_classification": "marine_NOT",
+   "claimed_classification": "brackish",
    "depth_m": 500,
    "salinity_ppt": 35,
    "tidal_range_m": 3.0,

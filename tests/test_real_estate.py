@@ -1,7 +1,7 @@
 """Unit-pin the real_estate verifier (A2, 2026-10-06). Cap rate = NOI / value (10000/100000 = 0.10).
 Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import real_estate as RE
+from concordance_core.verifiers import real_estate as RE
 
 
 def test_cap_rate():

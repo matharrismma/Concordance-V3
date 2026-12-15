@@ -2,7 +2,7 @@
 Conductor door). Six Sigma DPMO 233 ~ 5.0 sigma; RSS tolerance stack sqrt(0.1^2+0.2^2+0.2^2)=0.3.
 Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import manufacturing as MF
+from concordance_core.verifiers import manufacturing as MF
 
 
 def test_sigma_level():

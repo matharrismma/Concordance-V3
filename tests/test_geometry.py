@@ -1,6 +1,6 @@
 """Unit-pin the geometry verifier (A2, 2026-10-06). Pythagorean 3-4-5; circle r=1 (area pi, circ 2pi)."""
 from __future__ import annotations
-from concordance.verifiers import geometry as G
+from concordance_core.verifiers import geometry as G
 
 
 def test_pythagorean():

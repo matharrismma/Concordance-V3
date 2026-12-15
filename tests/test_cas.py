@@ -7,11 +7,10 @@ Hermetic: everything runs against a throwaway base_dir. Runnable with pytest OR 
 """
 from __future__ import annotations
 
-import os
 import tempfile
 from pathlib import Path
 
-from concordance import cas
+from concordance_core import cas
 
 
 def _base():

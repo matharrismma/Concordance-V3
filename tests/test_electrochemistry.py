@@ -1,6 +1,6 @@
 """Unit-pin the electrochemistry verifier (A2, 2026-10-06). The Faraday constant is 96485 C/mol."""
 from __future__ import annotations
-from concordance.verifiers import electrochemistry as EC
+from concordance_core.verifiers import electrochemistry as EC
 
 
 def test_faraday_constant():

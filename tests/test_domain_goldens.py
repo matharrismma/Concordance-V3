@@ -54,7 +54,7 @@ def _load():
 
 
 def _statuses(domain, packet):
-    from concordance import verifiers
+    from concordance_core import verifiers
     return [str(getattr(r, "status", "")) for r in
             verifiers.run_for_domain(domain, packet, surface="witness")]
 

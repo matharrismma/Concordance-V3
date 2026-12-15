@@ -3,7 +3,7 @@ v = f*lambda (343 = 343*1); harmonic n*f0 (3*100 = 300). Wrong claim caught; mis
 """
 from __future__ import annotations
 
-from concordance.verifiers import acoustics as A
+from concordance_core.verifiers import acoustics as A
 
 
 def test_wave_relation():

@@ -1,7 +1,7 @@
 """Unit-pin the ecology verifier (A2, 2026-10-06). Shannon diversity of two equally-common species is
 ln(2) ~ 0.693 (nats). Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import ecology as ECO
+from concordance_core.verifiers import ecology as ECO
 
 
 def test_shannon_diversity():

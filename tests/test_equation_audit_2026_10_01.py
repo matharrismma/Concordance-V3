@@ -4,10 +4,9 @@ six were sloppy. Each pin below is the exact packet that exposed the hole, kept 
 stays closed. No test anywhere referenced v_source_mps or claimed_drop_pct before this file —
 the two WRONG findings lived in unpinned branches.
 """
-import math
 
-from concordance.verifiers import acoustics, photonics, energy, thermodynamics, nuclear_physics
-from concordance.verifiers import physics, astronomy
+from concordance_core.verifiers import acoustics, photonics, energy, thermodynamics, nuclear_physics
+from concordance_core.verifiers import physics, astronomy
 
 
 # ── WRONG 1: acoustics.doppler_shift — source sign contradicted its own convention ────────
@@ -31,9 +30,12 @@ def test_doppler_receding_source_is_heard_lower():
     assert _dop(0, -10, 440 * 343 / 353).status == "CONFIRMED"
 
 
-def test_doppler_observer_term_unchanged_and_mach_one_source_is_an_error():
+def test_doppler_observer_term_unchanged_and_mach_one_source_is_outside_the_range():
     assert _dop(+10, 0, 440 * 353 / 343).status == "CONFIRMED"  # the module docstring example
-    assert _dop(0, 343, 1.0).status == "ERROR"  # source closing at the wave speed: no finite pitch
+    # source closing at the wave speed: no finite pitch. It was an ERROR, which reads as the engine failing; since
+    # 2026-12-06 it is outside the formula's range (verifiers.base.outside_range): no verdict, and the reason
+    r = _dop(0, 343, 1.0)
+    assert r.status == "NOT_APPLICABLE" and "at or above the wave speed" in r.detail and r.data["outside_range"]
 
 
 # ── WRONG 2: energy.wire_voltage_drop — a %-only claim fell through to CONFIRM ───────────
@@ -90,7 +92,7 @@ def test_thermodynamics_uses_the_exact_gas_constant():
 
 
 def test_binding_energy_uses_codata_u_to_mev():
-    assert abs(nuclear_physics._AMU_TO_MEV - 931.49410242) < 1e-6
+    assert abs(nuclear_physics._AMU_TO_MEV - 931.49410372) < 1e-6   # CODATA 2022
     r = nuclear_physics.verify_binding_energy_per_nucleon({
         "mass_defect_amu": 0.5284, "nucleon_count": 56, "claimed_binding_energy_MeV_per_nucleon": 8.79})
     assert r.status == "CONFIRMED", r  # Fe-56, the real mass defect (the old docstring example had 0.0988 u)

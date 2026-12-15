@@ -1,7 +1,7 @@
 """Unit-pin the operations_research verifier (A2, 2026-10-06). 0/1 knapsack: items (w2,v3) and (w3,v4),
 capacity 5 -> optimal value 7. Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import operations_research as OR
+from concordance_core.verifiers import operations_research as OR
 
 
 def test_knapsack_01():

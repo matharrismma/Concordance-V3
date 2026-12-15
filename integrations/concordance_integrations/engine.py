@@ -5,7 +5,7 @@ string) into a verify request and hands it here. This is the whole coupling to t
 one in-process call through the same tool the MCP server and HTTP API dispatch, so an adapter
 gets exactly the verdict + trail + seal a remote caller would — no network, no server to run.
 
-`pip install concordance` is the only requirement; the harness process verifies locally.
+`pip install concordance-core` is the only requirement; the harness process verifies locally.
 A keyed, Rekor-logging deployment is reached the same way with CONCORDANCE_ISSUER_KEY set in
 the environment (see docs/RUNBOOK.md); the adapter code is unchanged.
 """
@@ -32,8 +32,8 @@ def verify(steps: Optional[List[Dict[str, Any]]] = None, claim: Optional[str] = 
     if len(given) != 1:
         raise ValueError("verify() takes exactly one of steps=[...], claim='...', document={...}, "
                          "or mode='...' (with params={...})")
-    from concordance.config import EngineConfig
-    from concordance.mcp import server as _server
+    from concordance_core.config import EngineConfig
+    from concordance_core.mcp import server as _server
     cfg = config or EngineConfig()
     args: Dict[str, Any] = {"seal": bool(seal)}
     if steps is not None:

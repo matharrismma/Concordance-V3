@@ -1,7 +1,7 @@
 """Unit-pin the law verifier (A2, 2026-10-06). The U.S. Constitution sets the presidential age floor at
 35 (Art. II). At 35 the requirement is met; at 30 it is not. Missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import law as LW
+from concordance_core.verifiers import law as LW
 
 
 def test_constitutional_age_requirement():

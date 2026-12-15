@@ -1,7 +1,7 @@
 """Unit-pin the information_theory verifier (A2, 2026-10-06). Shannon entropy of a fair bit = 1 bit;
 Hamming distance(1010, 1001) = 2."""
 from __future__ import annotations
-from concordance.verifiers import information_theory as IT
+from concordance_core.verifiers import information_theory as IT
 
 
 def test_shannon_entropy():

@@ -14,11 +14,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance import cas  # noqa: E402
-from concordance.gates import ok, reject  # noqa: E402
-from concordance.packet import EngineResult  # noqa: E402
-from concordance.record import Anchor, WitnessRecord, build_record  # noqa: E402
-from concordance.verifiers.base import confirm  # noqa: E402
+from concordance_core import cas  # noqa: E402
+from concordance_core.gates import ok, reject  # noqa: E402
+from concordance_core.packet import EngineResult  # noqa: E402
+from concordance_core.record import Anchor, WitnessRecord, build_record  # noqa: E402
+from concordance_core.verifiers.base import confirm  # noqa: E402
 
 
 def _sample_record(layer: str = "primary") -> WitnessRecord:

@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ.setdefault("CONCORDANCE_DATA_DIR", tempfile.mkdtemp(prefix="nh-ret-"))
 
-from concordance.verifiers import retrieval as R  # noqa: E402
+from concordance_core.verifiers import retrieval as R  # noqa: E402
 
 
 def _one(packet, name):
@@ -99,6 +99,6 @@ def test_an_empty_packet_is_not_applicable():
 
 def test_the_verifier_is_registered_as_an_ordinary_domain():
     """Our retrieval gets no gentler a verifier than a stranger's chemistry."""
-    from concordance import verifiers
+    from concordance_core import verifiers
     reg = getattr(verifiers, "VERIFIERS", None) or getattr(verifiers, "DOMAIN_VERIFIERS", {})
     assert any("retrieval" in k for k in reg), sorted(reg)[:5]

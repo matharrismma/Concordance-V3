@@ -1,12 +1,11 @@
 """The Riemann-Siegel scan, accelerated (Matt, 2026-10-05: "Do C then numpy"). The three backends — C, numpy,
 pure python — compute the same formula; they agree away from the zeros, and the scan defers to exact mpmath
 near every zero, so the zero COUNT is identical whichever ran. The accelerator is a speed, never a verdict."""
-import math
 
 import pytest
 
-from concordance.verifiers import number_theory as NT
-from concordance.verifiers import riemann_accel as RA
+from concordance_core.verifiers import number_theory as NT
+from concordance_core.verifiers import riemann_accel as RA
 
 
 def _py_z(ts):

@@ -4,7 +4,7 @@ caught; missing field NOT_APPLICABLE.
 """
 from __future__ import annotations
 
-from concordance.verifiers import thermodynamics as T
+from concordance_core.verifiers import thermodynamics as T
 
 
 def test_gas_constant():

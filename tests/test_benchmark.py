@@ -16,7 +16,6 @@ from benchmark import run  # noqa: E402
 
 
 def test_moat_is_green_zero_false_positives(monkeypatch):
-    import os
     from pathlib import Path
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(Path(__file__).resolve().parents[1] / "data"))  # other tests move it
     n, corr, fp, fn = run(verbose=False)

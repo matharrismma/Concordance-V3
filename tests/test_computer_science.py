@@ -1,7 +1,7 @@
 """Unit-pin the computer_science verifier (A2, 2026-10-06). Logic-gate equivalence by truth table:
 De Morgan, 'A and B' == 'not (not A or not B)'. A false equivalence claim is caught; missing field NA."""
 from __future__ import annotations
-from concordance.verifiers import computer_science as CS
+from concordance_core.verifiers import computer_science as CS
 
 
 def test_logic_gate_equivalence():

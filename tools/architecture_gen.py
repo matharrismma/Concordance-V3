@@ -5,8 +5,7 @@
 import json, os, subprocess, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
-from concordance import capabilities, tool_registry, __version__
-from concordance import verifiers as V
+from concordance_core import capabilities, tool_registry, __version__
 
 cap = capabilities.statement()
 core = [l.split()[0] for l in open(os.path.join(ROOT, "CORE_MODULES.txt")) if not l.startswith("#")]
@@ -29,8 +28,9 @@ doc = f"""# Architecture (generated — `python tools/architecture_gen.py`, vers
 5. **Ledger** — append-only hash chain of seals (`ledger.py`, `ledger_verify`)
 6. **Schema** — every verifier's packet schema, generated from its code (`schema.py`)
 7. **Scribe** — many writers, one datum: claim matrix → SVD disagreement axis → recompute (`scribe/`)
-8. **Document** — a derivation whose steps bind to earlier outputs, sealed as one root over every step's
-   packet hash, dependencies and parent seals (`compose.py`) — the primitives applied to their own outputs
+8. **Document** — a derivation whose steps bind to other steps' outputs, wherever those steps are listed, sealed
+   as one root over every step's packet hash, dependencies and parent seals (`compose.py`) — the primitives
+   applied to their own outputs
 
 ## Counts (derived at generation time)
 
@@ -47,14 +47,14 @@ doc = f"""# Architecture (generated — `python tools/architecture_gen.py`, vers
 
 ```
 plain text ──airlock (de-identify)──▶ audit.extract (tight spans) ──▶ steps
-packet ─────schema.validate_steps ──▶ derivation.verify_derivation ──▶ verifiers.run_for_domain
+packet ─────────────────────────────▶ derivation.verify_derivation ──▶ verifiers.run_for_domain
                                                    │
                                       receipts.attach ──▶ cas (seal) ──▶ ledger (chain)
 ```
 
 `verify {{claim}}` is checked only where an extractor recognised a span; `coverage.unchecked_text`
-names the rest. `verify {{steps}}` validates every packet against the generated schema first and
-returns `SCHEMA_ERROR` naming the field (and its nearest valid name) on a mismatch.
+names the rest. `verify {{steps}}` checks every packet. Where nothing settled a claim and
+its packet does not match the generated schema, it returns `SCHEMA_ERROR` naming the fields.
 
 ## Modules
 

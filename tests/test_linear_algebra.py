@@ -2,7 +2,7 @@
 The module loads numpy lazily, so _ensure_numpy() is primed before the direct-call checks.
 """
 from __future__ import annotations
-from concordance.verifiers import linear_algebra as LA
+from concordance_core.verifiers import linear_algebra as LA
 
 LA._ensure_numpy()
 

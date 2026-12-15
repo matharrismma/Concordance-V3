@@ -81,7 +81,7 @@ class Result:
 def _golden_cases() -> List[Tuple[bool, str, list]]:
     path = Path(__file__).resolve().parent.parent / "data" / "domain_goldens.json"
     goldens = json.loads(path.read_text(encoding="utf-8"))
-    from concordance import verifiers as V
+    from concordance_core import verifiers as V
     V._load_plugins()
     registered = {v.rsplit(".", 1)[-1] for v in V.VERIFIERS.values()}
     cases: List[Tuple[bool, str, list]] = []
@@ -131,15 +131,15 @@ def run(trials: int = 2000, seed: int = 1, verbose: bool = False,
         data_dir: Optional[str] = None) -> Result:
     if data_dir:
         os.environ["CONCORDANCE_DATA_DIR"] = data_dir
-    from concordance import cas
-    from concordance.config import EngineConfig
-    from concordance.mcp import server as _server
+    from concordance_core import cas
+    from concordance_core.config import EngineConfig
+    from concordance_core.mcp import server as _server
 
     # Warm the heavy C-extension deps once, exactly as the server does at boot (api boot-warm).
     # Steady-state per-request cost is what the resource bound is about; a cold import paid inside
     # the per-verify timeout is a start-up concern the deployment already handles, not a per-claim
     # pathology — measuring it here would measure the wrong thing.
-    from concordance import derivation as _derivation
+    from concordance_core import derivation as _derivation
     _derivation.warm()
 
     cfg = EngineConfig()

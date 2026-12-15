@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import physical_constants as P  # noqa: E402
+from concordance_core.verifiers import physical_constants as P  # noqa: E402
 
 
 def test_alpha_relation_confirms_from_e_epsilon0_h_c():
@@ -73,7 +73,7 @@ def test_run_handles_value_and_relation_and_stays_quiet_when_absent():
 
 
 def test_governance_graphs_are_physics_not_keywords():
-    from concordance.verifiers import VERIFIERS
+    from concordance_core.verifiers import VERIFIERS
     consts = P.list_governed_constants()
     # the pattern generalized: several fundamental constants now carry a governance graph
     for c in ("fine_structure_constant", "gravitational_constant", "boltzmann_constant",

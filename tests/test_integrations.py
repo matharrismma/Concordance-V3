@@ -1,6 +1,6 @@
 """The harness adapters (integrations/concordance_integrations), proven against the real engine.
 
-The adapters live outside the lean core (not under src/concordance), so they touch no closure,
+The adapters live outside the lean core (not under src/concordance_core), so they touch no closure,
 module-count, coverage, or vocab gate — only this test. It drives each adapter's framework-free
 core against ground-truth goldens (data/domain_goldens.json: a true packet must HOLD, its false
 twin must BREAK) and covers the one invariant that matters: a claim the engine could not test

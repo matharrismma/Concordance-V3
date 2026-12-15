@@ -1,7 +1,7 @@
 """Unit-pin the cybersecurity verifier (A2, 2026-10-06). Password entropy = length * log2(charset)
 (10 chars, 95 printable ASCII -> ~65.7 bits); a /24 subnet has 254 usable hosts. Wrong claim caught; NA."""
 from __future__ import annotations
-from concordance.verifiers import cybersecurity as CY
+from concordance_core.verifiers import cybersecurity as CY
 
 
 def test_password_entropy():

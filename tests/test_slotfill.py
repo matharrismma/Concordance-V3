@@ -14,9 +14,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance.audit import extract, audit  # noqa: E402
-from concordance import slotfill as S  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
+from concordance_core.audit import extract, audit  # noqa: E402
+from concordance_core import slotfill as S  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
 
 CFG = EngineConfig(skip_schema_validation=True)
 
@@ -170,7 +170,7 @@ def test_escape_velocity_unknown_body_is_not_extracted():
 
 
 def test_fillers_are_registered_after_the_originals():
-    from concordance.audit import _EXTRACTORS
+    from concordance_core.audit import _EXTRACTORS
     names = [n for n, _ in _EXTRACTORS]
     assert names.index("unit_fact") < names.index("ohms_law")
     assert set(n for n, _ in S.FILLERS) <= set(names)

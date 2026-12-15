@@ -3,8 +3,8 @@ never report coverage.complete. The 2026-10-17 review found `verify {claim}` ret
 boiling-point sentence because a slot-filler quoted the whole sentence as the claim span."""
 import pytest
 
-from concordance import audit
-from concordance.config import EngineConfig
+from concordance_core import audit
+from concordance_core.config import EngineConfig
 
 C = EngineConfig()
 

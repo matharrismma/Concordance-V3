@@ -15,9 +15,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance.verifiers import base as B  # noqa: E402
-from concordance.verifiers import physical_constants as PC  # noqa: E402
-from concordance.verifiers import astronomy as AST  # noqa: E402
+from concordance_core.verifiers import base as B  # noqa: E402
+from concordance_core.verifiers import physical_constants as PC  # noqa: E402
+from concordance_core.verifiers import astronomy as AST  # noqa: E402
 
 
 def _sp(literal, sig, half):
@@ -85,7 +85,7 @@ def test_escape_velocity_as_written_at_stated_precision():
 def test_numeric_mode_honors_stated_precision():
     """mathematics.numeric (2026-10-07): the route for sqrt of a non-perfect square — the same three pins as
     physical_constants: the stated-precision pass, the one-figure refusal, the no-literal strictness."""
-    from concordance.verifiers import mathematics as M
+    from concordance_core.verifiers import mathematics as M
     ok = M.verify_numeric({"numeric_expr": "sqrt(2)", "claimed_value": 1.41421, "claimed_literal": "1.41421"})
     assert ok.status == "CONFIRMED", ok.detail
     assert ok.data.get("stated_sigfigs") == 6 and "6 significant figure" in ok.detail
@@ -100,7 +100,7 @@ def test_numeric_mode_honors_stated_precision():
 
 
 def test_numeric_mode_without_a_literal_is_unchanged():
-    from concordance.verifiers import mathematics as M
+    from concordance_core.verifiers import mathematics as M
     assert M.verify_numeric({"numeric_expr": "sqrt(2)", "claimed_value": 1.41421}).status == "MISMATCH"
     assert M.verify_numeric({"numeric_expr": "sqrt(2)", "claimed_value": 1.41421356237}).status == "CONFIRMED"
     # a handed-in tolerance still only tightens (clamp_tol): it cannot do what the literal does

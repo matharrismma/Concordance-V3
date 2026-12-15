@@ -7,7 +7,7 @@ import pytest
 
 import math
 
-from concordance.verifiers import number_theory as NT
+from concordance_core.verifiers import number_theory as NT
 
 
 @pytest.mark.slow

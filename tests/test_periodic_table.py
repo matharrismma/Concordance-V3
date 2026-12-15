@@ -1,6 +1,6 @@
 """Unit-pin the periodic_table verifier (A2, 2026-10-06). Z=1 is H; molar mass of H2O ~ 18.015 g/mol."""
 from __future__ import annotations
-from concordance.verifiers import periodic_table as PT
+from concordance_core.verifiers import periodic_table as PT
 
 
 def test_element():

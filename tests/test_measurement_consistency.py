@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import statistics as S  # noqa: E402
+from concordance_core.verifiers import statistics as S  # noqa: E402
 
 # Three independent determinations of the inverse fine structure constant (published values).
 ALPHA_INV = [

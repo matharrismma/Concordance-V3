@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance import validate  # noqa: E402
+from concordance_core import validate  # noqa: E402
 
 
 def test_canonical_is_sorted_tight_and_raw_utf8():

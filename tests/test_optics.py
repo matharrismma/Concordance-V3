@@ -4,7 +4,7 @@ Snell's law (n1 sin th1 = n2 sin th2; 1*sin30 = 1.5*sin(19.47)); photon energy E
 """
 from __future__ import annotations
 
-from concordance.verifiers import optics as O
+from concordance_core.verifiers import optics as O
 
 
 def test_snell_law():

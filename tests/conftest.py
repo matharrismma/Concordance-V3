@@ -1,276 +1,207 @@
-"""Test-wide guards.
+"""What every test in V3's suite runs under.
 
-The tortoise (find.py) reaches the open web only in production. Tests must NEVER touch the network,
-so web-find is disabled here by default. test_find re-enables it per-test with STUBBED providers
-(never real HTTP) and restores this default afterward.
+1. Caller code runs. The computer_science verifier executes submitted code; production refuses unless
+   CONCORDANCE_ALLOW_CODE_EXEC=1 (verifiers/computer_science.py:141-155). The suite runs only its own
+   fixtures, so it opts in; tests/test_review_fixes.py::test_computer_science_refuses_code_exec_by_default
+   clears the variable and proves the refusal still holds.
+
+2. The memo is off (CONCORDANCE_MEMO=0). Tests measure verifiers; a verdict served from the bucket
+   (bucket.py) would hide a regression. tests/test_bucket.py turns it on for itself.
+
+3. No test writes the checkout's stores. With no variable naming a store, the CAS (cas.py:27-34, which
+   also holds the memo bucket, the attest and spec sidecars), the ledger (ledger.py:33-40) and the activity
+   log (telemetry.py:20-22) fall back to a path relative to the working directory, data/..., which is the
+   checkout's own store, and on the box the live one. A subset run that sealed wrote there; a full run
+   was spared only because tests/test_claim_grammar.py:8 sets CONCORDANCE_DATA_DIR at import. So:
+     * that bare fallback, and only it, is redirected to a temporary directory for the session;
+     * a store that still resolves inside the checkout's data/ (a test that points CONCORDANCE_DATA_DIR
+       at the real data to read reference files, as tests/test_benchmark.py and test_domain_goldens.py do)
+       is a hard test failure;
+     * any write into the checkout's data/ by any route is a hard test failure (an audit hook): an
+       explicit base_dir or ledger_dir, verifiers/spec.py:364-377 (verifier_specs.jsonl), and
+       verifiers/riemann_accel.py:49-55 (its compiled cache, under CONCORDANCE_DATA_DIR/cache when set).
+       A path given with a dir_fd is judged against that descriptor's directory, never the cwd (see
+       _judged_path, and its limit where the directory cannot be named).
+   The failure is pytest's Failed, a BaseException, so no `except Exception` or `except OSError` in the
+   code under test can swallow it. No variable is set: CONCORDANCE_CAS_DIR and CONCORDANCE_LEDGER_DIR
+   outrank CONCORDANCE_DATA_DIR, so setting them here would override every test's own isolation, and an
+   empty CONCORDANCE_DATA_DIR would hide the tracked reference data verifiers read through it
+   (number_theory, statistics, pressure_fighting, spec, thesaurus). tests/test_no_test_writes_the_stores.py
+   pins all of this.
+
+4. The clock ticks. Every read of the one clock (src/concordance_core/clock.py) is one second after the last, from a
+   fixed start, and never the host's. A reply that gives a judgement says when it was given (`judged_at`), so
+   two replies to one call differ there. Under the host's clock a test that compared two such replies whole
+   passed when both fell inside one second and failed when a second ticked between them:
+   tests/test_parse_route.py did, in one test of a full run on 2026-12-04. Under this clock such a test fails
+   every time. A test that needs a set instant puts its own reading in clock._read (monkeypatch).
+   tests/test_the_time_is_stated.py pins that the reading replaced here is the host's own, and that this rule
+   is in force.
+
+5. The heavy libraries are loaded before the first test. Used as a library, a read runs on a thread the engine
+   waits on for its window (derivation._VERIFY_TIMEOUT_S, 8 seconds) and then reads SYSTEM_ERROR, and the first
+   read that needs sympy, numpy or scipy paid their import inside that window. On 2026-12-05 the first
+   mathematics read of tests/test_stated_window.py read red once, right after a long run, and passed in ten
+   runs after (the timeout is inferred: the run's output was not kept). The server pays these imports at boot,
+   outside any window (cells preload them, derivation.warm()); the suite now does the same, once, here.
 """
+from __future__ import annotations
+
+import itertools
 import os
+import shutil
+import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
-os.environ["WEB_FIND_DISABLED"] = "1"
-
-# The computer_science verifier RUNS submitted code — its whole purpose. After the RCE fix (713de33)
-# that execution is refused unless CONCORDANCE_ALLOW_CODE_EXEC=1, so an anonymous caller on the
-# public box can never reach it. The test suite is a controlled environment running only its own
-# fixtures, so it opts in here to exercise the real code-runner (the FP gate, alias parity, and the
-# code-correctness reasoning test all depend on it). Production never loads conftest.py, so this
-# does NOT weaken the secure default — test_review_fixes.py::test_..._refuses_code_exec_by_default
-# clears the var and proves the refusal still holds.
-os.environ["CONCORDANCE_ALLOW_CODE_EXEC"] = "1"
-
-# Tests measure verifiers; a verdict served from the bucket (bucket.py) would hide a regression behind a memo.
-# Off suite-wide; tests/test_bucket.py turns it on for itself.
-os.environ["CONCORDANCE_MEMO"] = "0"
-
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
-
-def data_present(*rel: str) -> bool:
-    """True when every named path under data/ exists. The keeping (`cards.jsonl`) and its shelves
-    (`strongs/`, `characters/`, `commentary/`, the WEB Bible, the shards) are gitignored and
-    generated by tools/migrate_*.py, so on a CLEAN CLONE they are absent while the tracked seed
-    files are present."""
-    return all((DATA / r).exists() for r in rel)
+os.environ["CONCORDANCE_ALLOW_CODE_EXEC"] = "1"
+os.environ["CONCORDANCE_MEMO"] = "0"
 
 
-# Files whose tests need the generated keeping/shelves (gitignored, built by tools/migrate_*.py).
-# On a CLEAN CLONE those are absent, so these files SKIP WITH A STATED REASON a stranger can read;
-# on the box (data present) they run. VERIFIED 2026-08-26: with the corpus present each of these
-# passes — so the clean-clone failure was corpus-only, not a masked bug. A file that fails WITH the
-# corpus is a real red and is NOT listed here (it is fixed, never skipped — see test_site/test_present).
-_CORPUS_DEPENDENT = {
-    "test_apothecary": ("cards.jsonl", "the apothecary shelf"),
-    "test_ask": ("bible_en.jsonl", "the WEB Bible and keeping"),
-    "test_backmatter": ("bible_en.jsonl", "Bible references and the lexicon"),
-    "test_bible_places": ("bible_en.jsonl", "the WEB Bible and places"),
-    "test_community": ("cards.jsonl", "member shelves in the keeping"),
-    "test_encyclopedia_and_voices": ("characters", "the characters/encyclopedia shelf"),
-    "test_harmony": ("bible_en.jsonl", "verbatim gospel text"),
-    "test_last_mile": ("bible_en.jsonl", "the Bible book index"),
-    "test_mcp_gate": ("cards.jsonl", "the keeping the gate serves"),
-    "test_narratives": ("bible_en.jsonl", "storyboard scripture references"),
-    "test_nothing_is_isolated": ("cards.jsonl", "the keeping graph"),
-    "test_null_assay": ("cards.jsonl", "the keeping"),
-    "test_reachable_from_the_floor": ("cards.jsonl", "the floor in the keeping"),
-    "test_seekers": ("bible_en.jsonl", "references and the keeping"),
-    "test_timeline": ("bible_en.jsonl", "verbatim chapter text"),
-    "test_understanding": ("cards.jsonl", "the field library"),
-    "test_wayfind": ("cards.jsonl", "the keeping"),
-}
+# ── 3. no test writes the checkout's stores ──────────────────────────────────────────────────────────
+STORE_TMP = Path(tempfile.mkdtemp(prefix="v3-test-stores-"))   # where the bare fallback goes this session
+_DATA_PREFIXES = tuple(sorted({os.path.normcase(os.path.abspath(str(DATA))),
+                               os.path.normcase(os.path.realpath(str(DATA)))}))
 
 
-def pytest_collection_modifyitems(config, items):
-    """Skip corpus-dependent files with a stated reason when their data is absent (a clean clone),
-    so `tools/check.py` on a clean clone reports readable skips, not reds a stranger must decode. On
-    the box the corpus is present and they run. See _CORPUS_DEPENDENT and its verification note."""
-    for item in items:
-        stem = item.path.stem if hasattr(item, "path") else Path(str(item.fspath)).stem
-        req = _CORPUS_DEPENDENT.get(stem)
-        if req and not data_present(req[0]):
-            item.add_marker(pytest.mark.skip(
-                reason=("corpus not provisioned (%s): %s absent — generate with tools/migrate_*.py"
-                        % (req[1], req[0]))))
+def in_checkout_data(path) -> bool:
+    """True when `path` is the checkout's data/ or lies inside it (symlinks resolved)."""
+    for p in (os.path.abspath(path), os.path.realpath(path)):
+        q = os.path.normcase(p)
+        if any(q == d or q.startswith(d + os.sep) for d in _DATA_PREFIXES):
+            return True
+    return False
 
 
-_REAL_CARDS: dict = {}
-_REAL_CORPUS = None
+def _refuse(what: str, path) -> None:
+    pytest.fail(f"{what} inside the checkout's data/ ({path}): a test must keep its stores in a temporary "
+                "directory (CONCORDANCE_DATA_DIR, CONCORDANCE_CAS_DIR or CONCORDANCE_LEDGER_DIR, or tmp_path)")
 
 
-def real_cards() -> dict:
-    """The REAL keeping, for the few tests whose whole point is to measure it.
+def _guard_resolver(module, attr: str, bare: Path, what: str) -> None:
+    resolve = getattr(module, attr)
 
-    WHY THIS EXISTS. 53 test modules open with a line like
+    def guarded() -> Path:
+        p = resolve()
+        if p == bare:                         # no variable named it: the cwd-relative fallback
+            p = STORE_TMP / bare.relative_to("data")
+        if in_checkout_data(p):
+            _refuse(f"a test resolved {what}", p)
+        return p
 
-        os.environ["CONCORDANCE_DATA_DIR"] = tempfile.mkdtemp(...)
-
-    which is right for them — they want a scratch corpus to write into. But the variable is
-    process-wide and corpus.default_corpus() is memoized on first touch, so WHICH corpus the
-    singleton ends up holding is settled by a race between module imports and the first read.
-
-    MEASURED 2026-08-03 with tools/vacuity_plugin.py across the whole suite: in a FULL run the
-    singleton holds the real keeping. 182 tests called default_corpus() and not one received an
-    empty corpus; 155 saw more than 100k cards. The gate is NOT reading an empty library. An
-    earlier draft of this docstring asserted that it was, from a subset run — that was wrong, and
-    the correction is recorded here rather than quietly deleted.
-
-    The race is real in SUBSET runs, which is how anyone actually develops:
-
-        pytest tests/test_floor.py tests/test_reachable_from_the_floor.py
-
-    collects a hijacking module early, its temp dir wins, and the corpus is empty. A file whose
-    whole claim is about the keeping then iterates zero cards and passes. Not hypothetical: it is
-    exactly how the missing teardown in tests/test_floor.py stayed invisible. Run alone the
-    reachability file passed; run in that pair it failed; which answer you got depended on your
-    command line, and neither answer announced which corpus it had measured.
-
-    So the few files whose verdict IS the keeping load the real cards here instead of inheriting
-    the race, and assert on the count they got. Their answer must not depend on what else
-    happened to be collected.
-    """
-    global _REAL_CARDS
-    if not _REAL_CARDS:
-        from concordance import corpus
-        # Reuse the singleton's cards when it already holds the real keeping (same guard and
-        # same reasoning as real_corpus_object below): under the full gate this makes the cost
-        # of the honest walk ZERO extra loads instead of a duplicate 548k-card read. The
-        # singleton may carry a handful of cards sibling tests minted in-process; those are
-        # nested by construction, and the walk measuring "files + what this run minted" is the
-        # same coverage the vacuity audit already reports.
-        existing = corpus._DEFAULT
-        if existing is not None and len(getattr(existing, "cards", {}) or {}) > 100_000:
-            _REAL_CARDS = existing.cards
-            return _REAL_CARDS
-        prior = os.environ.get("CONCORDANCE_DATA_DIR")
-        os.environ["CONCORDANCE_DATA_DIR"] = str(ROOT / "data")
-        try:
-            _REAL_CARDS = corpus.load_cards()      # no path: also pulls the sibling card sources
-        finally:
-            if prior is None:
-                os.environ.pop("CONCORDANCE_DATA_DIR", None)
-            else:
-                os.environ["CONCORDANCE_DATA_DIR"] = prior
-    return _REAL_CARDS
+    guarded.__wrapped__ = resolve
+    guarded.__doc__ = f"{resolve.__doc__ or ''} (guarded by tests/conftest.py)"
+    setattr(module, attr, guarded)
 
 
-def real_corpus_object():
-    """A Corpus over the real cards, built once, THE SAME WAY default_corpus() builds it.
-
-    The df_extra argument is not optional decoration. load_cards(_df_out=df) streams each frozen
-    card's document frequencies during the read so no per-card token list ever materialises, and
-    Corpus(cards, df_extra=df) takes them pre-computed. Building `Corpus(cards)` without it makes
-    the index the naive way over 548k cards: the first draft of this helper did exactly that and
-    three test files had not finished after nine minutes. Measured, then fixed — a check nobody
-    can afford to run is a check that gets deleted.
-    """
-    global _REAL_CORPUS, _REAL_CARDS
-    if _REAL_CORPUS is None:
-        from concordance import corpus
-        # REUSE THE SINGLETON WHEN IT ALREADY HOLDS THE REAL KEEPING. Under the full gate it does
-        # (measured: 182 default_corpus() callers, none empty), and the first version of this
-        # helper built a SECOND identical 548k-card corpus beside it anyway. Two corpora in one
-        # process on a busy machine meant the end-of-run teardown paged for the better part of an
-        # hour — three gate runs in a row looked hung after "[100%]" and two were killed for it.
-        # The duplicate corpus was my design error, and this branch is its removal. The
-        # independent load below remains for subset runs, where the singleton is a scratch or
-        # fixture corpus and reusing it would hand the reachability walk a five-card floor.
-        existing = corpus._DEFAULT
-        if existing is not None and len(getattr(existing, "cards", {}) or {}) > 100_000:
-            _REAL_CORPUS = existing
-            if not _REAL_CARDS:
-                _REAL_CARDS = existing.cards
-            return _REAL_CORPUS
-        prior = os.environ.get("CONCORDANCE_DATA_DIR")
-        os.environ["CONCORDANCE_DATA_DIR"] = str(ROOT / "data")
-        try:
-            df: dict = {}
-            fz: dict = {}
-            # EXACTLY as default_corpus builds it — including the frozen index. Under the servers'
-            # CONCORDANCE_FREEZE_SHELVES (the box, 2026-10-02) a corpus built without `frozen_idx`
-            # holds no frozen index, and search() merges shard hits only for a corpus that froze
-            # shelves — so this helper would have silently lost every frozen-shelf answer.
-            cards = corpus.load_cards(_df_out=df, _frozen_out=fz)
-            _REAL_CORPUS = corpus.Corpus(cards, df_extra=df, frozen_idx=fz)
-            if not _REAL_CARDS:
-                _REAL_CARDS = cards            # one read serves both helpers
-        finally:
-            if prior is None:
-                os.environ.pop("CONCORDANCE_DATA_DIR", None)
-            else:
-                os.environ["CONCORDANCE_DATA_DIR"] = prior
-    return _REAL_CORPUS
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
 
 
-@pytest.fixture
-def real_corpus():
-    """Install the REAL keeping as the process corpus for one test, then put back exactly what
-    was there.
+def _paths_written(event: str, args) -> tuple:
+    """(path, dir_fd) for each path an audited operation would create, change or remove; () for anything
+    else. dir_fd is the descriptor a relative path is resolved against (the event's -1 or None: the cwd).
+    Event arguments, as CPython raises them: os.mkdir (path, mode, dir_fd); os.remove and os.rmdir (path,
+    dir_fd); os.rename, which os.replace raises too (src, dst, src_dir_fd, dst_dir_fd); shutil.rmtree (path,
+    dir_fd); open (path, mode, flags), which carries no dir_fd even when os.open was given one."""
+    a = tuple(args) + (None,) * 4
+    if event == "open":
+        path, mode, flags = a[0], a[1], a[2]
+        writes = (any(c in mode for c in "wax+") if isinstance(mode, str)
+                  else bool(isinstance(flags, int) and flags & _WRITE_FLAGS))
+        return ((path, None),) if writes else ()
+    if event == "os.mkdir":
+        return ((a[0], a[2]),)
+    if event in ("os.remove", "os.rmdir", "shutil.rmtree"):
+        return ((a[0], a[1]),)
+    if event == "os.truncate":
+        return ((a[0], None),)
+    if event == "os.rename":
+        return ((a[0], a[2]), (a[1], a[3]))
+    if event in ("shutil.copyfile", "shutil.copytree", "shutil.move"):
+        return ((a[1], None),)
+    return ()
 
-    For the checks whose whole point is that the library actually answers -- "a how-to question
-    reaches the field library", "wayfind stays on topic". Those were written as
 
-        if not corpus.search("survival shelter", limit=1):
-            return          # 'positive check guarded on a provisioned corpus'
-
-    which reports a pass without having checked anything. MEASURED 2026-08-03: under the FULL
-    gate the corpus is provisioned, so those assertions do run — an earlier claim here that they
-    "had never once executed" was wrong and is corrected. What is true is that the guard makes
-    them conditional on a race nobody can see: in any subset run the search comes back empty, the
-    body is skipped, and the test still reports green.
-
-    Asking for a real corpus outright removes the condition. The check either runs or fails; it
-    can no longer half-run and call that success.
-
-    Restores corpus._DEFAULT and graph._GRAPH on the way out, so this fixture cannot become the
-    next thing that leaves a global changed behind it.
-    """
-    from concordance import corpus, graph
-    prior_corpus = corpus._DEFAULT
-    prior_graph = getattr(graph, "_GRAPH", None)
-    corpus._DEFAULT = real_corpus_object()
-    graph._GRAPH = None
+def _fd_dir(fd: int):
+    """The directory an open descriptor refers to, or None where this platform cannot say. Linux names it
+    in /proc/self/fd; Windows supports no dir_fd, so it never gets here."""
     try:
-        yield corpus._DEFAULT
-    finally:
-        corpus._DEFAULT = prior_corpus
-        graph._GRAPH = prior_graph
+        return os.readlink(f"/proc/self/fd/{fd}")
+    except (OSError, ValueError):
+        return None
 
 
-@pytest.fixture(autouse=True)
-def _corpus_cache_off_unless_asked(monkeypatch):
-    """The corpus cache (corpus_cache.py, issue #10) is ON by default for a process and OFF by default for a
-    test: dozens of tests set corpus._DEFAULT = None and boot default_corpus() from a tmp dir or the real data
-    dir, and each would otherwise write a cache file as a side effect (the real keeping's is ~1 GB). A test that
-    is ABOUT the cache opts in with its own monkeypatch.setenv (tests/test_corpus_cache.py); an operator who
-    set the env before pytest keeps their choice."""
-    if "CONCORDANCE_CORPUS_CACHE" not in os.environ:
-        monkeypatch.setenv("CONCORDANCE_CORPUS_CACHE", "0")
-    yield
+def _judged_path(path, dir_fd):
+    """The path an operation names, as the OS resolves it: against dir_fd when one was given (shutil.rmtree
+    on Linux removes `data` as os.rmdir('data', dir_fd=<its parent>), which the cwd must not decide), else
+    against the cwd. None when it cannot be known: a relative path through a descriptor whose directory
+    this platform cannot name. Such a write is not judged (it would otherwise refuse every fd-based
+    rmtree), so on a platform without /proc a write through a dir_fd into data/ escapes this hook."""
+    if not isinstance(path, (str, bytes, os.PathLike)):
+        return None                                   # a descriptor (os.truncate(fd)): no path to judge
+    p = os.fsdecode(path)
+    if not isinstance(dir_fd, int) or dir_fd < 0 or os.path.isabs(p):
+        return p
+    base = _fd_dir(dir_fd)
+    return None if base is None else os.path.join(base, p)
 
 
-@pytest.fixture(autouse=True)
-def _reset_expand_state():
-    """expand() keeps a process-wide result cache + a global outbound-acquire budget (the F2
-    protection against a /search-miss spray driving uncached archive fetches). Both are module-level,
-    so clear them before EACH test — otherwise one test's cached 'Rigveda' outcome, or its budget
-    increments, leak into the next: exactly the global-cache-race trap this suite guards against."""
-    try:
-        from concordance import expand
-        expand._reset_state()
-    except Exception:  # noqa: BLE001 — the reset is a convenience, never a reason a test cannot run
-        pass
-    yield
+def _refuse_writes_into_checkout_data(event: str, args) -> None:
+    for path, dir_fd in _paths_written(event, args):
+        p = _judged_path(path, dir_fd)
+        if p is not None and ("data" in p or not os.path.isabs(p)):   # cheap first: names data/, or relative
+            if in_checkout_data(p):
+                _refuse(f"a test tried to write ({event})", p)
 
 
-@pytest.fixture
-def corpus_left_as_found():
-    """For tests that REPLACE the corpus singleton with a small fixture of their own.
+def _install_store_guards() -> None:
+    src = str(ROOT / "src")
+    if src not in sys.path:
+        sys.path.insert(0, src)
+    from concordance_core import cas, ledger, telemetry
+    _guard_resolver(cas, "_cas_dir", Path("data") / "cas", "the CAS store")
+    _guard_resolver(ledger, "_default_ledger_dir", Path("data") / "ledger", "the ledger")
+    _guard_resolver(telemetry, "_path", Path("data") / "activity.jsonl", "the activity log")
+    sys.addaudithook(_refuse_writes_into_checkout_data)
 
-    Five files assign `corpus._DEFAULT = corpus.Corpus({...})` directly, which is a reasonable way
-    to test against a known tiny graph. AUDITED 2026-08-03, and most of them are already correct:
 
-      * test_graph.py, test_privacy.py -- pytest's `teardown_function` hook, which runs after
-        every test in the module including on failure. Robust. Left alone.
-      * test_corpus_freeze.py, test_wants.py -- restore explicitly. Left alone.
-      * test_library.py -- cleans up in a `test_cleanup()` that asserts nothing and relies on
-        being defined last. It works today because pytest runs a file in definition order, and it
-        breaks silently the day someone appends a test below it.
+_install_store_guards()
 
-    A first pass of this audit grepped for `yield|finally|monkeypatch`, saw none of those in
-    test_graph/test_privacy, and concluded all three "never put the singleton back". That was
-    wrong -- the grep did not know about teardown_function -- and it was written into this
-    docstring before being checked. Recorded here because a false accusation in a comment outlives
-    the person who made it.
 
-    Ask for this fixture and the restore is automatic, with no ordering assumption.
-    """
-    from concordance import corpus, graph
-    prior_corpus = corpus._DEFAULT
-    prior_graph = getattr(graph, "_GRAPH", None)
-    try:
-        yield
-    finally:
-        corpus._DEFAULT = prior_corpus
-        graph._GRAPH = prior_graph
+# ── 4. the clock ticks ────────────────────────────────────────────────────────────────
+TICKS_FROM = 1796411251                # 2026-12-04T19:07:31Z
+HOST_CLOCK = None                      # what clock.py reads outside the suite, kept so a test can say what it is
+
+
+def _install_ticking_clock() -> None:
+    global HOST_CLOCK
+    from concordance_core import clock
+    HOST_CLOCK = clock._read
+    ticks = itertools.count(TICKS_FROM)
+    clock._read = lambda: float(next(ticks))
+
+
+_install_ticking_clock()
+
+
+# ── 5. the heavy libraries are loaded before the first test ─────────────────────────────────────────────
+HEAVY_BEFORE_ANY_TEST: tuple = ()     # the heavy libraries loaded when this file was done, before any test
+
+
+def _warm_heavy_libraries() -> None:
+    global HEAVY_BEFORE_ANY_TEST
+    from concordance_core import derivation
+    derivation.warm()
+    HEAVY_BEFORE_ANY_TEST = tuple(lib for lib in derivation._HEAVY_LIBS if lib in sys.modules)
+
+
+_warm_heavy_libraries()
+
+
+def pytest_unconfigure(config):
+    shutil.rmtree(STORE_TMP, ignore_errors=True)

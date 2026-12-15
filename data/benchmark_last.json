@@ -1,15 +1,15 @@
 {
- "version": "2.2.0",
- "total": 1796,
- "correct": 1796,
+ "version": "2.11.0",
+ "total": 1906,
+ "correct": 1906,
  "false_positives": 0,
  "false_negatives": 0,
  "bands": {
-  "attempted": 2949,
-  "with_band": 1433,
-  "counterexamples_with_band": 414,
-  "counterexamples": 954
+  "attempted": 3061,
+  "with_band": 1502,
+  "counterexamples_with_band": 444,
+  "counterexamples": 1012
  },
- "recorded_at": "2026-10-28",
+ "recorded_at": "2026-12-15",
  "means": "tools/benchmark.py --record; capabilities.trust() turns these counts into a Beta posterior"
 }

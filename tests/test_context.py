@@ -8,7 +8,7 @@ floor of the context process.
 """
 import pytest
 
-from concordance import context
+from concordance_core import context
 
 # A corpus of real, messy claims-with-context — the kind of text that actually flows through the loop.
 MESSY = [
@@ -76,7 +76,7 @@ def test_holds_never_carry_more_than_the_distinct_spans():
 
 
 # ── Step 2a — the PII discriminator over the floor substrate (round-trip still closes; no leak) ─────
-from concordance import redact  # noqa: E402
+from concordance_core import redact  # noqa: E402
 
 
 @pytest.mark.parametrize("text", MESSY)

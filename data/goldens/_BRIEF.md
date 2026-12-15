@@ -2,7 +2,7 @@ You are writing per-check golden test cases for a deterministic verification eng
 
 Repo: /home/claude/concordance-3 (run everything with `cd /home/claude/concordance-3 && PYTHONPATH=src python3 ...`).
 Your assignment file is data/goldens/_assignment_<N>.json: {module: [check names]}. For EACH module in it:
-1. Read src/concordance/verifiers/<module>.py — the module docstring documents the packet key and shape;
+1. Read src/concordance_core/verifiers/<module>.py — the module docstring documents the packet key and shape;
    each `def verify_<check>(spec)` reads fields with spec.get("...") / spec["..."]; `run(packet)` (or the `_RULES`
    table) shows which fields TRIGGER the check. Some checks take a sub-dict (e.g. spec["hardy_weinberg"]).
 2. Write data/goldens/<module>.json exactly in this format:
@@ -17,7 +17,7 @@ Your assignment file is data/goldens/_assignment_<N>.json: {module: [check names
      different keys, make two json files: <module>.json and <module>_2.json (same "domain").
 3. VERIFY each case yourself before finishing:
    PYTHONPATH=src python3 -c "
-   import json; from concordance.derivation import verify_derivation as vd
+   import json; from concordance_core.derivation import verify_derivation as vd
    g=json.load(open('data/goldens/<module>.json'))
    for c in g['cases']:
        for lab in ('true','false'):

@@ -1,8 +1,8 @@
-"""Import closure of the concordance package from a set of entry modules.
+"""Import closure of the concordance_core package from a set of entry modules.
 
-    PYTHONPATH=src python tools/closure.py derivation audit receipts [--lazy] [--src src/concordance]
+    PYTHONPATH=src python tools/closure.py derivation audit receipts [--lazy] [--src src/concordance_core]
 
-Walks `from . import x`, `from .x import y`, `from .pkg.x import y`, `import concordance.x` in each module
+Walks `from . import x`, `from .x import y`, `from .pkg.x import y`, `import concordance_core.x` in each module
 (module-level only by default; --lazy also follows imports inside functions). Prints the sorted closure
 with one line per module: name, lines, and which module first pulled it in. Exit code 0.
 """
@@ -35,19 +35,19 @@ def _imports(path, lazy):
                 base = n.module or ""
                 for a in n.names:
                     found.append((n.level, base, a.name))
-            elif n.module and n.module.startswith("concordance"):
+            elif n.module and n.module.split(".")[0] == "concordance_core":
                 for a in n.names:
                     found.append((0, n.module, a.name))
         elif isinstance(n, ast.Import):
             for a in n.names:
-                if a.name.startswith("concordance"):
+                if a.name.split(".")[0] == "concordance_core":
                     found.append((0, a.name, None))
     return found
 
 
 def _resolve(cur, level, base, name, mods):
     if level == 0:
-        parts = base.split(".")[1:]  # strip 'concordance'
+        parts = base.split(".")[1:]  # strip 'concordance_core'
         cand = ".".join(parts + ([name] if name else []))
         for c in (cand, ".".join(parts)):
             if c in mods:
@@ -85,7 +85,7 @@ def closure(entries, src, lazy=False):
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     lazy = "--lazy" in sys.argv
-    src = "src/concordance"
+    src = "src/concordance_core"
     for i, a in enumerate(sys.argv):
         if a == "--src":
             src = sys.argv[i + 1]

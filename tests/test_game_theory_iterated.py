@@ -3,7 +3,7 @@ true opponents … it can expand and contract"). game_theory.iterated = Axelrod'
 game_theory.population = a share of reciprocators among defectors, moving by replicator direction."""
 import math
 
-from concordance.verifiers import run_for_domain, game_theory as G
+from concordance_core.verifiers import run_for_domain, game_theory as G
 
 PD = {"pd_T": 5, "pd_R": 3, "pd_P": 1, "pd_S": 0}
 

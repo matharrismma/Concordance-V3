@@ -1,7 +1,7 @@
 """Unit-pin the soil_science verifier (A2, 2026-10-06). Blueberries suit acidic soil (pH 4.5); a
 40/40/20 sand/silt/clay mix classifies as loam. Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import soil_science as SS
+from concordance_core.verifiers import soil_science as SS
 
 
 def test_ph_suitability():

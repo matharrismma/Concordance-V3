@@ -17,9 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 import json  # noqa: E402
 
-from concordance import signing, transparency  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
-from concordance.mcp import server as _server  # noqa: E402
+from concordance_core import signing, transparency  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+from concordance_core.mcp import server as _server  # noqa: E402
 
 _GOLDENS = Path(__file__).resolve().parent.parent / "data" / "domain_goldens.json"
 

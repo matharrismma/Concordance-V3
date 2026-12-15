@@ -4,8 +4,8 @@ alpha built the atom; phonons are the atom LATTICE in motion. Each relation is c
 physics, computed from the attested constants: the energy quantum E=hbar*omega, the Debye cutoff
 temperature, the Bose-Einstein occupation, the acoustic sound speed, and the Dulong-Petit ceiling 3R.
 CONFIRMED for the right number, MISMATCH for the wrong one — never a guess."""
-from concordance.verifiers import condensed_matter as CM
-from concordance import verifiers as V
+from concordance_core.verifiers import condensed_matter as CM
+from concordance_core import verifiers as V
 
 
 def test_phonon_is_a_registered_domain_routing_to_condensed_matter():

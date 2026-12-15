@@ -7,9 +7,12 @@ For AI agents (MCP server, HTTP API, Python package) and for the people who have
 those agents produce.
 
 ```bash
-pip install "concordance[math,scribe]"      # stdlib core; sympy/numpy are optional extras
-python -m concordance serve                 # http://127.0.0.1:8000  (MCP at /mcp)
+pip install "concordance-core[math,scribe,time] @ git+https://github.com/matharrismma/Concordance-V3"
+python -m concordance_core serve                 # http://127.0.0.1:8000  (MCP at /mcp)
 ```
+
+Install it from here: it is not on PyPI yet, and the package named `concordance` there is someone else's. The core is the standard
+library alone; the extras bring sympy, numpy and tzdata. Python 3.10 or later.
 
 ## One call
 
@@ -21,8 +24,8 @@ curl -s localhost:8000/verify -d '{"steps":[{"id":"m","domain":"real_estate","sp
 ```json
 {"verdict": "HOLDS",
  "trail": [{"id": "m", "domain": "real_estate", "status": "CONFIRMED",
-            "detail": "real_estate.monthly_mortgage: M = $75917.93/mo (matches claim)"}],
- "seal": {"content_hash": "1decac18e01c…", "cite_url": "/s/1decac18e01c…", "ledgered": true}}
+            "detail": "real_estate.monthly_mortgage: monthly_payment = 75,917.93 $/mo; claim inside [75,842.01, 75,993.84]"}],
+ "seal": {"content_hash": "aa60b71f0845…", "cite_url": "/s/aa60b71f0845…", "ledgered": true}}
 ```
 
 `GET /s/<hash>` returns the sealed record; SHA-256 of its canonical JSON reproduces the hash.
@@ -31,13 +34,15 @@ curl -s localhost:8000/verify -d '{"steps":[{"id":"m","domain":"real_estate","sp
 ## MCP
 
 ```json
-{"mcpServers": {"concordance": {"command": "python", "args": ["-m", "concordance", "mcp"]}}}
+{"mcpServers": {"concordance": {"command": "python", "args": ["-m", "concordance_core", "mcp"]}}}
 ```
 
 Eight tools: `verify` · `discern` · `find_verifier` · `seal_fetch` · `audit` · `scribe` · `capabilities` ·
 `ledger_verify`. Start with `find_verifier("monthly mortgage payment")` — it returns the domain and the
 **JSON schema of its packet** — then `verify(steps=[…])`. A misnamed field returns `SCHEMA_ERROR` naming
-the field and its nearest valid name, never a silent "not applicable".
+the field and its nearest valid name, never a silent "not applicable". The reply also names the shared law
+each check computes by, the unit each field reads and each output hands on, and under `by_law` every check
+in any domain that computes by the same law: `find_verifier("log scale")` lists them across domains.
 
 ## Read the verdict exactly
 
@@ -49,22 +54,17 @@ counterexample is the strongest thing a receipt can hold; a survival is only the
 response carries `read` (one sentence saying what the verdict is *not*) and `refutations`
 (`attempted / survived / counterexamples / not_applicable`, with every band); both are sealed into the record.
 
-A HOLDS also carries `trust`: the Bayesian discount on a survival, from the recorded benchmark counts —
-Beta(1+FP, 1+n−FP) on the false-pass rate (today: 1,796 cases, 0 FP → mean 0.06%, 95% upper 0.17%). A
-survival updates belief; a counterexample sets it to zero; `trust` is the prior on survival itself, from
-counts rather than confidence.
-
-HOLDS is not binary either. Every band carries `used` — the share of its tolerance the claim spent — and the
-derivation returns a `trace`: the chain shot like an OTDR, one event per step with its depth, its loss, and
-whether it reflected (a counterexample) or went dark. `trace.budget` names the tightest step; a chain that
-clears at 98% of its allowance is one you redo before you build on it.
+A HOLDS is not binary: every band carries `used`, the share of its tolerance the claim spent, and
+`trace.budget` names the tightest step of a chain. It also carries `trust`, the discount the benchmark's counts put
+on a survival (95% upper bound on a false pass: 0.16%). `docs/READING_A_VERDICT.md` covers both, with rounding at
+the edge of a band, the time a reply is stamped with, and how plain text is read.
 
 | verdict | meaning |
 |---|---|
 | `HOLDS` | survived every attempted refutation — shown **not false** by these checks, silent on anything they did not test |
 | `BROKEN` | a counterexample: the recomputed value, the band, and how far outside it the claim fell — the only verdict that is a finding about the claim |
-| `PARTIAL` | the checked fragment held; `coverage.unchecked_text` names material text that was **not** checked |
-| `INCOMPLETE` | no verifier applied; says nothing about truth |
+| `PARTIAL` | what was checked held, and something was **not** checked. For a plain claim `coverage.unchecked_text` names the text left. For a worked chain `partial_at` names the step and its `coverage` the lines or steps left; that verdict is sealed as held (`QUARANTINE`), not passed, and is not ledgered |
+| `INCOMPLETE` | no verifier applied, or the packet makes a claim no check read (the reason names it); says nothing about truth |
 | `SCHEMA_ERROR` | the packet does not match the domain's schema; `problems[].field` says what to fix |
 | `SYSTEM_ERROR` | our verifier failed; never relay this as a refutation |
 
@@ -73,20 +73,23 @@ compound sentences report the unchecked clause. Prefer packets.
 
 ## What it checks, and what it does not
 
-`capabilities` reports the live counts (today: 78 verifier modules, ~390 named checks — finance, public
+`capabilities` reports the live counts (today: 78 verifier modules, 424 named checks — finance, public
 finance, physics, chemistry, statistics, units, medicine arithmetic, number theory, …). The benchmark
-(`python tools/benchmark.py`) is 216 labelled cases across every domain, **0 false positives**, re-run on
-every push; `tools/mutate.py` measures whether the gate is load-bearing (current score is in `MEASURED.md`
-— it is not 100%, and the number is published rather than hidden).
+(`python tools/benchmark.py`) is 1,906 labelled cases across every domain, **0 false positives and 0 false
+negatives**, re-run on every push (`docs/BENCHMARK.md`); `tools/mutate.py` measures whether the gate is
+load-bearing (current score is in `MEASURED.md` — it is not 100%, and the number is published rather than hidden).
 
-It checks arithmetic and formula application. It does **not** judge whether a correct dose is safe, a
-correct abatement is lawful, or a correct payment is affordable; those caveats ride in the receipt headline.
+A plain claim (`{"claim": "12 * 300 * 7 = 420 * 60"}`) is read by a small grammar: an arithmetic
+expression on each side of the verb, each side read whole and both sent to the one equality check. Where a side
+goes on with something the grammar does not read (a power, a percent, a letter, a product written without a
+sign), nothing is taken and the claim gets no verdict; it is never judged on the piece that was read. Send
+those as a packet (`"mode": "equality"`, with `expr_a` and `expr_b`).
 
 ## Documents — receipts that stand on receipts
 
-A document is a derivation whose steps may **bind** their inputs to earlier steps' outputs, sealed as one
-root over every step's packet hash, status and dependencies (plus any parent seals — an earlier version, a
-scribe pass):
+A document is a derivation whose steps may **bind** their inputs to other steps' outputs, wherever those steps
+are listed, sealed as one root over every step's packet hash, status and dependencies (plus any parent seals — an
+earlier version, a scribe pass):
 
 ```bash
 curl -s localhost:8000/verify -d '{"document":{"title":"memo","steps":[
@@ -99,6 +102,10 @@ Change the gross-up and the par step breaks; the steps that rested on it refuse 
 stale HOLDS; the root changes. `GET /s/<root>?html=1` shows the tree and re-checks the whole chain from
 edited inputs. One hash covers the memo — the chain, not the number.
 
+A bound number keeps its unit: wire kWh into a field that reads Wh and the step gets no verdict, the reply asks
+which was meant. A step that lacks a fact gets no verdict either; the reply's `asks` names the fact, the step and an
+example to send. `docs/READING_A_VERDICT.md` has the rules for both, and for binding an expression.
+
 ## Context is stripped, checked, and put back
 
 Every entry point runs the same loop. **In:** personal details in free text (claim text, step labels, document title
@@ -109,9 +116,9 @@ walked and the originals put back by lookup — never regenerated — everywhere
 `context` says exactly what travelled, how many placeholders were held, and where they were reapplied.
 The scribe's writers only ever see the skeleton; `drafts_revealed` is the user's copy.
 
-## Receipts anyone can check — signed and publicly logged
+## Receipts anyone can check, and an operator can sign
 
-With an issuer key configured (`python -m concordance keygen`), every record served at `/s/<hash>` carries,
+With an issuer key configured (`python -m concordance_core keygen`), every record served at `/s/<hash>` carries,
 beside it and never inside the hashed bytes, a **COSE_Sign1 statement** (Ed25519) over the record and — with
 `CONCORDANCE_PUBLISH=1` — a **Rekor transparency-log entry** holding that statement, the signature and the
 public key, with its Merkle inclusion proof. A stranger checks all of it with one file and two pip packages:
@@ -130,11 +137,12 @@ one digit and HASH fails; swap the key and SIGNATURE fails. Without an issuer ke
 ## scribe — many writers, one datum
 
 ```python
-from concordance import scribe
+from concordance_core import scribe
 report = scribe.score_pass(drafts, packets)      # drafts: [{writer, claims:[{id, value}]}]
 report["spectrum"]["top_axis"]                   # which claims the writers disagree on
 report["broken"]                                 # which claims the ENGINE broke, per writer
 report["status"]                                 # CONVERGED | OPEN | UNDERDETERMINED (never averaged)
+report["no_packet"]                              # claims with no recompute: they keep the pass OPEN
 ```
 
 Measured 2026-10-20: five LLM writers agreed to 5–6 significant figures on a bond memo; the recompute still
@@ -153,16 +161,22 @@ mydomain = "mypkg.mydomain"` exposing `run(packet) -> list[VerifierResult]`. Sch
 your code (`tools/schema_gen.py --check`); the benchmark requires a labelled true/false pair per domain
 (`data/domain_goldens.json`, `tools/benchmark.py --check`).
 
+Hand over a library. How a word sounds, where it came from and what Strong's lexicon says of a number are looked up, not
+computed, and the core ships no such text: those checks decline until a host gives them one.
+
+```python
+from concordance_core import library
+library.use(mine)      # an object with pronunciations(word), etymologies(word) and strongs(number)
+```
+
+`src/concordance_core/library.py` says what each returns. With one in use those claims get verdicts, each naming the
+source, and nothing is memoised, since the library is in neither the packet nor the code.
+
 ## Gates (CI runs all of them)
 
 ```
-PYTHONPATH=src pytest -q                      # suite
-PYTHONPATH=src python tools/benchmark.py      # 0 false positives, every domain
-PYTHONPATH=src python tools/benchmark.py --check
-PYTHONPATH=src python tools/schema_gen.py --check
-PYTHONPATH=src python tools/vocab_gate.py
-PYTHONPATH=src python tools/closure.py <entrypoints> --lazy   # must be ⊆ CORE_MODULES.txt
+pip install -e ".[math,scribe,signing,time,dev]"
+python tools/check.py      # every gate, in CI's order: suite, benchmark, schemas, vocabulary, unreached checks, closure, lint
 ```
 
-MIT. Receipts are self-signed in this release; publishing seals to a transparency log
-(Sigstore/Rekor, SCITT) is the next milestone.
+MIT.

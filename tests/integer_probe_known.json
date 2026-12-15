@@ -1,0 +1,4 @@
+{
+ "about": "Run 2026-11-11-exact-integers, THE PROBE (tools/integer_probe.py): every finding it makes, keyed by check, leaf, variant and site, with how (direct: the call received the injected value itself; derived: the site had no lossy call in the clean read of the same check) and the variant's verdict beside it. Measured at the base, main d5003f5 (step measure); tests/test_integer_probe.py requires the probe's findings to equal this list. It may only shrink: each fix step removes exactly the entries of the files it fixes, never adds one.",
+ "findings": []
+}

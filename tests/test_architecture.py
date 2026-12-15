@@ -1,7 +1,7 @@
 """Unit-pin the architecture verifier (A2, 2026-10-06). Floor area ratio = floor area / lot area
 (2000/1000 = 2.0). Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import architecture as AC
+from concordance_core.verifiers import architecture as AC
 
 
 def test_floor_area_ratio():

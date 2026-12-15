@@ -17,7 +17,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from concordance import cas, ledger, transparency as T  # noqa: E402
+from concordance_core import cas, ledger, transparency as T  # noqa: E402
 
 
 def candidates(all_ledger: bool, explicit: list[str]) -> list[str]:

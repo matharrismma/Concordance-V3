@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import math
 
-from concordance.verifiers import approximation as A
-from concordance.verifiers.base import VerifierResult
+from concordance_core.verifiers import approximation as A
+from concordance_core.verifiers.base import VerifierResult
 
 
 def _v(spec) -> VerifierResult:
@@ -61,7 +61,7 @@ def test_domain_guards_and_missing_inputs():
 
 
 def test_it_routes_through_verify_derivation_and_is_not_applicable_elsewhere():
-    from concordance.derivation import verify_derivation as V
+    from concordance_core.derivation import verify_derivation as V
     r = V([{"id": "s", "domain": "approximation", "spec": {"APPROX_VERIFY": {"func": "sqrt", "anchor": 25, "target": 26}}}])
     assert r["verdict"] == "HOLDS"
     # a packet with no APPROX_VERIFY artifact is NOT_APPLICABLE, never a false HOLDS

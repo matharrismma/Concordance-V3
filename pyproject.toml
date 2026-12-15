@@ -1,19 +1,19 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "concordance"
-version = "3.0.0a1"
+name = "concordance-core"
+version = "3.0.0a2"
 description = "Receipts for numbers: deterministic verification of AI (and human) arithmetic with a re-checkable, content-addressed seal. MCP server + HTTP API."
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 readme = "README.md"
 authors = [{ name = "Matt Harris" }]
 keywords = ["verification", "receipts", "provenance", "attestation", "cose", "scitt", "in-toto", "rekor", "mcp", "deterministic", "llm"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
@@ -39,7 +39,7 @@ Changelog = "https://github.com/matharrismma/Concordance-V3/blob/main/CHANGELOG.
 Documentation = "https://github.com/matharrismma/Concordance-V3/blob/main/docs/RECEIPT_SPEC.md"
 
 [project.scripts]
-concordance = "concordance.__main__:main"
+concordance = "concordance_core.__main__:main"
 
 [project.entry-points."concordance.verifiers"]
 # third-party verifier packs register here: domain = "package.module" exposing run(packet)
@@ -49,13 +49,14 @@ math = ["sympy", "scipy", "numpy"]
 signing = ["cryptography", "cbor2"]   # Ed25519 seals, COSE_Sign1 statements, Rekor publication (optional, lazy)
 scribe = ["numpy"]              # the multi-writer disagreement locator (SVD)
 schema = ["jsonschema"]         # full packet validation; without it, the sovereign structural fallback runs
+time = ["tzdata==2026.6"]       # IANA tz database 2026f, PINNED: every machine reads the same release (calendar_time)
 dev = ["pytest>=8", "coverage>=7", "ruff>=0.5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-concordance = ["schemas/*.json"]
+concordance_core = ["schemas/*.json", "data/*.14c"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -63,17 +64,13 @@ markers = ["slow: heavy numeric checks (Riemann); run with -m slow in the nightl
 addopts = "-m 'not slow'"
 
 [tool.coverage.run]
-source = ["src/concordance"]
+source = ["src/concordance_core"]
 branch = true
 
 [tool.ruff]
-# The CI lint gate (`ruff check src tools tests`, .github/workflows/ci.yml). It fails ONLY on
-# what is unambiguously broken — never on style. `select` replaces ruff's default rule set
-# wholesale, so everything not listed here is ignored.
+# The CI lint gate (`ruff check src tools tests`, .github/workflows/ci.yml): what is broken or dead, never style.
 #   E9  syntax errors / unreadable files
-#   F63 misuse: `is` with a literal, comparing to a constant, assert on a tuple
-#   F7  misplaced statements: break/continue outside a loop, return/yield outside a function
-#   F82 undefined names
+#   F   pyflakes: undefined names, unused imports and variables, misplaced statements, misused comparisons
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+select = ["E9", "F"]
 ignore = []

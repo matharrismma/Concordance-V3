@@ -19,9 +19,9 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 ## Non-negotiables (CI enforces most of them)
 
 - **Lean core.** The lazy import closure from the 8 tools must stay ⊆ `CORE_MODULES.txt` (`tools/closure.py`;
-  the CI job diffs it). Adding a module means adding it to the entrypoints line in `.github/workflows/ci.yml`
-  *and* regenerating `CORE_MODULES.txt` — and being able to say why it belongs in the core rather than in the
-  .org application. Target ≤ 40 top-level modules; currently 34 (incl. __init__ and __main__).
+  the closure gate in `tools/check.py` diffs it). Adding a module means adding it to `ENTRYPOINTS` in
+  `tools/check.py` *and* regenerating `CORE_MODULES.txt` — and being able to say why it belongs in the core rather than in the
+  .org application. Target ≤ 40 top-level modules; currently 39 (`src/concordance_core/*.py`, incl. __init__ and __main__).
 - **Eight tools.** `tool_registry.py` is the single source of truth. Anything else is an application's
   business and registers on its own server in front of this one. Do not add a ninth.
 - **One canonical form, one hash.** `validate.canonical_json_bytes` is the only serialisation that is hashed.
@@ -32,7 +32,9 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 - **A measurement is never served from the bucket.** `bucket.py` memoises verdicts for production; the suite
   (conftest), the benchmark, the coverage gate and the mutation tool all run with `CONCORDANCE_MEMO=0`. A gate
   that reads a memo measures nothing — the coverage gate dropped to 2/443 the first time this was forgotten.
-- **Benchmark 0 false positives.** `tools/benchmark.py --check` (1,796 cases, four tiers). A verifier change
+- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,906 cases, four tiers) fails on any
+  false positive or false negative; `--check` verifies that every registered domain has a golden pair;
+  `tools/check.py` runs both. A verifier change
   that drops a case must be explained in `MEASURED.md`, not deleted from the data.
 - **Coverage gate.** `tools/unreached.py`: every `verify_*` function either executes under the benchmark or
   has a stated reason in its `ALLOWED` table. Zero unexplained gaps.
@@ -42,25 +44,26 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
   Say what the thing is.
 - **Suite ≤ 60 s.** Anything slower goes behind `-m slow` (runs nightly).
 - **No new deps in the core.** stdlib HTTP. Optional extras are `math`, `signing` (cryptography + cbor2),
-  `scribe` (numpy), `schema`. Import them lazily inside the function that needs them.
+  `scribe` (numpy), `schema`, `time` (tzdata, pinned: one tz release on every machine). Import them lazily inside the function that needs them.
 - **Measure, then claim.** Every number in `README.md` or `MEASURED.md` comes from a tool in `tools/`. If you
   can't measure it, don't write it. Publish the negative result too (the mutation score is not 100% and says so).
 
 ## Layout
 
 ```
-src/concordance/
+src/concordance_core/
   derivation.py   steps → trail; `bind`/`uses` chain outputs into inputs
   verifiers/      one module per domain; ARTIFACT_KEY packets; plugins via entry-point group concordance.verifiers
   schema.py       AST-derived packet schemas; validate_steps
-  receipts.py cas.py ledger.py signing.py   seal, store, chain, keys
+  receipts.py cas.py ledger.py signing.py   seal, store, chain, keys; the trace beside a seal (receipts.py)
+  library.py      what a check has to look up (sounds, origins, Strong's), asked of the host that runs the engine
   bucket.py       the smallest bucket: verdict memo keyed by (spec_hash, domain, engine, verifier fingerprint)
   transparency.py COSE_Sign1 statements, Rekor rekord publication, attest sidecars (docs/RECEIPT_SPEC.md)
   compose.py      documents: trees of sealed steps, one root
   audit.py slotfill.py text.py discern.py    plain-text → packets, with honest coverage
   scribe/         claim matrix, SVD disagreement axis, recompute verdicts
   mcp/server.py http_api.py tool_registry.py capabilities.py
-tools/            every gate and generator; `tools/check.py` runs them all
+tools/            every gate and generator; `tools/check.py` holds the one list of gates (CI's gates job calls it)
 tests/            pytest; tests/SKIPPED_FROM_V2.txt lists what was deliberately left behind
 docs/             SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE (generated), verify_receipt.py (no concordance import — keep it that way), plans/
 deploy/           systemd unit (:8020), Caddy snippet, install.sh with gates and rollback
@@ -69,11 +72,12 @@ deploy/           systemd unit (:8020), Caddy snippet, install.sh with gates and
 ## Daily loop
 
 ```bash
-pip install -e ".[math,scribe,signing,dev]"
+pip install -e ".[math,scribe,signing,time,dev]"
 PYTHONPATH=src python -m pytest -q                       # ≤ 60 s, must be green
-PYTHONPATH=src python tools/check.py                     # all gates: closure, benchmark, schemas, unreached, vocab
+python tools/check.py                                    # every gate, the list CI runs: manifest, suite, benchmark
+                                                         # (plain, --check, --json), schemas, vocab, unreached, closure, ruff
 PYTHONPATH=src python tools/architecture_gen.py          # after any module change (docs/ARCHITECTURE.md)
-PYTHONPATH=src python -m concordance serve --port 8000   # then curl /verify, open /s/<hash>?html=1
+PYTHONPATH=src python -m concordance_core serve --port 8000   # then curl /verify, open /s/<hash>?html=1
 ```
 
 Adding a verifier: write `verifiers/<domain>.py` with one `*_VERIFY` artifact key and `verify_*` functions
@@ -95,13 +99,14 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
 - Prefer deleting a second way of doing something over documenting both.
 - Commit messages: what changed and what was measured. End with the attribution lines the session provides.
 - Owner-only steps (never attempt): GitHub Release, PyPI upload, running `deploy/install.sh` on the box, the
-  Caddy route, `python -m concordance keygen` into the production `.env`.
+  Caddy route, `python -m concordance_core keygen` into the production `.env`.
 
 ## State (keep this section current)
 
-- v3.0.0a0 tagged. CI green. 790 tests. Benchmark v2.2.0: 1,796 / 0 FP. Closure 54 modules.
+- v3.0.0a2 tagged 2026-12-07 (a GitHub pre-release, on the owner's yes). CI green. 15,342 tests collected (68 behind `-m slow`).
+  Benchmark v2.11.0: 1,906 / 0 FP / 0 FN. Closure 61 modules.
 - Inverted reading landed: band()/bound(), refutations manifest, counterexamples, scribe narrow_way. Band
-  coverage 50.6% of attempted refutations (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
+  coverage 49.1% of attempted refutations (1,502 of 3,061) (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
 - Transparency layer live-proven against the public Rekor log (index 3428399704); production has no issuer
   key yet, so its receipts say "self-attested".
 - Next per PRODUCT_PLAN M1/M2: listings (PyPI, MCP registries), scribe benchmark with non-Claude writers,

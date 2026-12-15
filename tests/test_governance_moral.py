@@ -3,8 +3,8 @@ was purely structural — a well-typed DECISION_PACKET whose way_path DESCRIBES 
 non-negotiable in the decision's own plan REJECTS at the RED gate, a FLOOR 'error' at the FLOOR gate,
 a FLOOR 'warn' rides along; a negated mention ("we will NOT deceive") does not fire. Pure (skip schema,
 no verifiers)."""
-from concordance import engine
-from concordance.config import EngineConfig
+from concordance_core import engine
+from concordance_core.config import EngineConfig
 
 _CFG = EngineConfig(run_verifiers=False, skip_schema_validation=True)
 

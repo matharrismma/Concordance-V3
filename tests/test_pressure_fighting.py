@@ -3,7 +3,7 @@ grammar (data/pfs_grammar.json); a valid observation needs his position fixtures
 HONEST boundary: card validation is the next link and is NOT half-checked (NA), and a malformed
 observation is rejected rather than waved through."""
 from __future__ import annotations
-from concordance.verifiers import pressure_fighting as PF
+from concordance_core.verifiers import pressure_fighting as PF
 
 
 def test_card_is_not_half_checked():

@@ -1,7 +1,7 @@
 """Unit-pin the nutrition verifier (A2, 2026-10-06). Macronutrient calories: 4/4/9 kcal per gram of
 carb/protein/fat; 10 g each = 40+40+90 = 170 kcal. Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import nutrition as NU
+from concordance_core.verifiers import nutrition as NU
 
 
 def test_macronutrient_calories():

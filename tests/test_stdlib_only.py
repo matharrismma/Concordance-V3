@@ -35,7 +35,7 @@ def no_math_extra(monkeypatch):
     re-import under the block so their lazy loaders re-run. monkeypatch restores everything after."""
     for name in list(sys.modules):
         top = name.split(".")[0]
-        if top in BLOCK or name == "concordance" or name.startswith("concordance.verifiers"):
+        if top in BLOCK or name == "concordance_core" or name.startswith("concordance_core.verifiers"):
             monkeypatch.delitem(sys.modules, name, raising=False)
     real_import = builtins.__import__
 
@@ -49,17 +49,17 @@ def no_math_extra(monkeypatch):
 
 
 def _run(mod, key, spec):
-    m = importlib.import_module(f"concordance.verifiers.{mod}")
+    m = importlib.import_module(f"concordance_core.verifiers.{mod}")
     return m.run({key: spec})
 
 
 def test_every_verifier_module_imports_without_the_math_extra(no_math_extra):
-    import concordance.verifiers as pkg
+    import concordance_core.verifiers as pkg
     folder = Path(pkg.__file__).resolve().parent
     for f in sorted(folder.glob("*.py")):
         if f.name == "__init__.py":
             continue
-        importlib.import_module(f"concordance.verifiers.{f.stem}")  # must not raise
+        importlib.import_module(f"concordance_core.verifiers.{f.stem}")  # must not raise
 
 
 def test_formal_logic_runs_stdlib_only(no_math_extra):

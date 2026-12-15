@@ -7,7 +7,7 @@ Confirms the arithmetic, a mismatch is caught, and a missing field is NOT_APPLIC
 """
 from __future__ import annotations
 
-from concordance.verifiers import finance as F
+from concordance_core.verifiers import finance as F
 
 
 def test_accounting_identity():

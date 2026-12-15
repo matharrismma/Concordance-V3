@@ -9,7 +9,6 @@ chain). Runnable with pytest OR directly.
 """
 from __future__ import annotations
 
-import json
 import os
 import sys
 import tempfile
@@ -24,9 +23,9 @@ def _isolate():
     return d
 
 
-from concordance import cas, ledger, validate  # noqa: E402
-from concordance.packet import GateResult  # noqa: E402
-from concordance.record import Anchor, WitnessRecord  # noqa: E402
+from concordance_core import cas, ledger, validate  # noqa: E402
+from concordance_core.packet import GateResult  # noqa: E402
+from concordance_core.record import Anchor, WitnessRecord  # noqa: E402
 
 GREEK_HEBREW = "ἀγάπη / חֶסֶד"  # agape / chesed — the witness surface in the raw
 

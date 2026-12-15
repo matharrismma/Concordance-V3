@@ -7,7 +7,7 @@ A wrong claim is caught; a missing field is NOT_APPLICABLE (never a false pass).
 """
 from __future__ import annotations
 
-from concordance.verifiers import medicine as M
+from concordance_core.verifiers import medicine as M
 
 
 def test_bmi():
@@ -46,7 +46,7 @@ def test_egfr_cockcroft():
 
 def test_bp_stage_2_is_either_reading_over_threshold():
     """AHA 2017: 150/85 is stage 2 (systolic ≥ 140), not stage 1. Regression for the `or`→`and` fix."""
-    from concordance.verifiers import medicine as M
+    from concordance_core.verifiers import medicine as M
     assert M._bp_class(150, 85) == "hypertension_stage_2"
     assert M._bp_class(135, 85) == "hypertension_stage_1"
     assert M._bp_class(125, 95) == "hypertension_stage_2"

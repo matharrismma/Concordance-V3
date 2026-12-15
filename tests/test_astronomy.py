@@ -4,7 +4,7 @@ Kepler's third law a^3 = P^2 (a=1 AU, P=1 yr -> consistent); parallax distance d
 """
 from __future__ import annotations
 
-from concordance.verifiers import astronomy as AS
+from concordance_core.verifiers import astronomy as AS
 
 
 def test_kepler_third_law():

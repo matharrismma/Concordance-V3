@@ -1,4 +1,4 @@
-# Architecture (generated — `python tools/architecture_gen.py`, version 3.0.0a1)
+# Architecture (generated — `python tools/architecture_gen.py`, version 3.0.0a2)
 
 ## The floor — seven primitives
 
@@ -9,36 +9,37 @@
 5. **Ledger** — append-only hash chain of seals (`ledger.py`, `ledger_verify`)
 6. **Schema** — every verifier's packet schema, generated from its code (`schema.py`)
 7. **Scribe** — many writers, one datum: claim matrix → SVD disagreement axis → recompute (`scribe/`)
-8. **Document** — a derivation whose steps bind to earlier outputs, sealed as one root over every step's
-   packet hash, dependencies and parent seals (`compose.py`) — the primitives applied to their own outputs
+8. **Document** — a derivation whose steps bind to other steps' outputs, wherever those steps are listed, sealed
+   as one root over every step's packet hash, dependencies and parent seals (`compose.py`) — the primitives
+   applied to their own outputs
 
 ## Counts (derived at generation time)
 
 | what | count | means |
 |---|---|---|
-| core modules reached from the 8 tools | 55 (16,753 lines) | lazy import closure, `tools/closure.py` |
-| verifier modules | 79 | distinct verifier modules registered (a module is one domain) |
-| named checks | 395 | named checks across modules (from each module's docstring list, else its verify_* functions) |
-| domain names accepted | 195 | domain names the dispatcher accepts, aliases included |
+| core modules reached from the 8 tools | 61 (23,486 lines) | lazy import closure, `tools/closure.py` |
+| verifier modules | 78 | distinct verifier modules registered (a module is one domain) |
+| named checks | 428 | named checks across modules (from each module's docstring list, else its verify_* functions) |
+| domain names accepted | 196 | domain names the dispatcher accepts, aliases included |
 | MCP tools | 8 | verify, discern, find_verifier, seal_fetch, audit, scribe, capabilities, ledger_verify |
-| benchmark v2.2.0 | 1796 cases, 0 FP, 0 FN | `tools/benchmark.py --json` |
+| benchmark v2.11.0 | 1906 cases, 0 FP, 0 FN | `tools/benchmark.py --json` |
 
 ## Request path
 
 ```
 plain text ──airlock (de-identify)──▶ audit.extract (tight spans) ──▶ steps
-packet ─────schema.validate_steps ──▶ derivation.verify_derivation ──▶ verifiers.run_for_domain
+packet ─────────────────────────────▶ derivation.verify_derivation ──▶ verifiers.run_for_domain
                                                    │
                                       receipts.attach ──▶ cas (seal) ──▶ ledger (chain)
 ```
 
 `verify {claim}` is checked only where an extractor recognised a span; `coverage.unchecked_text`
-names the rest. `verify {steps}` validates every packet against the generated schema first and
-returns `SCHEMA_ERROR` naming the field (and its nearest valid name) on a mismatch.
+names the rest. `verify {steps}` checks every packet. Where nothing settled a claim and
+its packet does not match the generated schema, it returns `SCHEMA_ERROR` naming the fields.
 
 ## Modules
 
-Top-level: `__main__`, `airlock`, `audit`, `bucket`, `capabilities`, `cas`, `chess`, `compose`, `compute`, `config`, `constraints`, `context`, `derivation`, `discern`, `domain_resolver`, `domains`, `engine`, `gates`, `http_api`, `layers`, `ledger`, `packet`, `receipts`, `record`, `redact`, `schema`, `scribe`, `signing`, `slotfill`, `telemetry`, `text`, `tool_registry`, `transparency`, `validate`, `verifiers`
+Top-level: `__main__`, `airlock`, `audit`, `bucket`, `capabilities`, `cas`, `cells`, `chess`, `clock`, `compose`, `compute`, `config`, `constraints`, `context`, `derivation`, `discern`, `domain_resolver`, `domains`, `engine`, `gates`, `http_api`, `layers`, `ledger`, `library`, `notary`, `packet`, `receipts`, `record`, `redact`, `schema`, `scribe`, `signing`, `slotfill`, `telemetry`, `text`, `tool_registry`, `transparency`, `validate`, `verifiers`
 
 Packages: `domains/`, `mcp/`, `scribe/`, `verifiers/`
 

@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance import schema, verifiers as V  # noqa: E402
+from concordance_core import schema, verifiers as V  # noqa: E402
 
 
 def _input_props(domain):
@@ -41,7 +41,7 @@ def test_geometry_schema_serves_inputs_not_outputs():
 
 def test_every_domain_has_a_nonempty_input_schema():
     V._load_plugins()
-    names = {v.rsplit(".", 1)[-1] if v.startswith("concordance.") else k for k, v in V.VERIFIERS.items()}
+    names = {v.rsplit(".", 1)[-1] if v.startswith("concordance_core.") else k for k, v in V.VERIFIERS.items()}
     for mod in sorted(names):   # core by basename; an installed plugin by its registered domain
         if mod in ("mathematics", "math"):
             continue

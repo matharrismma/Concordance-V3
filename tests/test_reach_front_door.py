@@ -12,8 +12,8 @@ import tempfile
 TMP = tempfile.mkdtemp(prefix="nh-reach-")
 os.environ.setdefault("CONCORDANCE_DATA_DIR", TMP)
 
-from concordance.audit import audit, extract  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
+from concordance_core.audit import audit, extract  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
 
 CFG = EngineConfig("secular")
 _MATE = "rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3"      # fool's mate

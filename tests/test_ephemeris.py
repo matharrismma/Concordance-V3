@@ -1,7 +1,7 @@
 """Unit-pin the ephemeris verifier (A2, 2026-10-06). The Julian Day for 2000-01-01 (12:00 UT) is
 2451545.0. Wrong claim caught; missing field NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import ephemeris as EP
+from concordance_core.verifiers import ephemeris as EP
 
 
 def test_julian_day():

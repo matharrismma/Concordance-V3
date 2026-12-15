@@ -7,7 +7,7 @@ claim is caught; a missing field is NOT_APPLICABLE (never a false pass).
 """
 from __future__ import annotations
 
-from concordance.verifiers import chemistry as C
+from concordance_core.verifiers import chemistry as C
 
 
 def test_ph_classification():

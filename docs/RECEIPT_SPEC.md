@@ -156,6 +156,13 @@ never as "true"; a counterexample is re-runnable from the sealed packet (`spec_h
 of survivals. Verifiers that have not yet adopted `band()` report status only; their `refutations` lists are
 still correct, their `bands` empty.
 
+A derivation whose every step held, one of them over less than it was given (a worked chain that left a line or
+a step ungraded, or a text beside its steps unread), reads PARTIAL. Its record is held and not passed: `overall` is `QUARANTINE`, it is never
+ledgered, and `gate_results[0].details` carries `verdict: PARTIAL` and `partial_at`, the first such step in
+listed order. That step's `status` is `CONFIRMED` and its `detail` counts what was left. The packet a record's
+`spec_hash` commits to holds the lines nobody read, so a pass would be a pass on them. `partial_at` is present
+only in a record that has such a step, whatever its verdict, so every other record hashes as it did.
+
 ### 4a. Margin and the trace — the OTDR view
 
 Every band carries `used = |off_by| / tolerance` (0 = dead centre, 1 = the edge, >1 = outside; a bound
@@ -182,18 +189,93 @@ stage stands, `backflow_rejected` is recorded. Energy can only fall from stage t
 
 A hash table is the floor's data structure, and the memo is built on it: a step is keyed by
 `sha256({spec_hash, domain, engine version, verifier source fingerprint})`. A hit serves the verdict, detail,
-data and refutations stored the first time — never a recompute — and says so: the trail entry carries
-`memo {hit, key, verified_at, engine, verifier}`, the trace event `bucket: hit | miss`, the sealed record
-`data.bucket {hit, verified_at, engine}`, and the page a "served from the bucket" line. The key carries the
+data and refutations stored the first time — never a recompute — and the reply says so: the trail entry carries
+`memo {hit, key, verified_at, engine, verifier}`, the trace event `bucket: hit | miss`, and the trace budget
+`bucket_hits`. The sealed record does not say it. A verdict served from the bucket is the verdict that was worked
+out, so it has the one record and the one hash, with the memo on or off. (Until 2026-12-04 the record of a hit
+held `data.bucket {hit, verified_at, engine}`, every record's budget held `bucket_hits`, and the page showed a
+"served from the bucket" line. A record sealed then keeps its hash and its page.) The key carries the
 verifier's own source hash, so changed code can never serve a stale verdict; ERRORs (timeouts, malformed
 input) are never memoised. `CONCORDANCE_MEMO=0` disables it. Everything above is buckets composed: a band is a
 neighborhood of buckets, a chain is buckets linked by `uses`, a document is a bucket of chains.
+
+### 4c. The shared law
+
+Where a check computes its value through a law that several verifiers share, the sealed record says which:
+`verifier_results[].data.shared_law` is `{form, law, base, k, reference}`. The logarithmic scale is the first,
+`verifiers/log_scale.py`: `level = k * log_b(value / reference)`, the one law behind decibels, return loss,
+exposure value, password strength in bits, half-lives, radiometric ages, the Nernst and Goldman potentials,
+the Weber-Fechner law, the Clausius-Clapeyron step, Boltzmann entropy and the Magnus dew-point term, each with
+its own `k`, `base` (10, 2 or "e") and `reference`. The product of powers is the second,
+`verifiers/product_law.py`: `value = k * x1**p1 * x2**p2 * ...`, the one law behind a circle's area and
+circumference, a sphere's volume and surface, a cylinder's and a cube's volume, a rectangle's area, kinetic
+energy, the rule of 72, an hourly wage from a salary and a unit conversion by factors. There `shared_law` is
+`{form, law, of}`, and `of` names each value the check computes by the law with its constant and the power of
+each input: `{"area": {"k": "pi", "powers": {"circle_radius": 2}}, "circumference": {"k": "2*pi", "powers":
+{"circle_radius": 1}}}`. Two seals that name the same `form` are the same law with
+different constants. The field is absent when a check applies no shared law, so such a record is byte-for-byte
+what it was before the field existed; a current verifier ignores it (a minor change under VERSIONING.md).
+
+The law is read in both directions, and both are the one form. `law` is `level = k * log_b(value / reference)`
+where the check reads a level off a quantity, and `value = reference * b^(level / k)` where it turns a level back
+into the quantity: a distance from its distance modulus, a Richter amplitude ratio, an Elo odds ratio, a note's
+frequency from its semitones above A4, the addresses in a subnet, what remains after half-lives or e-folds
+(radioactive decay, Beer-Lambert absorption, an RC charge, logistic growth), the Boltzmann factor and the Magnus
+saturation vapour pressure. So a radiocarbon age and the amount a half-life leaves name the same `form`, one each way.
+
+Summed, `law` is `level = k * sum(p * log_b(p))`: the p-weighted sum of the levels of the p themselves, with `k` = -1
+and `reference` 1. Each term is the information in an outcome of probability p, and the sum is its expectation:
+Shannon entropy and the binary entropy in a channel's capacity (base 2), the Shannon diversity index (base e) and
+the von Neumann entropy of a density matrix's eigenvalues (base 2).
+
+### 4d. Certificates
+
+Where a check can hand over a proof of its verdict that is cheap to re-check, the sealed record carries it:
+`verifier_results[].data.certificate` is `{kind, claim, proof, schema: 1}` (`verifiers/certificate.py`). Three kinds:
+`primality` (number_theory.primality, 2 <= n <= 10^12: a composite carries a factor; a prime carries a Pratt/Lucas
+proof, a base and the prime factors of n - 1, each itself certified prime), `polynomial_root` (polynomial.root, when the
+value is 0: integer coefficients and the rational root) and `linear_system` (linear_algebra.solve_check, when x solves
+A x = b exactly in rationals). Inside a certificate an integer is a JSON integer and a rational is the text `p` or
+`p/q`; nothing else reads, and a checker refuses what is past its bounds (n of 64 bits, 65 coefficients, 32 x 32,
+600 digits) rather than working on it. `docs/verify_receipt.py` re-checks every certificate by arithmetic alone
+(`CERT`), and with `--spec` the packet a step checked, re-hashed to the step's `spec_hash`, it requires the
+certificate to state exactly those inputs (`BIND`), so a proof about one number cannot stand for a claim about
+another; and a step whose status is `CONFIRMED` must claim what its certificate proves, the claim read as the verifier
+reads a true/false (a JSON true or false, or the text true, false, yes or no), so a valid proof that 97 is prime cannot
+stand under a claim that it is not. The field is absent where a check makes no certificate (a minor change under VERSIONING.md).
+
+### 4e. The times, and whose clock
+
+A reply that gives a judgement carries `judged_at {utc, epoch, clock}`: the instant the reply was given, as text
+to the second in UTC, as that whole second, and whose clock it is (`"host"`). It is in the reply only. It is
+added after the record is sealed, the record's hash covers no such field, and `seal_fetch` returns the record
+without it. A reply that judges nothing (`discern`, `find_verifier`, `capabilities`) carries none.
+
+The times that are in or beside a record, and who set each:
+
+| time | where | set by |
+|---|---|---|
+| `judged_at` | the reply | the host's clock |
+| `sealed_at` | the ledger link, beside the record | the host's clock |
+| `iat` | the signed statement's protected header, beside the record | the host's clock |
+| `memo.verified_at` | the reply's trail, on a memo hit (4b) | the host's clock, when the memo was filled |
+| `integrated_time` | the log entry | the transparency log |
+
+Every one the host sets is read in one place (`concordance_core/clock.py`). Only `integrated_time` is set by a party
+outside the host. None of them is inside a record. A record holds no reading of the clock, so the same packet has
+one hash whenever it is sealed, worked out or served from the memo. (A record sealed on a memo hit before
+2026-12-04 holds `data.bucket.verified_at`; see 4b.)
 
 ## 5. Documents
 
 A `kind: document` record is a root over steps (`spec_hash`, status, `uses`), a `derivation_seal` and
 `parents`. Its attestation covers the root only; each `spec_hash`, the derivation seal and each parent is a
 record of its own with its own attestation. Walk the tree by fetching each one and running the same checks.
+
+A document's verdict is its steps' verdict, with one exception: steps that all hold under prose that says something
+of its own (a sentence with a number or two content words once its `{step}` references are taken out) give PARTIAL.
+The prose is kept beside the root (`text_hash`) and is never checked, so such a document contains verified
+calculations and says nothing of its other claims; the reply names those sentences in `unchecked_text`.
 
 ## 6. Reference verifier
 

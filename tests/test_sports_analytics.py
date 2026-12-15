@@ -1,7 +1,7 @@
 """Unit-pin the sports_analytics verifier (A2, 2026-10-06). Pythagorean expectation RS^2/(RS^2+RA^2)
 (100,80 -> ~0.6098); games behind = ((leaderW-teamW)+(teamL-leaderL))/2. Wrong claim caught; NA."""
 from __future__ import annotations
-from concordance.verifiers import sports_analytics as SP
+from concordance_core.verifiers import sports_analytics as SP
 
 
 def test_pythagorean_expectation():

@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance.verifiers import quantum_computing  # noqa: E402
+from concordance_core.verifiers import quantum_computing  # noqa: E402
 
 _HUGE = "1" + "0" * 400   # a Python int parses this fine, but math.sqrt(n) later overflows to float
 

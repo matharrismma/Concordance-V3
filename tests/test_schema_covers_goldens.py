@@ -1,7 +1,7 @@
 """Every golden the benchmark runs must pass schema validation — otherwise a valid packet over HTTP gets
 SCHEMA_ERROR (found live 2026-10-23: public_finance read claimed_* fields in a loop the analyzer missed)."""
 import json, os
-from concordance import schema
+from concordance_core import schema
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

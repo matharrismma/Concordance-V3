@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from concordance import receipts, redact  # noqa: E402
+from concordance_core import receipts, redact  # noqa: E402
 
 VALID_CARD = "4111111111111111"    # Luhn-valid Visa test number
 INVALID_CARD = "4111111111111112"  # one digit off -> not a card

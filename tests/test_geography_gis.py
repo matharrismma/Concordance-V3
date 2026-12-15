@@ -20,7 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 os.environ.setdefault("CONCORDANCE_DATA_DIR", tempfile.mkdtemp(prefix="nh-gis-"))
 
-from concordance.verifiers import geography as G  # noqa: E402
+from concordance_core.verifiers import geography as G  # noqa: E402
 
 
 # ── measure ──────────────────────────────────────────────────────────────────────────────────

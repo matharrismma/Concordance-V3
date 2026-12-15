@@ -8,6 +8,7 @@ dist/
 # runtime state written by the engine — never source
 data/cas/
 data/ledger/
+data/notary/
 data/receipt_cards.jsonl
 data/.cache/
 # CI artifacts
@@ -15,3 +16,6 @@ benchmark.json
 closure.txt
 .coverage*
 .deepeval/
+# the issuer key on a server, and the lock a gate run holds
+.env
+.gate.lock

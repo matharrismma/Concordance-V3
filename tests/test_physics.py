@@ -1,7 +1,7 @@
 """Unit-pin the physics verifier (A2, 2026-10-06). Newton F=ma (2kg*3 = 6N); KE = 1/2 m v^2
 (1/2 * 2 * 3^2 = 9 J)."""
 from __future__ import annotations
-from concordance.verifiers import physics as PH
+from concordance_core.verifiers import physics as PH
 
 
 def test_newtons_second_law():

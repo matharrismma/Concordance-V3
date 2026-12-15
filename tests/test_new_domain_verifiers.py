@@ -3,7 +3,7 @@ condensed_matter, game_theory, archaeology. Each must CONFIRM a correct claim, c
 wrong one (MISMATCH), and return NOT_APPLICABLE on an empty packet."""
 import math
 
-from concordance.verifiers import run_for_domain, VERIFIERS
+from concordance_core.verifiers import run_for_domain, VERIFIERS
 
 
 def _find(results, name):

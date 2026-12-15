@@ -9,8 +9,8 @@ import tempfile
 TMP = tempfile.mkdtemp(prefix="nh-logic-")
 os.environ.setdefault("CONCORDANCE_DATA_DIR", TMP)
 
-from concordance.audit import audit, extract  # noqa: E402
-from concordance.config import EngineConfig  # noqa: E402
+from concordance_core.audit import audit, extract  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
 
 CFG = EngineConfig("secular")
 

@@ -1,7 +1,7 @@
 """Unit-pin the mathematics verifier's numeric core (A2, 2026-10-06). The numeric evaluator the whole
 engine seals through: 2+2 = 4. A wrong claim is caught; a missing field is NOT_APPLICABLE."""
 from __future__ import annotations
-from concordance.verifiers import mathematics as MA
+from concordance_core.verifiers import mathematics as MA
 
 
 def test_numeric():
