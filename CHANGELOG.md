@@ -5,6 +5,14 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A negation inside the claim is declined, never read BROKEN (2026-12-15): "A force of 10 N on a 2 kg mass does not
+  give an acceleration of 7 m/s^2" and "a $300,000 loan at 6% for 30 years never has a monthly payment of $2,100" are
+  true and read BROKEN, because the slot readers stepped over the "not" and the governor looked only outside the quote.
+  `audit._negation_ignored` reads the quote again with the negation made positive; the same packet means the negation
+  was ignored, and the claim is declined. Readers that encode a negation ("2024 is not a leap year") are unchanged.
+  `tools/negations.py` (a new gate): 24 cases, wrong verdicts 11 → 0 (MEASURED.md, measurement 12). Benchmark
+  unchanged. `tests/test_negation_in_claim.py`.
+
 - Two false goldens claim a falsehood, not a malformed value (2026-12-15): agriculture's false golden claimed
   `claimed_zone: "7b_NOT"` and oceanography's `claimed_classification: "marine_NOT"`, values outside each verifier's
   vocabulary, so both read SYSTEM_ERROR, never BROKEN (MEASURED.md's open verifier gap). The verifiers were right: a

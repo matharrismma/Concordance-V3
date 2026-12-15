@@ -1055,3 +1055,33 @@ as wrong. A number in the same sentence is still checked, but the headline canno
 unchecked, so it reads PARTIAL. A source that is named or specific ("Harvard researchers found", "the 2020 study
 found", "these experts say") is not flagged. Seals do not move, because a seal covers only the checked claims.
 `tests/test_unnamed_authority.py`.
+
+## A negation inside the claim: measurement 12 (2026-12-15, on 39de293 and this change)
+
+"A force of 10 N on a 2 kg mass does not give an acceleration of 7 m/s^2" is a true sentence, and the auditor read it
+BROKEN, on this checkout and on the public site. The governor (`audit._governor`) declines a claim that a negation,
+a reported belief or a hypothetical governs, but it read only the sentence *around* the quote. The slot readers
+(physics units, the four money readers) take the numbers of a clause and step over a "not" between them, so the
+negation sat inside the quote, where nothing looked. A true sentence got the one verdict that is a finding.
+
+`audit._negation_ignored` now reads the quote itself. When it holds a negation (not, never, no longer, does not,
+doesn't, isn't, cannot, …; words in quotation marks do not count), the same reader reads the quote again with the
+negation made positive ("does not give" → "does give"). The same packet means the negation changed nothing the reader
+read, and the claim is declined as governed. A different packet, or none, means the reader took the negation into
+account ("2024 is not a leap year", "7 is not prime", "P and not P", "cannot form a triangle"), and the claim stands.
+A question the text answers itself ("… a payment of $2,100? No.") is declined too.
+
+`tools/negations.py` holds 24 cases: 12 true sentences that deny a false claim (physics, a loan payment in six
+phrasings, compound growth, a self-answered question, a leading "It is not true that"), the 6 positive twins that must
+still break, and 6 sentences whose reader encodes the negation. It is a gate in `tools/check.py`. Memo off:
+
+| checker | right verdict | wrong verdict | nothing read |
+|---|---|---|---|
+| 39de293 (`--src` a worktree of it) | 13 | 11 | 0 |
+| this change | 24 | 0 | 0 |
+
+All 11 wrong verdicts at 39de293 called a true sentence BROKEN. The packet benchmark (1,906 cases) does not move: it
+sends packets, not sentences, which is why it never saw this. Not done: "The bank says …" is still checked as the
+bank's claim (reporting verbs are not governors, so a document's own figures stay checkable), and a clause that is
+read beside one that is not ("… $1,798.65, so the total interest is $50,000") still extracts nothing.
+`tests/test_negation_in_claim.py`.
