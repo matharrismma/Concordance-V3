@@ -3819,6 +3819,10 @@ during between among within without into onto over under up down out off again f
 currently well simply plainly actually basically namely etc""".split())
 
 
+# A question the text answers itself ("... a payment of $2,100? No.") does not assert its claim either.
+_GOV_ANSWERED = re.compile(r"\?\s*(?:no|nope|false|wrong|incorrect|not\s+(?:true|really|quite|so))\b", re.I)
+
+
 def _governor(norm: str, start: int, end: int) -> Optional[str]:
     """The phrase that governs the claim at norm[start:end] in its own sentence, or None."""
     sent_start = max((m.end() for m in _SENT_BREAK.finditer(norm, 0, start)), default=0)
@@ -3829,7 +3833,58 @@ def _governor(norm: str, start: int, end: int) -> Optional[str]:
     if hits:
         return hits[-1].group(0)
     m = _GOV_AFTER.search(after)
-    return m.group(0).strip(" ,") if m else None
+    if m:
+        return m.group(0).strip(" ,")
+    m = _GOV_ANSWERED.match(norm, sent_end) if m_end else None
+    return m.group(0).strip() if m else None
+
+
+# ── A NEGATION INSIDE THE CLAIM (2026-12-15) ────────────────────────────────────────────────────────
+# _governor reads the sentence around a quote, never the quote itself. Readers that fill slots by unit or keyword
+# ("A force of 10 N on a 2 kg mass does not give an acceleration of 7 m/s^2", "a $300,000 loan ... never has a
+# payment of $2,100") take the numbers and step over the "not" between them, so a TRUE sentence was checked as the
+# assertion it denies and read BROKEN. Some readers do read a negation and encode it ("2024 is not a leap year",
+# "7 is not prime", "P and not P", "cannot form a triangle"), so a word list alone cannot decide. The probe asks the
+# reader itself: the quote is read again with its negation turned positive ("does not give" -> "does give",
+# "never has" -> "has"). If the same reader gives the very same packet, the negation changed nothing it read: it was
+# ignored, and the claim is declined as governed. If the packet differs, or the positive text is not read at all,
+# the reader took the negation into account and the claim stands as extracted. Quoted words are not negations.
+_NEG_IN_CLAIM = re.compile(
+    r"\b(?:(?P<aux>does|do|did|is|are|was|were|has|have|had|will|would|can|could|should|must)\s+not|"
+    r"(?P<con>doesn't|don't|didn't|isn't|aren't|wasn't|weren't|hasn't|haven't|hadn't|won't|wouldn't|cannot|can't|"
+    r"couldn't|shouldn't|mustn't)|never|no\s+longer|not)\b", re.I)
+_NEG_POSITIVE = {"doesn't": "does", "don't": "do", "didn't": "did", "isn't": "is", "aren't": "are", "wasn't": "was",
+                 "weren't": "were", "hasn't": "has", "haven't": "have", "hadn't": "had", "won't": "will",
+                 "wouldn't": "would", "cannot": "can", "can't": "can", "couldn't": "could", "shouldn't": "should",
+                 "mustn't": "must"}
+_QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"|\u2018[^\u2019]*\u2019|\u201c[^\u201d]*\u201d")
+
+
+def _negation_ignored(step: Dict[str, Any]) -> Optional[str]:
+    """The negation inside the claim's own quote that its reader stepped over, or None (A NEGATION INSIDE THE
+    CLAIM above)."""
+    quote = step.get("claim") or ""
+    bare = _QUOTED.sub(lambda m: " " * len(m.group(0)), quote.replace("\u2019", "'"))
+    hits = list(_NEG_IN_CLAIM.finditer(bare))
+    if not hits:
+        return None
+    fn = dict(_EXTRACTORS).get(step.get("extractor"))
+    if fn is None:
+        return None
+    out, last = [], 0
+    for m in hits:
+        word = m.group("aux") or _NEG_POSITIVE.get((m.group("con") or "").lower(), "")
+        out.append(quote[last:m.start()] + word)
+        last = m.end()
+    positive = re.sub(r"\s{2,}", " ", "".join(out) + quote[last:]).strip()
+    try:
+        for q, domain, spec in fn(positive):
+            _mark_hedge(q, spec)
+            if domain == step.get("domain") and spec == step.get("spec"):
+                return hits[0].group(0)
+    except Exception:
+        return None
+    return None
 
 
 def _material(frag: str) -> bool:
@@ -3988,7 +4043,7 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
         p = locate(s_.get("claim") or "")
         if p < 0:
             continue
-        g = _governor(norm, p, p + len(re.sub(r"\s+", " ", s_["claim"]).strip()))
+        g = _governor(norm, p, p + len(re.sub(r"\s+", " ", s_["claim"]).strip())) or _negation_ignored(s_)
         if g:
             s_["governed"] = g
             governed.append(s_)

@@ -75,7 +75,8 @@ deploy/           systemd unit (:8020), Caddy snippet, install.sh with gates and
 pip install -e ".[math,scribe,signing,time,dev]"
 PYTHONPATH=src python -m pytest -q                       # ≤ 60 s, must be green
 python tools/check.py                                    # every gate, the list CI runs: manifest, suite, benchmark
-                                                         # (plain, --check, --json), schemas, vocab, unreached, closure, ruff
+                                                         # (plain, --check, --json), schemas, vocab, unreached, closure,
+                                                         # negations, ruff
 PYTHONPATH=src python tools/architecture_gen.py          # after any module change (docs/ARCHITECTURE.md)
 PYTHONPATH=src python -m concordance_core serve --port 8000   # then curl /verify, open /s/<hash>?html=1
 ```
