@@ -6,14 +6,16 @@ use serde_json::json;
 
 #[test]
 fn composite_is_rechecked() {
-    let c = json!({"kind":"primality","claim":{"n":15,"verdict":"composite"},"witness":{"factor":3}});
+    let c =
+        json!({"kind":"primality","claim":{"n":15,"verdict":"composite"},"witness":{"factor":3}});
     assert!(check(&c).0);
 }
 
 #[test]
 fn forged_factor_is_rejected() {
     // 15 % 4 != 0 — not a nontrivial factor
-    let c = json!({"kind":"primality","claim":{"n":15,"verdict":"composite"},"witness":{"factor":4}});
+    let c =
+        json!({"kind":"primality","claim":{"n":15,"verdict":"composite"},"witness":{"factor":4}});
     assert!(!check(&c).0);
 }
 

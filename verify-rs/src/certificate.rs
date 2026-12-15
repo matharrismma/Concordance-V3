@@ -90,7 +90,11 @@ fn poly_eval(coeffs: &[BigInt], x: &BigRational) -> BigRational {
 }
 
 fn check_polynomial_root(c: &Value) -> (bool, String) {
-    let coeffs_v = match c.get("claim").and_then(|cl| cl.get("coeffs")).and_then(|v| v.as_array()) {
+    let coeffs_v = match c
+        .get("claim")
+        .and_then(|cl| cl.get("coeffs"))
+        .and_then(|v| v.as_array())
+    {
         Some(a) => a,
         None => return (false, "malformed polynomial-root certificate".into()),
     };
@@ -101,12 +105,22 @@ fn check_polynomial_root(c: &Value) -> (bool, String) {
             None => return (false, "non-integer coefficient".into()),
         }
     }
-    let root = match c.get("witness").and_then(|w| w.get("root")).and_then(rat_from_json) {
+    let root = match c
+        .get("witness")
+        .and_then(|w| w.get("root"))
+        .and_then(rat_from_json)
+    {
         Some(r) => r,
         None => return (false, "malformed polynomial-root certificate".into()),
     };
     if poly_eval(&coeffs, &root).is_zero() {
-        (true, format!("p(root) = 0 — exact rational root (degree {})", coeffs.len().saturating_sub(1)))
+        (
+            true,
+            format!(
+                "p(root) = 0 — exact rational root (degree {})",
+                coeffs.len().saturating_sub(1)
+            ),
+        )
     } else {
         (false, "p(root) != 0 — not a root".into())
     }
@@ -149,13 +163,16 @@ fn check_linear_system(c: &Value) -> (bool, String) {
     for (i, row) in a.iter().enumerate() {
         let mut acc = BigRational::zero();
         for j in 0..x.len() {
-            acc = acc + &row[j] * &x[j];
+            acc += &row[j] * &x[j];
         }
         if acc != b[i] {
             return (false, "A·x != b — x does not solve the system".into());
         }
     }
-    (true, format!("A·x == b exactly ({}x{} system)", a.len(), x.len()))
+    (
+        true,
+        format!("A·x == b exactly ({}x{} system)", a.len(), x.len()),
+    )
 }
 
 fn check_primality(c: &Value) -> (bool, String) {
@@ -173,7 +190,10 @@ fn check_primality(c: &Value) -> (bool, String) {
     let witness = &c["witness"];
 
     if verdict == "composite" {
-        let d = witness.get("factor").filter(|v| !is_bool(v)).and_then(big_from_json);
+        let d = witness
+            .get("factor")
+            .filter(|v| !is_bool(v))
+            .and_then(big_from_json);
         return match d {
             Some(d) if d > one && d < n && (&n % &d).is_zero() => {
                 let q = &n / &d;
@@ -187,7 +207,11 @@ fn check_primality(c: &Value) -> (bool, String) {
         if n == two {
             return (true, "2 is prime (base case)".into());
         }
-        let a = match witness.get("base").filter(|v| !is_bool(v)).and_then(big_from_json) {
+        let a = match witness
+            .get("base")
+            .filter(|v| !is_bool(v))
+            .and_then(big_from_json)
+        {
             Some(a) => a,
             None => return (false, "malformed prime witness".into()),
         };
@@ -210,10 +234,20 @@ fn check_primality(c: &Value) -> (bool, String) {
             if !ok {
                 return (false, format!("factor {q} not certified prime: {why}"));
             }
-            let sub_n = sub.get("claim").and_then(|cl| cl.get("n")).and_then(big_from_json);
-            let sub_v = sub.get("claim").and_then(|cl| cl.get("verdict")).and_then(|v| v.as_str()).unwrap_or("");
+            let sub_n = sub
+                .get("claim")
+                .and_then(|cl| cl.get("n"))
+                .and_then(big_from_json);
+            let sub_v = sub
+                .get("claim")
+                .and_then(|cl| cl.get("verdict"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
             if sub_n.as_ref() != Some(&q) || sub_v != "prime" {
-                return (false, format!("factor entry {q} does not certify its own primality"));
+                return (
+                    false,
+                    format!("factor entry {q} does not certify its own primality"),
+                );
             }
             qs.push(q);
         }
@@ -229,7 +263,10 @@ fn check_primality(c: &Value) -> (bool, String) {
             }
         }
         if m != one {
-            return (false, "listed factors do not generate n-1 — a prime divisor is missing".into());
+            return (
+                false,
+                "listed factors do not generate n-1 — a prime divisor is missing".into(),
+            );
         }
         // Lucas: a^(n-1) == 1 (mod n), and a^((n-1)/q) != 1 for each prime q | n-1
         if a.modpow(&nm1, &n) != one {
@@ -243,7 +280,10 @@ fn check_primality(c: &Value) -> (bool, String) {
         }
         for q in &seen {
             if a.modpow(&(&nm1 / q), &n) == one {
-                return (false, format!("a^((n-1)/{q}) == 1 (mod n): base {a} is not a witness"));
+                return (
+                    false,
+                    format!("a^((n-1)/{q}) == 1 (mod n): base {a} is not a witness"),
+                );
             }
         }
         return (true, format!("{n} is prime by Lucas (base {a})"));
@@ -261,8 +301,8 @@ pub struct CertRow {
 }
 
 /// Re-verify every independently-checkable certificate carried in a sealed record.
-/// // VERIFY: the engine stores certs at `record.verifier_results[].data.certificate`. The record is
-/// taken from `receipt["record"]` when present, else the receipt root — confirm against receipt_golden.json.
+/// Looked for at `record.verifier_results[].data.certificate` (the concordance-2 layout). V3 receipts carry
+/// refutation bands instead, so on a V3 receipt this finds nothing and adds no check.
 pub fn recheck_all(receipt: &Value) -> Vec<CertRow> {
     let record = receipt.get("record").unwrap_or(receipt);
     let mut out = Vec::new();
@@ -272,8 +312,16 @@ pub fn recheck_all(receipt: &Value) -> Vec<CertRow> {
                 if cert.is_object() {
                     let (ok, detail) = check(cert);
                     out.push(CertRow {
-                        name: vr.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                        kind: cert.get("kind").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                        name: vr
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        kind: cert
+                            .get("kind")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
                         ok,
                         detail,
                     });

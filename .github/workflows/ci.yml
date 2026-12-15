@@ -20,6 +20,22 @@ jobs:
       - run: pip install -e ".[math,scribe,signing,time,dev]"
       - run: PYTHONPATH=src python -m pytest -q -m slow
       - run: PYTHONPATH=src python tools/mutate.py --sample 20 --seed 3 || true   # reported, not yet a hard gate
+  verify-rs:
+    # the independent Rust receipt checker: its own tests, then the same verdicts as docs/verify_receipt.py
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: verify-rs}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: {components: "clippy, rustfmt"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - run: pip install cbor2 "cryptography>=46"
+      - run: python crosscheck.py target/release/concordance-verify
   integrations:
     # the scorer adapters: outside the core closure, installed on their own, run against the in-process engine
     runs-on: ubuntu-latest

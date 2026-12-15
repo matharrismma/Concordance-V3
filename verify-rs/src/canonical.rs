@@ -16,10 +16,14 @@ pub fn canonical_bytes(v: &Value) -> Vec<u8> {
 }
 
 /// The hash input: the record object with the given keys removed (V3 excludes "content_hash" and "attest").
-pub fn content_hash_excluding(record: &Value, exclude: &[&str]) -> String {
+/// These are the bytes the Ed25519 statement's payload and the ML-DSA signature both cover.
+pub fn record_bytes_excluding(record: &Value, exclude: &[&str]) -> Vec<u8> {
     let mut out = Vec::new();
     if let Value::Object(m) = record {
-        let mut keys: Vec<&String> = m.keys().filter(|k| !exclude.contains(&k.as_str())).collect();
+        let mut keys: Vec<&String> = m
+            .keys()
+            .filter(|k| !exclude.contains(&k.as_str()))
+            .collect();
         keys.sort();
         out.push(b'{');
         for (i, k) in keys.iter().enumerate() {
@@ -34,9 +38,12 @@ pub fn content_hash_excluding(record: &Value, exclude: &[&str]) -> String {
     } else {
         write_canonical(record, &mut out);
     }
-    let mut h = Sha256::new();
-    h.update(&out);
-    hex::encode(h.finalize())
+    out
+}
+
+/// SHA-256 (hex) of `record_bytes_excluding`.
+pub fn content_hash_excluding(record: &Value, exclude: &[&str]) -> String {
+    hex::encode(Sha256::digest(record_bytes_excluding(record, exclude)))
 }
 
 fn write_canonical(v: &Value, out: &mut Vec<u8>) {
@@ -83,7 +90,9 @@ fn write_json_string(s: &str, out: &mut Vec<u8>) {
             '\n' => out.extend_from_slice(b"\\n"),
             '\r' => out.extend_from_slice(b"\\r"),
             '\t' => out.extend_from_slice(b"\\t"),
-            c if (c as u32) < 0x20 => out.extend_from_slice(format!("\\u{:04x}", c as u32).as_bytes()),
+            c if (c as u32) < 0x20 => {
+                out.extend_from_slice(format!("\\u{:04x}", c as u32).as_bytes())
+            }
             c => {
                 let mut buf = [0u8; 4];
                 out.extend_from_slice(c.encode_utf8(&mut buf).as_bytes());
