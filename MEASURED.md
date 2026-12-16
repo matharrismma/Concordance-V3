@@ -1056,6 +1056,16 @@ unchecked, so it reads PARTIAL. A source that is named or specific ("Harvard res
 found", "these experts say") is not flagged. Seals do not move, because a seal covers only the checked claims.
 `tests/test_unnamed_authority.py`.
 
+**The language side, phase 1 (2026-12-16).** Superlatives (CANNOT_CHECK), hedges and opinions (UNCHECKABLE) are
+flagged beside the unnamed authority, in one `flags` list, and every sentence is accounted for in
+`coverage.sentences`. On the invented fixture (`tests/fixtures/language_001.txt`, three sentences) the auditor finds no
+checkable number, flags "Its first project" and "Studies show", and lists the first sentence (a founding date and a
+count) as `not_read`, verbatim. What is not measured yet, and so not claimed: flag precision and residue on a labelled
+set of real AI paragraphs. The tests pin five firing and five quiet cases per family, which is a floor, not a rate.
+Sentences are split into clauses by rule (semicolons, ", which"/", who", "and"/"but" before a finite verb), and each
+clause carries its own status: on the fixture, 6 clauses, 2 cannot_check and 4 not_read. The dated-event and count
+readers that would turn those 4 into checks are the next step.
+
 ## A negation inside the claim: measurement 12 (2026-12-15, on 39de293 and this change)
 
 "A force of 10 N on a 2 kg mass does not give an acceleration of 7 m/s^2" is a true sentence, and the auditor read it

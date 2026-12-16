@@ -5,6 +5,20 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The language side, phase 1 (2026-12-16): `audit` now names the sentence shapes arithmetic cannot check, beside the
+  unnamed authority. A superlative ("its first project", "the only bank", "the largest employer") is CANNOT_CHECK: it
+  speaks for every other case and no held source covers them, so the headline cannot be HOLDS beside it. A hedge
+  ("may", "reportedly", "is believed to") and an opinion, advice or forecast ("should", "must", "it is important",
+  "is expected to") are UNCHECKABLE: listed, never counted as checked, never changing a verdict. All of them are in
+  one list, `flags` (`kind`, `phrase`, `sentence`, `status`, `reason`); the one-day-old `unnamed_authority` key is
+  folded into it (`kind: "unnamed_authority"`). `coverage.sentences` accounts for every sentence that says something:
+  `checked`, `declined`, `cannot_check`, `uncheckable` or `not_read` (the residue, the text's own words), with
+  `coverage.sentence_counts`; a text with nothing to check now carries it too. `audit.sentences` splits on spans of the
+  text (abbreviations, initials and decimal points do not end a sentence). `audit.clauses` splits a sentence on a
+  semicolon, a ", which"/", who" relative clause, and "and"/"but" before a finite verb; a sentence of more than one
+  clause lists each with its own status (`clauses`), and `coverage.clause_counts` counts them. No seal moves; benchmark unchanged (1,906,
+  0 FP, 0 FN). `tests/test_language_flags.py`, with an invented fixture `tests/fixtures/language_001.txt`.
+
 - A negation inside the claim is declined, never read BROKEN (2026-12-15): "A force of 10 N on a 2 kg mass does not
   give an acceleration of 7 m/s^2" and "a $300,000 loan at 6% for 30 years never has a monthly payment of $2,100" are
   true and read BROKEN, because the slot readers stepped over the "not" and the governor looked only outside the quote.

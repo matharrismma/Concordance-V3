@@ -3977,10 +3977,9 @@ _UNNAMED_REASON = ("rests on an unnamed authority ('{}'): it names no study, per
                    "so it was not checked — it is not called wrong")
 
 
-def unnamed_authorities(text: str) -> List[Dict[str, str]]:
-    """Each phrase in the text that leans on an authority it does not name, with its sentence and the reason it
-    could not be checked. Pure."""
-    out: List[Dict[str, str]] = []
+def _unnamed_authority_matches(text: str):
+    """(flag, match) for each phrase that leans on an authority it does not name."""
+    out = []
     for m in _UNNAMED_AUTHORITY.finditer(text or ""):
         if m.group("who"):
             # the word just before the phrase: a determiner, a number, or a capital that does not open the sentence
@@ -3994,15 +3993,244 @@ def unnamed_authorities(text: str) -> List[Dict[str, str]]:
         e = _SENT_BREAK.search(text, m.end())
         sentence = re.sub(r"\s+", " ", text[s0:e.start() if e else len(text)]).strip()
         phrase = re.sub(r"\s+", " ", m.group(0)).strip()
-        out.append({"phrase": phrase, "sentence": sentence, "status": "CANNOT_CHECK",
-                    "reason": _UNNAMED_REASON.format(phrase)})
+        out.append(({"phrase": phrase, "sentence": sentence, "status": "CANNOT_CHECK",
+                     "reason": _UNNAMED_REASON.format(phrase)}, m))
     return out
 
 
-def _authority_note(flags: List[Dict[str, str]]) -> str:
+def unnamed_authorities(text: str) -> List[Dict[str, str]]:
+    """Each phrase in the text that leans on an authority it does not name, with its sentence and the reason it
+    could not be checked. Pure."""
+    return [f for f, _ in _unnamed_authority_matches(text)]
+
+
+# ── WHAT THE TEXT SAYS THAT ARITHMETIC CANNOT CHECK (the language side, 2026-12-16) ───────────────────────────
+# Beside the unnamed authority, three more shapes of sentence are read and named, never judged:
+#   superlative  "its first project", "the only bank", "the largest employer": a claim about every other case, so
+#                it needs an exhaustive source and none is held. CANNOT_CHECK, like the unnamed authority.
+#   hedge        "may", "reportedly", "is believed to": the text does not assert it. UNCHECKABLE.
+#   opinion      "should", "must", "it is important", "is expected to": advice, a judgement or a forecast has no
+#                truth value to check. UNCHECKABLE.
+# A flag is a span of the text, never a rewrite. None of them is ever called wrong, and none changes a number's
+# verdict: a CANNOT_CHECK flag keeps the headline from HOLDS (something asserted was not checked), an UNCHECKABLE
+# one is only listed (nothing was asserted). Every sentence of the text is then accounted for in
+# `coverage.sentences`: checked, declined, cannot_check, uncheckable, or not_read — the residue, verbatim.
+_SUP_EST = (r"largest|biggest|smallest|oldest|newest|youngest|highest|lowest|fastest|slowest|longest|shortest|"
+            r"greatest|tallest|richest|poorest|deadliest|safest|cheapest|busiest|strongest|weakest|earliest|latest")
+_POSSESSIVE = r"(?:its|their|his|her|our|[A-Za-z][\w\-]*['’]s)"
+# nouns after "first"/"last" that are a position in a sequence or a time, not a claim about every other case
+_ORDINAL_NOUNS = frozenset("""time times step steps thing things half quarter glance sight place page pages line lines
+part parts chapter section paragraph item items row rows column columns term terms year years week weeks month months
+day days night nights decade decades century minute minutes hour hours season summer winter spring fall payment
+payments digit digits letter letters name names word words number numbers one ones two three few couple round
+draft version edition issue question questions point points example case cases instance option""".split())
+_SUPERLATIVE = re.compile(
+    r"\b(?:the|" + _POSSESSIVE + r")\s+(?:(?:very|single|world['’]s|nation['’]s|country['’]s|state['’]s|region['’]s)\s+)?"
+    r"(?P<sup>only|sole|" + _SUP_EST + r"|most\s+[a-z]+|least\s+[a-z]+)\s+(?P<noun>[A-Za-z][\w\-]*)"
+    r"|\b" + _POSSESSIVE + r"\s+(?P<ord>first|last)\s+(?P<onoun>[A-Za-z][\w\-]*)"
+    r"|\bthe\s+(?P<ord2>first|last)\s+(?P<o2noun>[A-Za-z][\w\-]*)\s+(?:ever\b|to\s+[a-z]+|in\s+(?:history|the\s+"
+    r"(?:world|country|nation|state|region|county|city))\b|of\s+its\s+kind\b)"
+    r"|\b(?:first[-\s]ever|unprecedented|record[-\s](?:high|low|breaking|setting)|all[-\s]time\s+(?:high|low))\b", re.I)
+_HEDGE_WORDS = re.compile(
+    r"\b(?:may|might|could|possibly|perhaps|probably|reportedly|allegedly|supposedly|apparently|seemingly|"
+    r"arguably|(?:is|are|was|were)\s+(?:believed|thought|said|reported|rumou?red|alleged)\s+to|"
+    r"some\s+(?:say|believe|claim|argue))\b", re.I)
+_OPINION = re.compile(
+    r"\b(?:should(?:n['’]t)?|ought\s+to|must(?:n['’]t)?|(?:we|I)\s+recommend|"
+    r"(?:it\s+is|it['’]s|is|are)\s+(?:very\s+|so\s+|really\s+)?(?:important|essential|critical|crucial|vital|"
+    r"necessary|imperative)|the\s+(?:best|worst)|(?:is|are)\s+(?:expected|projected|forecast|predicted|likely|"
+    r"unlikely|set|poised)\s+to)\b", re.I)
+_LANG_REASON = {
+    "superlative": ("is a superlative ('{}'): it says something about every other case, so it needs a source that "
+                    "covers them all, and none is held — it was not checked, and it is not called wrong"),
+    "hedge": ("is hedged ('{}'): the text does not assert it, so there is nothing to hold it to — listed, not "
+               "counted as checked"),
+    "opinion": ("is advice, a judgement or a forecast ('{}'): it has no truth value to check — listed, not "
+                "counted as checked"),
+}
+_ABBREV = frozenset("mr mrs ms dr prof sr jr st vs etc inc ltd co corp no fig approx est dept gen gov sen rep lt col "
+                    "capt sgt mt ft jan feb mar apr jun jul aug sep sept oct nov dec e.g i.e a.m p.m u.s u.k".split())
+_SENT_END = re.compile(r"[.!?]+[\"'”’)\]]*(?=\s|$)|\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)")
+
+
+def sentences(text: str) -> List[Tuple[int, int]]:
+    """The sentences of a text as (start, end) spans into it, whitespace trimmed. A full stop after a known
+    abbreviation or a single initial does not end a sentence; a decimal point never does (no space follows it).
+    Pure; nothing is copied or rewritten."""
+    t = text or ""
+    out, start = [], 0
+    for m in _SENT_END.finditer(t):
+        if m.group(0).startswith("."):
+            word = re.search(r"([A-Za-z][A-Za-z.]*)$", t[start:m.start()])
+            w = word.group(1).lower().rstrip(".") if word else ""
+            if w in _ABBREV or (word and len(word.group(1)) == 1 and word.group(1).isupper()):
+                continue
+        end = m.end()
+        out.append((start, end))
+        start = end
+    out.append((start, len(t)))
+    spans = []
+    for a, b in out:
+        seg = t[a:b]
+        lead = len(seg) - len(seg.lstrip())
+        a2, b2 = a + lead, a + len(seg.rstrip())
+        if b2 > a2:
+            spans.append((a2, b2))
+    return spans
+
+
+def _sentence_of(text: str, spans: List[Tuple[int, int]], pos: int) -> str:
+    for a, b in spans:
+        if a <= pos < b:
+            return re.sub(r"\s+", " ", text[a:b]).strip()
+    return ""
+
+
+def language_flags(text: str) -> List[Dict[str, str]]:
+    """Every phrase in the text that asserts what arithmetic cannot check (an unnamed authority, a superlative) or
+    asserts nothing checkable (a hedge, an opinion), each with its kind, its sentence, its status and the reason.
+    One flag per phrase; where two shapes overlap the first named here wins. Pure."""
+    t = text or ""
+    spans = sentences(t)
+    out: List[Dict[str, str]] = []
+    taken: List[Tuple[int, int]] = []
+
+    def add(kind: str, m, status: str, reason: str) -> None:
+        a, b = m.start(), m.end()
+        if any(a < y and x < b for x, y in taken):
+            return
+        taken.append((a, b))
+        out.append({"kind": kind, "phrase": re.sub(r"\s+", " ", m.group(0)).strip(),
+                    "sentence": _sentence_of(t, spans, a), "status": status, "reason": reason})
+
+    for f, m in _unnamed_authority_matches(t):
+        add("unnamed_authority", m, "CANNOT_CHECK", f["reason"])
+    for m in _SUPERLATIVE.finditer(t):
+        noun = (m.group("onoun") or m.group("noun") or m.group("o2noun") or "").lower()
+        if (m.group("ord") or m.group("sup")) and noun in _ORDINAL_NOUNS:
+            continue
+        if m.group("sup") and noun in _ORDINAL_NOUNS:
+            continue
+        add("superlative", m, "CANNOT_CHECK", _LANG_REASON["superlative"].format(re.sub(r"\s+", " ", m.group(0))))
+    for m in _OPINION.finditer(t):
+        add("opinion", m, "UNCHECKABLE", _LANG_REASON["opinion"].format(re.sub(r"\s+", " ", m.group(0))))
+    for m in _HEDGE_WORDS.finditer(t):
+        w = m.group(0)
+        if w[:1] == "M" and w.lower() == "may":
+            # the month: "in May 2019", "May 5" — a capital May that does not open its sentence, or a number after it
+            sent_start = max((a for a, b in spans if a <= m.start()), default=0)
+            if m.start() != sent_start or re.match(r"\s*\d", t[m.end():]):
+                continue
+        add("hedge", m, "UNCHECKABLE", _LANG_REASON["hedge"].format(re.sub(r"\s+", " ", w)))
+    out.sort(key=lambda f: t.find(f["phrase"]) if f["phrase"] in t else 10 ** 9)
+    return out
+
+
+def _flag_note(flags: List[Dict[str, str]]) -> str:
     if not flags:
         return ""
-    return ("Can't check: " + "; ".join(f"'{f['sentence']}' {f['reason']}" for f in flags[:4]) + ".")
+    cant = [f for f in flags if f["status"] == "CANNOT_CHECK"]
+    unch = [f for f in flags if f["status"] == "UNCHECKABLE"]
+    parts = []
+    if cant:
+        parts.append("Can't check: " + "; ".join(f"'{f['sentence']}' {f['reason']}" for f in cant[:4]) + ".")
+    if unch:
+        parts.append("Not asserted as fact: " + "; ".join(f"'{f['sentence']}' ({f['kind']}, '{f['phrase']}')"
+                                                           for f in unch[:4]) + ".")
+    return " ".join(parts)
+
+
+_SENT_RANK = ("checked", "declined", "cannot_check", "uncheckable", "not_read")
+# A clause starts after a semicolon; after ", which" / ", who" (a relative clause set off by a comma); and after
+# "and" / "but" / "while" / "whereas" when a finite verb follows, so "covers five counties and employs 400 people"
+# is two claims and "the principal and the rate" is one. A verb is an auxiliary, a word in -ed, or a word in -s
+# that a number or a determiner follows ("serves six towns"). Rules only; a clause is a span of the sentence.
+_AUX = (r"is|was|are|were|has|have|had|will|would|can|could|did|does|do|may|might|must|should|shall|remains|"
+        r"remained|became|becomes")
+_NUM_OR_DET = (r"(?:\d|a\b|an\b|the\b|its\b|their\b|his\b|her\b|our\b|more\b|over\b|about\b|nearly\b|some\b|"
+               r"many\b|all\b|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|"
+               r"eleven\b|twelve\b|dozens\b|hundreds\b|thousands\b)")
+_CLAUSE_CUT = re.compile(
+    r";\s*"
+    r"|,\s*(?=(?:which|who)\s)"
+    r"|,\s+(?=(?:and|but|while|whereas)\s+(?:(?:the|its|their|his|her|our)\s+)?[a-z]+\s+(?:" + _AUX + r")\b)"
+    r"|,?\s+(?=(?:and|but|while|whereas)\s+(?:(?:also|then|now|later|still)\s+)?"
+    r"(?:(?:" + _AUX + r")\b|[a-z]+ed\b|[a-z]+s\s+" + _NUM_OR_DET + r"))", re.I)
+
+
+def clauses(sentence: str) -> List[Tuple[int, int]]:
+    """The clauses of one sentence as (start, end) spans into it, whitespace trimmed. Pure."""
+    cuts = [0] + [m.end() for m in _CLAUSE_CUT.finditer(sentence)] + [len(sentence)]
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        seg = sentence[a:b]
+        a2 = a + len(seg) - len(seg.lstrip(" ,;"))
+        b2 = a + len(seg.rstrip(" ,;"))
+        if b2 > a2:
+            out.append((a2, b2))
+    return out
+
+
+def _status(marks: List[str]) -> str:
+    return min(marks, key=_SENT_RANK.index) if marks else "not_read"
+
+
+def sentence_coverage(norm: str, checked_at: List[Tuple[int, int]], declined_at: List[Tuple[int, int]],
+                      flags: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """Each sentence of the (whitespace-normalised) text with what became of it, and, where it holds more than one
+    clause that says something, each clause with what became of that. A sentence that says nothing (a connective, a
+    heading of filler) is left out; one that says something and was neither checked, declined nor flagged is
+    `not_read`: the residue, verbatim. A sentence's status is the best of its clauses'; `also` names the rest."""
+    # where each flag sits in the normalised text: its phrase, searched inside its own sentence
+    flag_at = []
+    for f in flags:
+        sent = re.sub(r"\s+", " ", f["sentence"]).strip()
+        p0 = norm.replace("*", " ").find(sent) if sent else -1
+        if p0 < 0:
+            continue
+        q = norm.find(f["phrase"], p0)
+        if q >= 0:
+            flag_at.append((q, q + len(f["phrase"]), "cannot_check" if f["status"] == "CANNOT_CHECK" else "uncheckable"))
+
+    def marks_in(a: int, b: int) -> List[str]:
+        m = []
+        if any(x < b and a < y for x, y in checked_at):
+            m.append("checked")
+        if any(x < b and a < y for x, y in declined_at):
+            m.append("declined")
+        m += [k for x, y, k in flag_at if x < b and a < y]
+        return m
+
+    out = []
+    for a, b in sentences(norm):
+        s = norm[a:b]
+        rows = []
+        for ca, cb in clauses(s):
+            c = s[ca:cb]
+            mk = marks_in(a + ca, a + cb)
+            if mk or _material(c) or sentence_says_something(c):
+                rows.append({"text": c, "status": _status(mk)})
+        marks = marks_in(a, b)
+        if not marks and not rows and not (_material(s) or sentence_says_something(s)):
+            continue
+        row: Dict[str, Any] = {"text": s, "status": _status(marks)}
+        also = sorted({r["status"] for r in rows} | set(marks), key=_SENT_RANK.index)
+        also = [k for k in also if k != row["status"]]
+        if also:
+            row["also"] = also
+        if len(rows) > 1:
+            row["clauses"] = rows
+        out.append(row)
+    return out
+
+
+def _sentence_counts(rows: List[Dict[str, Any]]) -> Dict[str, int]:
+    return {k: sum(1 for r in rows if r["status"] == k) for k in _SENT_RANK}
+
+
+def _clause_counts(rows: List[Dict[str, Any]]) -> Dict[str, int]:
+    """The same count over clauses: a sentence of one clause counts once, a split one counts each clause."""
+    return _sentence_counts([c for r in rows for c in (r.get("clauses") or [r])])
 
 
 def audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True, attach=None) -> Dict[str, Any]:
@@ -4025,16 +4253,21 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
     steps = _read(plain)
     unread = _logic_unread(plain)
     unread_note = _LOGIC_UNREAD_NOTE.format("; ".join(f"'{x}'" for x in unread[:3])) if unread else ""
-    authorities = unnamed_authorities(plain)
+    flags = language_flags(plain)
+    cannot = [f for f in flags if f["status"] == "CANNOT_CHECK"]
     if not steps:
         empty = {"claims_found": 0, "results": [], "verdict": "NOTHING_TO_CHECK",
                  "note": ("No unambiguously checkable claim was found. The auditor extracts only "
                           "certain patterns (sums, percentages, pay, interest, dates, labels) — "
                           "it would rather miss a claim than check the wrong one."
                           + (" " + unread_note if unread_note else "")
-                          + (" " + _authority_note(authorities) if authorities else ""))}
-        if authorities:
-            empty["unnamed_authority"] = authorities
+                          + (" " + _flag_note(flags) if flags else ""))}
+        if flags:
+            empty["flags"] = flags
+        rows = sentence_coverage(re.sub(r"\s+", " ", text), [], [], flags)
+        if rows:
+            empty["coverage"] = {"complete": False, "checked": [], "sentences": rows,
+                                 "sentence_counts": _sentence_counts(rows), "clause_counts": _clause_counts(rows)}
         return empty
     compose_uses(steps, plain)
     norm, locate = _norm_pos(plain)
@@ -4107,7 +4340,7 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
             r["guidance"] = t["guidance"]
         results.append(r)
     leftover = _material_fragments(norm, [s_["claim"] for s_ in steps], locate)
-    complete = not leftover and not governed and not authorities
+    complete = not leftover and not governed and not cannot
     verdict = dres["verdict"]
     if governed and not checked:
         verdict = "INCOMPLETE"
@@ -4118,8 +4351,8 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
         note += "Not checked: " + "; ".join(f"'{x}'" for x in leftover[:4]) + ". "
     if governed:
         note += "Declined (governed, not asserted plainly): " + "; ".join(f"'{s_['claim']}'" for s_ in governed[:4]) + ". "
-    if authorities:
-        note += _authority_note(authorities) + " "
+    if flags:
+        note += _flag_note(flags) + " "
     if unread_note:
         note += unread_note + " "
     note += "Every claim shows its source quote; nothing was generated."
@@ -4137,9 +4370,20 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
                      "governed": [{"claim": s_["claim"], "by": s_["governed"]} for s_ in governed]},
         "note": note,
     }
-    if authorities:
-        out["unnamed_authority"] = authorities
-        out["coverage"]["unnamed_authority"] = [f["sentence"] for f in authorities]
+    if flags:
+        out["flags"] = flags
+
+    def _at(claims):
+        spans = []
+        for c in claims:
+            p_ = locate(c or "")
+            if p_ >= 0:
+                spans.append((p_, p_ + len(re.sub(r"\s+", " ", c).strip())))
+        return spans
+    rows = sentence_coverage(norm, _at([s_["claim"] for s_ in checked]), _at([s_["claim"] for s_ in governed]), flags)
+    out["coverage"]["sentences"] = rows
+    out["coverage"]["sentence_counts"] = _sentence_counts(rows)
+    out["coverage"]["clause_counts"] = _clause_counts(rows)
     # the questions at the top: each fact a check asked for and the text did not state, once, with the claim it
     # was asked at (the source quote) and the domain whose packet takes the answer, so a caller learns what to
     # send without reading every result

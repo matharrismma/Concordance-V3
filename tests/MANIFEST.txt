@@ -227,6 +227,7 @@ test_si_units.py
 test_sky_coincidence.py
 test_slotfill.py
 test_unnamed_authority.py
+test_language_flags.py
 test_smith_chart.py
 test_soil_science.py
 test_spectral.py
