@@ -417,3 +417,13 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     if not results:
         results.append(na("formal_logic", "no LOGIC_VERIFY artifacts present"))
     return results
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "syllogism", "premise", "premises", "conclusion", "valid argument", "implication", "logically valid",
+    "inference", "implies", "equivalent", "equivalent to", "logically equivalent", "tautology", "contrapositive",
+    "biconditional", "if and only if", "de morgan", "modus ponens", "modus tollens", "consequent", "antecedent",
+)

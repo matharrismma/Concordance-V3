@@ -239,3 +239,11 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'NUT_VERIFY', _RULES, domain='nutrition', none_reason='no NUT_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "calories", "protein", "carbs", "carbohydrate", "vitamin", "serving", "servings",
+)

@@ -425,3 +425,12 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     if not results:
         results.append(na("energy", "no ENERGY_VERIFY artifacts present"))
     return results
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "off grid", "solar panel", "solar panels", "battery bank", "kwh per day", "watt hours", "kilowatt hours",
+    "amp hours", "inverter", "generator sizing", "daily consumption", "solar yield", "peak sun hours",
+)

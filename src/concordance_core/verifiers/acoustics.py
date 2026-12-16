@@ -176,3 +176,13 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'ACOUS_VERIFY', _RULES, domain='acoustics', none_reason='no ACOUS_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "resonance", "resonant", "pitch", "decibel", "decibels", "sound wave", "hertz", "harmonic", "harmonics",
+    "overtone", "overtones", "fundamental frequency", "wavelength", "sound intensity", "sound pressure",
+    "speed of sound",
+)

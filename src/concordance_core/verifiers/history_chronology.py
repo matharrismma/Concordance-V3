@@ -306,3 +306,12 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'HIST_VERIFY', _RULES, domain='history_chronology', none_reason='no HIST_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "bce", "century", "centuries", "elapsed years", "years between", "lasted", "dynasty", "ancient", "millennium",
+    "reign",
+)

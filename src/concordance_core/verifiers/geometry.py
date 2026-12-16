@@ -685,3 +685,15 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'GEOM_VERIFY', _RULES, domain='geometry', none_reason='no GEOM_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "triangle", "rectangle", "circle", "area", "perimeter", "angle", "angles", "radius", "diameter", "hypotenuse",
+    "pythagorean", "cube", "volume", "cubic", "sphere", "cylinder", "prism", "surface area", "circumference",
+    "right triangle", "right angle", "isosceles", "equilateral", "scalene", "legs", "ladder", "leaning",
+    "interior angles", "polygon", "quadrilateral", "pentagon", "hexagon", "heptagon", "octagon", "nonagon",
+    "decagon",
+)

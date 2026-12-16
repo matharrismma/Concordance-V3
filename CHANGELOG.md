@@ -5,6 +5,13 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A vocabulary section in each domain (2026-12-16): every verifier module now declares `VOCABULARY`, the everyday
+  words and phrases for its claims (984 across 78 domains), moved out of the one central table in `domain_resolver.py`,
+  which now reads each module's section from source. Routing is unchanged: the resolver's index is byte-identical
+  before and after. A domain without a section fails `tests/test_domain_resolver.py`. The auditor uses it: a sentence
+  or clause that nothing read, and that one domain's vocabulary clearly fits, carries `nearest_domain` (the domain and
+  the words that matched) — the reader still missing, never a verdict.
+
 - A quotation is held to the passage it cites (2026-12-16): four or more quoted words beside a "Work chapter:verse"
   reference ('"In the beginning was the Word" (John 1:1)', 'John 1:1 says, "…"') are read (extractor `quotation`) and
   checked by `linguistics.quotation` against the passage the host's library holds. `library.passage(ref)` is new and

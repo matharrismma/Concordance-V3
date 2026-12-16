@@ -275,3 +275,13 @@ _RULES = [
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, "CONDMAT_VERIFY", _RULES, domain="condensed_matter",
                     none_reason="no CONDMAT_VERIFY artifacts present")
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "phonon", "fermi energy", "fermi level", "bragg", "crystal lattice", "unit cell", "debye temperature",
+    "band gap", "quantum hall", "superconductor", "semiconductor", "lattice constant", "brillouin zone",
+    "solid state",
+)

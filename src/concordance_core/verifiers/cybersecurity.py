@@ -211,3 +211,12 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'CYBER_VERIFY', _RULES, domain='cybersecurity', none_reason='no CYBER_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "password entropy", "password strength", "tls version", "cvss", "cvss score", "subnet", "subnet mask", "cidr",
+    "port number", "well known port", "open port", "firewall rule", "brute force attack",
+)

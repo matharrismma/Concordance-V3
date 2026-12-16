@@ -56,171 +56,24 @@ _INCLUDE_DOCSTRINGS = True           # source (3); toggled off in tuning to isol
 # version-controlled, and still only a CONFIRM-menu (the person picks). A term may list under several
 # domains when it is genuinely shared (the menu then offers both). Phrases are <=3 words, tokens >=3
 # chars (one- and two-letter cues like "f-stop" don't tokenize, so they're spelled out: "aperture").
-_SYNONYMS: Dict[str, Tuple[str, ...]] = {
-    "public_finance": ("bond par", "revenue bond", "pilot payment", "payment in lieu", "abatement", "abated",
-                       "millage", "mills", "assessment ratio", "debt service", "interest only", "issuance cost",
-                       "amortization schedule", "development authority", "ad valorem"),
-    # ── reach (issue #11, 2026-10-16): everyday vocabulary for the 29 registered domains that had none.
-    # Written as _phrases tokenizes a query; words another domain owns are deliberately left out.
-    "approximation": ('ballpark', 'rough estimate', 'approximately', 'roughly', 'order magnitude', 'close enough', 'within percent', 'give take', 'estimate within'),
-    "archaeology": ('carbon dating', 'radiocarbon dating', 'radiometric dating', 'half lives', 'artifact age', 'dating the sample', 'potassium argon', 'uranium lead', 'decay dating', 'sample age'),
-    "architecture": ('floor area ratio', 'occupant load', 'stair riser', 'stair tread', 'window wall ratio', 'building code', 'load bearing wall', 'egress', 'building height', 'setback', 'occupancy limit'),
-    "atomic": ('electron configuration', 'quantum numbers', 'electron shell', 'valence electrons', 'orbital', 'orbitals', 'principal quantum', 'energy level', 'fine structure', 'shell capacity', 'subshell', 'aufbau', 'pauli exclusion', 'hund rule'),
-    "chess": ('chess', 'checkmate', 'stalemate', 'castling', 'passant', 'chessboard', 'chess position', 'chess move', 'fen position', 'knight', 'bishop', 'rook'),
-    "condensed_matter": ('phonon', 'fermi energy', 'fermi level', 'bragg', 'crystal lattice', 'unit cell', 'debye temperature', 'band gap', 'quantum hall', 'superconductor', 'semiconductor', 'lattice constant', 'brillouin zone', 'solid state'),
-    "cybersecurity": ('password entropy', 'password strength', 'tls version', 'cvss', 'cvss score', 'subnet', 'subnet mask', 'cidr', 'port number', 'well known port', 'open port', 'firewall rule', 'brute force attack'),
-    "document_validation": ('isbn', 'luhn', 'check digit', 'credit card number', 'ean', 'upc', 'barcode', 'valid isbn', 'checksum digit', 'card number valid'),
-    "electrochemistry": ('nernst equation', 'cell potential', 'electrode potential', 'faraday', 'electrolysis', 'galvanic cell', 'voltaic cell', 'half cell', 'reduction potential', 'half reaction', 'electroplating', 'cell emf'),
-    "elliptic_curves": ('elliptic curve', 'bsd', 'birch swinnerton', 'swinnerton dyer', 'rank the curve', 'mordell', 'weierstrass', 'rational points', 'cremona'),
-    "energy": ('off grid', 'solar panel', 'solar panels', 'battery bank', 'kwh per day', 'watt hours', 'kilowatt hours', 'amp hours', 'inverter', 'generator sizing', 'daily consumption', 'solar yield', 'peak sun hours'),
-    "game_theory": ('nash equilibrium', 'prisoner dilemma', 'prisoners dilemma', 'dominant strategy', 'payoff matrix', 'expected payoff', 'zero sum', 'zero sum game', 'mixed strategy', 'tit for tat', 'iterated game', 'best response'),
-    "information_theory": ('shannon entropy', 'bits entropy', 'channel capacity', 'hamming distance', 'binary symmetric channel', 'bits per symbol', 'mutual information', 'huffman', 'compression ratio', 'information content', 'surprisal'),
-    "linear_algebra": ('dot product', 'cross product', 'matrix', 'matrices', 'determinant', 'eigenvalue', 'eigenvalues', 'eigenvector', 'vector magnitude', 'unit vector', 'matrix multiplication', 'transpose', 'inverse matrix', 'identity matrix', 'linear transformation', 'rank the matrix', 'angle between vectors'),
-    "manufacturing": ('six sigma', 'sigma level', 'control limits', 'control chart', 'process capability', 'cpk', 'tolerance stack', 'tolerance stackup', 'defects per million', 'dpmo', 'upper control limit', 'lower control limit'),
-    "materials_science": ('stress strain', 'young modulus', 'youngs modulus', 'tensile strength', 'yield strength', 'thermal expansion', 'coefficient expansion', 'hardness', 'mohs hardness', 'brinell', 'rockwell', 'elastic modulus', 'alloy', 'ductile', 'brittle'),
-    "molecular_geometry": ('vsepr', 'molecular geometry', 'molecular shape', 'bond angle', 'bond angles', 'tetrahedral', 'trigonal planar', 'trigonal bipyramidal', 'octahedral', 'bent molecule', 'linear molecule', 'lone pairs', 'electron domains', 'electron geometry', 'steric number'),
-    "neuroscience": ('action potential', 'resting potential', 'membrane potential', 'nernst potential', 'goldman', 'goldman equation', 'weber fechner', 'just noticeable difference', 'neuron', 'neurons', 'synapse', 'ion channel', 'sodium potassium', 'myelin', 'refractory period'),
-    "operations_research": ('linear programming', 'linear program', 'feasible region', 'critical path', 'critical path method', 'pert', 'knapsack', 'assignment problem', 'simplex', 'objective function', 'optimal solution', 'minimize cost', 'maximize profit', 'transportation problem'),
-    "periodic_table": ('periodic table', 'atomic number', 'atomic mass', 'element symbol', 'noble gas', 'noble gases', 'halogen', 'halogens', 'alkali metal', 'transition metal', 'isotope', 'isotopes', 'moseley', 'group and period', 'which element', 'atomic weight'),
-    "philosophy": ('modal logic', 'necessarily', 'possible worlds', 'ethical framework', 'utilitarian', 'utilitarianism', 'deontology', 'deontological', 'virtue ethics', 'categorical imperative', 'epistemology', 'priori', 'posteriori', 'law identity', 'ship theseus', 'trolley problem', 'justified true belief', 'ontology', 'metaphysics', 'consequentialism', 'empiricism', 'rationalism'),
-    "photonics": ('waveguide', 'ring resonator', 'free spectral range', 'fiber loss', 'attenuation', 'electro optic', 'half wave voltage', 'second harmonic', 'slope efficiency', 'silicon photonics', 'photonic', 'single mode fiber', 'fiber optic', 'cutoff wavelength'),
-    "polynomial": ('rational root', 'rational roots', 'root theorem', 'polynomial', 'polynomials', 'integer coefficients', 'synthetic division', 'factor the polynomial', 'polynomial zeros'),
-    "pressure_fighting": ('pressure fighting', 'combat grammar', 'pressure fighter', 'cutting the ring', 'ring control', 'octagon control', 'forward pressure', 'clinch', 'takedown', 'guard pass', 'ground and pound', 'striking range'),
-    "retrieval": ('search precision', 'search recall', 'retrieval precision', 'retrieval recall', 'reciprocal rank', 'target rank', 'top result rank', 'false silence', 'retrieval quality'),
-    "rhetoric": ('straw man', 'strawman', 'slippery slope', 'red herring', 'appeal authority', 'appeal emotion', 'begging the question', 'false dilemma', 'circular reasoning', 'non sequitur', 'quoque', 'hasty generalization', 'rhetorical', 'persuasion', 'ethos', 'pathos', 'logos'),
-    "sound_law": ('grimm law', 'grimms law', 'sound shift', 'sound change', 'consonant shift', 'verner law', 'verners law', 'great vowel shift', 'cognate', 'cognates', 'proto indo european', 'proto germanic', 'umlaut', 'ablaut', 'lenition', 'palatalization', 'dissimilation', 'historical linguistics'),
-    "spectral": ('change domain', 'diagonalize', 'diagonalization', 'eigenbasis', 'fourier transform', 'fourier', 'convolution theorem', 'frequency domain', 'time domain', 'laplace transform', 'transform and solve', 'basis change', 'spectral decomposition', 'map back'),
-    "sports_analytics": ('batting average', 'pythagorean expectation', 'elo rating', 'elo', 'expected score', 'games behind', 'win percentage', 'runs scored', 'runs allowed', 'points per game', 'base percentage', 'slugging percentage', 'rating update'),
-    "electrical": ("amp", "amps", "amperage", "volt", "volts", "voltage", "watt", "watts", "wattage",
-                   "circuit", "breaker", "wiring", "outlet", "ohm", "ohms", "resistor", "capacitor",
-                   "horsepower", "kilowatt"),
-    "units": ("convert", "conversion", "fahrenheit", "celsius", "kelvin", "metric", "gallons",
-              "liters", "ounces", "kilograms", "miles", "kilometers", "cups", "tablespoons",
-              "mile", "meters", "meter", "kilometer", "inch", "inches",
-              "yard", "yards", "centimeter", "centimeters", "millimeter"),
-    "physical_constants": ("speed of light", "planck", "planck constant", "avogadro",
-                           "avogadro's number", "boltzmann", "gravitational constant",
-                           "elementary charge", "gas constant", "fine structure", "electron mass",
-                           "proton mass", "vacuum permittivity"),
-    "probability": ("odds", "chance", "chances", "likelihood", "dice", "roll", "rolling", "coin",
-                    "flip", "probability", "lottery"),
-    "statistics": ("average", "mean", "median", "deviation", "variance", "correlation", "sample",
-                   "samples", "confidence", "regression", "percentile", "measurements", "measurement"),
-    "mathematics": ("prove", "proof", "equation", "simplify", "identity", "expression",
-                    "derivative", "integral", "algebra", "fibonacci", "golden ratio",
-                    "square root", "to the power", "power of", "squared", "cubed",
-                    "percent", "percentage"),
-    "geometry": ("triangle", "rectangle", "circle", "area", "perimeter", "angle", "angles",
-                 "radius", "diameter", "hypotenuse", "pythagorean", "cube", "volume", "cubic",
-                 "sphere", "cylinder", "prism", "surface area", "circumference",
-                 # the implicit framings a geometric WORD PROBLEM uses without naming the shape
-                 # (reach, 2026-10-27): the classic right-triangle setup ("a ladder ... reaches ... up"),
-                 # triangle types, named polygons the angle-sum verifier handles, and the interior-angle cue.
-                 "right triangle", "right angle", "isosceles", "equilateral", "scalene", "legs",
-                 "ladder", "leaning", "interior angles", "polygon", "quadrilateral", "pentagon",
-                 "hexagon", "heptagon", "octagon", "nonagon", "decagon"),
-    "number_theory": ("prime", "primes", "factor", "factors", "divisible", "remainder", "modulo",
-                      "divisor", "divisors", "number of divisors", "factorial"),
-    "combinatorics": ("choose", "combination", "combinations", "permutation", "permutations",
-                      "arrange", "arrangement", "arrangements", "ways to arrange", "ways to choose",
-                      "derangement", "derangements", "binomial coefficient"),
-    "labor": ("hourly", "per hour", "an hour", "hourly rate", "wage", "wages", "salary",
-              "annual salary", "overtime", "gross pay", "net pay", "paycheck", "minimum wage",
-              "hours worked", "hours", "hour", "paid", "earnings", "take home", "pay period"),
-    # wordcraft IS our phonics program (CMU/ARPABET: rhyme, homophone, silent letter, vowel/edge
-    # sound, syllables) AND the etymology shelf (Webster 1913: "X comes from Latin"). Both verify
-    # here, so both route here.
-    "wordcraft": ("homophone", "homophones", "anagram", "anagrams", "palindrome", "syllable",
-                  "syllables", "vowel", "vowels", "consonant", "consonants", "silent letter",
-                  "silent", "pronounced", "phoneme", "begins with", "starts with",
-                  "most common letter", "spelled", "letters in",
-                  # phonics (the pronunciation shelf)
-                  "rhyme", "rhymes", "rhyming", "vowel sound", "long vowel", "short vowel",
-                  "the sound", "sound of",
-                  # etymology (the Webster 1913 shelf)
-                  "etymology", "from latin", "from greek", "from arabic", "from french",
-                  "comes from latin", "comes from greek", "derives from", "derived from",
-                  "latin word", "greek word", "loanword", "root word", "originally meant",
-                  "borrowed from"),
-    "chemistry": ("molar", "molarity", "mole", "moles", "compound", "concentration", "stoichiometry",
-                  "reaction", "molar mass", "molecular weight", "molecular mass", "grams per mole",
-                  "acidic", "sodium", "chloride", "solute",
-                  # chirality & asymmetric autocatalysis (Kagan-Soai; the ee/amplification verifiers)
-                  "chirality", "chiral", "enantiomer", "enantiomers", "enantiomeric excess", "racemic",
-                  "autocatalysis", "autocatalytic", "homochirality", "optical purity", "asymmetric synthesis"),
-    "physics": ("velocity", "acceleration", "momentum", "gravity", "friction", "kinetic",
-                "terminal velocity", "projectile", "newtons", "accelerating", "accelerates",
-                "from rest", "deceleration", "free fall"),
-    "thermodynamics": ("heat", "cool", "cooling", "boil", "boiling", "freeze", "entropy",
-                       "specific heat", "insulation", "thermal", "btus"),
-    "nuclear_physics": ("radioactive", "radioactivity", "half life", "isotope", "decay",
-                        "radiation", "becquerel"),
-    "construction": ("joist", "joists", "stud", "studs", "rafter", "rafters", "framing", "lumber",
-                     "load bearing", "footing", "drywall", "square foot", "per square"),
-    "real_estate": ("mortgage", "down payment", "closing cost", "property tax", "home loan",
-                    "amortization", "escrow", "refinance"),
-    "finance": ("interest", "compound interest", "savings", "invest", "invested", "investment",
-                "loan", "principal", "retirement", "dividend", "grow at", "dollars", "grow",
-                "compound", "compounded", "compounding", "doubles", "annually"),
-    "genetics": ("punnett", "punnett square", "allele", "alleles", "dominant", "recessive",
-                 "genotype", "phenotype", "heredity", "inherited", "recombination", "chromosome"),
-    "hydrology": ("rainfall", "rain", "rain barrel", "rainwater", "runoff", "watershed", "drainage",
-                  "aquifer", "flow rate", "cubic feet", "gallons off"),
-    "oceanography": ("seawater", "salinity", "tide", "tides", "saltwater", "brackish"),
-    "agriculture": ("seed", "seeds", "planting", "acre", "acres", "crop", "crops", "fertilizer",
-                    "livestock", "harvest", "bushel", "pasture", "manure"),
-    "soil_science": ("soil", "compost", "loam", "topsoil", "amendment", "tilth"),
-    "music_theory": ("chord", "chords", "note", "notes", "scale", "interval", "octave", "triad",
-                     "key signature",
-                     # the geometry IN music: intervals are exact frequency ratios (reach, 2026-10-27)
-                     "perfect fifth", "perfect fourth", "major third", "minor third", "frequency ratio",
-                     "semitone", "semitones", "equal temperament", "circle of fifths", "just intonation"),
-    "calendar_time": ("days between", "weekday", "leap year", "passover", "pentecost", "easter",
-                      "how many days", "date falls", "day of the week", "fell on", "what day",
-                      "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"),
-    "exercise_science": ("protein per", "bodyweight", "reps", "heart rate", "workout", "one rep",
-                         "calories burned"),
-    "formal_logic": ("syllogism", "premise", "premises", "conclusion", "valid argument",
-                     "implication", "logically valid", "inference", "implies", "equivalent",
-                     "equivalent to", "logically equivalent", "tautology", "contrapositive",
-                     "biconditional", "if and only if", "de morgan", "modus ponens",
-                     "modus tollens", "consequent", "antecedent"),
-    # linguistics is GENERAL; Strong's/Biblical word relations are one specialized lane, NOT the
-    # primary meaning of linguistics (Matt, 2026-10-10). General etymology lives in wordcraft
-    # (Webster shelf); historical sound change in sound_law. Keep the general cognate cue here.
-    "linguistics": ("cognate", "cognates"),
-    "history_chronology": ("bce", "century", "centuries", "elapsed years", "years between",
-                           "lasted", "dynasty", "ancient", "millennium", "reign"),
-    "computer_science": ("logic gate", "and gate", "boolean", "binary", "algorithm", "truth table",
-                         "bitwise"),
-    "cryptography": ("password", "passphrase", "encryption", "encrypt", "brute force", "cipher",
-                     "key length", "entropy bits"),
-    "networking": ("subnet", "subnet mask", "cidr", "hosts", "bandwidth", "packet loss"),
-    "optics": ("wavelength", "refraction", "focal length", "nanometer", "diffraction", "prism",
-               # the double slit (fringe = optics.double_slit; matter wave = optics.de_broglie)
-               "double slit", "double-slit", "interference pattern", "fringe", "fringes", "fringe spacing",
-               "young's experiment", "de broglie", "matter wave"),
-    "quantum_computing": ("born rule", "amplitude squared", "squared amplitude", "probability amplitude",
-                          "qubit", "qubits", "superposition", "wavefunction", "wave function",
-                          "wavefunction collapse", "measure the state", "measurement outcome"),
-    "acoustics": ("resonance", "resonant", "pitch", "decibel", "decibels", "sound wave", "hertz",
-                  # curves have sound: the wave relation c=fλ and the harmonic series (reach, 2026-10-27)
-                  "harmonic", "harmonics", "overtone", "overtones", "fundamental frequency",
-                  "wavelength", "sound intensity", "sound pressure", "speed of sound"),
-    "photography": ("aperture", "shutter", "shutter speed", "exposure", "depth of field"),
-    "nutrition": ("calories", "protein", "carbs", "carbohydrate", "vitamin", "serving", "servings"),
-    "astronomy": ("light year", "planet", "orbit", "galaxy", "parsec", "magnitude", "nebula"),
-    "ephemeris": ("full moon", "new moon", "sunrise", "sunset", "moon phase", "solstice", "equinox"),
-    "geology": ("mineral", "sediment", "strata", "erosion", "fault", "earthquake", "radiometric"),
-    "meteorology": ("frost", "dew point", "humidity", "forecast", "wind chill", "barometric"),
-    "geography": ("latitude", "longitude", "elevation", "population", "distance between"),
-    "law": ("contract", "clause", "liability", "statute", "lawsuit", "jurisdiction", "signature clause"),
-    "governance": ("decision packet", "witnesses", "quorum", "bylaws", "consensus"),
-    "economics": ("inflation", "supply", "demand", "unemployment", "recession"),
-    "ecology": ("ecosystem", "biodiversity", "food web", "carbon", "sequestration", "habitat"),
-    "biology": ("enzyme", "organism", "mitosis", "photosynthesis", "respiration"),
-    "medicine": ("dose", "dosage", "milligrams", "symptom", "blood pressure", "medication"),
-}
+# Each domain keeps its own, as VOCABULARY in its verifier module (2026-12-16), read here from the source.
+
+
+def vocabulary_of(source: Path) -> Tuple[str, ...]:
+    """A verifier module's VOCABULARY, read from its source without importing it; () where it declares none."""
+    try:
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+    except (SyntaxError, OSError):
+        return ()
+    for node in tree.body:
+        if (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "VOCABULARY" for t in node.targets)
+                and isinstance(node.value, (ast.Tuple, ast.List))):
+            return tuple(e.value for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str))
+    return ()
+
+
+_SOURCES = Path(__file__).resolve().parent / "verifiers"
+_SYNONYMS: Dict[str, Tuple[str, ...]] = {}   # domain -> its VOCABULARY, filled by _build()
 Index = Dict[str, Dict[str, float]]   # phrase -> {domain: weight}
 
 _INDEX: Index = {}
@@ -300,12 +153,14 @@ def _build() -> None:
     global _BUILT
     if _BUILT:
         return
+    _SYNONYMS.update({dom: vocabulary_of(_SOURCES / f"{dom}.py")
+                      for dom in {_canon_of(modpath) for modpath in VERIFIERS.values()}})
     _DOMAINS.update(_add_names(_INDEX, VERIFIERS, _SYNONYMS))
     doc_terms: Dict[str, Dict[str, int]] = {}   # domain -> {word: count}
     for dom in sorted(_DOMAINS):
         # module docstring words (counted now, idf-weighted after the full pass)
         counts: Dict[str, int] = {}
-        for w in _WORD.findall(_add_checks(_INDEX, Path(__file__).resolve().parent / "verifiers" / f"{dom}.py", dom)):
+        for w in _WORD.findall(_add_checks(_INDEX, _SOURCES / f"{dom}.py", dom)):
             if w in _STOP or len(w) < 4:
                 continue
             counts[w] = counts.get(w, 0) + 1

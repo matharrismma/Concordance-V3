@@ -125,3 +125,12 @@ _RULES = [
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, "ECHEM_VERIFY", _RULES, domain="electrochemistry",
                     none_reason="no ECHEM_VERIFY artifacts present")
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "nernst equation", "cell potential", "electrode potential", "faraday", "electrolysis", "galvanic cell",
+    "voltaic cell", "half cell", "reduction potential", "half reaction", "electroplating", "cell emf",
+)

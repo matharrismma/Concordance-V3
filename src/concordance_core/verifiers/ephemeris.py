@@ -1797,3 +1797,11 @@ GOLDEN_EXAMPLE = {"orbit_semi_major_m": 1.496e11, "orbit_central_mass_kg": 1.989
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'EPH_VERIFY', _RULES, domain='ephemeris', none_reason='no artifact provided')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "full moon", "new moon", "sunrise", "sunset", "moon phase", "solstice", "equinox",
+)

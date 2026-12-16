@@ -362,3 +362,13 @@ GOLDEN_EXAMPLE = {"variable_values": {"x": 1.0},
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'OR_VERIFY', _RULES, domain='operations_research', none_reason='no OR_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "linear programming", "linear program", "feasible region", "critical path", "critical path method", "pert",
+    "knapsack", "assignment problem", "simplex", "objective function", "optimal solution", "minimize cost",
+    "maximize profit", "transportation problem",
+)

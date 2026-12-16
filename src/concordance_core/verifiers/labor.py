@@ -223,3 +223,13 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'LABOR_VERIFY', _RULES, domain='labor', none_reason='no LABOR_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "hourly", "per hour", "an hour", "hourly rate", "wage", "wages", "salary", "annual salary", "overtime",
+    "gross pay", "net pay", "paycheck", "minimum wage", "hours worked", "hours", "hour", "paid", "earnings",
+    "take home", "pay period",
+)
