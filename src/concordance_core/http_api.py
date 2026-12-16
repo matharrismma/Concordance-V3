@@ -363,7 +363,6 @@ footer{margin-top:2.5rem;font-size:.9rem}
 <h2>For developers and agents</h2>
 <p>MCP (Streamable HTTP): <code data-here="/mcp">/mcp</code></p>
 <p>HTTP: <code>curl -s -X POST <span data-here="/audit">/audit</span> -d '{"text":"A $200,000 loan at 6% for 30 years costs $1,199.10 a month."}'</code></p>
-<p class="muted">Every verifier and check: <a href="/capabilities">/capabilities</a>. Recent sealed records: <a href="/seals">/seals</a>. The ledger's own check: <a href="/ledger/verify">/ledger/verify</a>.</p>
 <footer class="muted">Checks arithmetic and formula application only, never whether a correct result is safe, lawful, or suitable. A verdict covers the checked claims, not the text around them.</footer>
 """
 
@@ -382,7 +381,7 @@ function render(r,box){box.textContent='';const d=el('div','report');box.appendC
   for(const f of r.flags){const li=el('li');li.appendChild(el('span','v cannot_check','"'+f.phrase+'"'));li.appendChild(document.createTextNode(' '+(KIND[f.kind]||f.kind)));u.appendChild(li);}}
  const rows=(r.coverage||{}).sentences||[];if(rows.length){d.appendChild(el('b',null,'Sentence by sentence'));const u=el('ul');d.appendChild(u);
   for(const s of rows){const li=el('li');li.appendChild(el('span','v '+s.status,SENT[s.status]||s.status));li.appendChild(document.createTextNode(' '+s.text));u.appendChild(li);}}
- if(r.seal&&r.seal.content_hash){const p=el('p');const a=el('a',null,'Sealed record '+r.seal.content_hash.slice(0,12)+'... re-check it');a.href='/s/'+r.seal.content_hash+'?html=1';p.appendChild(a);d.appendChild(p);}
+ if(r.seal&&r.seal.content_hash){const p=el('p');const a=el('a',null,'Sealed record '+r.seal.content_hash.slice(0,12)+'... re-check it');a.href=r.seal.cite_url||('/s/'+r.seal.content_hash);p.appendChild(a);d.appendChild(p);}
  else d.appendChild(el('p','muted',r.seal===undefined&&box.id==='sample'?'The sample is shown unsealed; your own check is sealed when a claim is checked.':'Nothing was sealed: no claim was checked.'));}
 document.querySelectorAll('[data-here]').forEach(e=>{e.textContent=location.origin+e.dataset.here;});
 render(SAMPLE,document.getElementById('sample'));

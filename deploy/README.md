@@ -14,9 +14,10 @@ Four steps on the box (`nh@5.78.186.55`), each reversible:
    the app proxies back to V3.
 4. **narrowhighway.com front** — needs step 1 and V3 at or past the commit that added the front page. Paste
    `deploy/Caddyfile.com.snippet` into the `route {}` of `narrowhighway.com` above the `:8002` catch-all, validate
-   and reload Caddy as in step 2. A browser at `https://narrowhighway.com/` now gets V3's page: paste text, get
-   the audit report, with a sample the engine computes itself. The checks, receipt pages and `/mcp` on .com hit V3
-   too (its eight tools; v2's full tool set stays at `api.narrowhighway.com/mcp`); every other .com page stays on v2.
+   and reload Caddy as in step 2. A browser at `https://narrowhighway.com/` now gets V3's page (paste text, get the
+   audit report, with a sample the engine computes itself); `/audit` and `/mcp` on .com are V3 (eight tools; v2's
+   full set stays at `api.narrowhighway.com/mcp`). `/s/*`, `/verify`, `/capabilities`, `/seals` and every other
+   page stay on v2: v2 seals are already cited there and v2 pages read v2's shapes. The snippet says why, line by line.
 
 Verify from anywhere:
 ```

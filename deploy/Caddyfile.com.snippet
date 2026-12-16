@@ -1,9 +1,20 @@
 # Paste INSIDE the `route { ... }` block of narrowhighway.com, ABOVE the `reverse_proxy 127.0.0.1:8002` catch-all
-# (after the redir lines and the /releases handle). Caddy matches in order; these paths go to V3 (:8020).
-# `/` is V3's front page for a browser (paste text, get the report) and its route list for anything else.
-# /mcp is V3's eight tools (Streamable HTTP); v2's full tool set stays at api.narrowhighway.com/mcp (:8003).
-# Every other .com page keeps going to v2 on :8002 until it is moved on purpose.
-		@v3com path / /mcp /mcp/* /verify /discern /audit /scribe /find /capabilities /health /schema/* /s/* /seal /seals /ledger/*
+# (after the redir lines and the /releases handle). Caddy matches in order; these go to V3 (:8020).
+#   /  for a browser (Accept: text/html): V3's front page (paste text, get the report). Anything else asking / stays on v2.
+#   /audit: what that page posts to. v2's checkit page posts the same {text} and reads the same report; seals cite
+#           https://narrowhighway.org/s/<hash> (CONCORDANCE_PUBLIC_BASE), which the .org app serves from V3.
+#   /mcp: V3's eight tools. v2's full tool set stays at https://api.narrowhighway.com/mcp (:8003).
+# Not moved on purpose: /s/* (v2 seals already cited at narrowhighway.com/s/<hash> would 404), /verify, /capabilities and
+# /seals (v2 pages read v2's shapes from them), and every other page.
+		@v3front {
+			path /
+			header Accept *text/html*
+		}
+		reverse_proxy @v3front 127.0.0.1:8020 {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+		}
+		@v3com path /audit /mcp /mcp/*
 		reverse_proxy @v3com 127.0.0.1:8020 {
 			lb_try_duration 10s
 			lb_try_interval 250ms
