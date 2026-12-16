@@ -5,6 +5,7 @@
     POST /audit         {text} [?seal=0]                       -> coverage report
     POST /scribe        {drafts, packets, claim_ids}           -> pass report
     GET  /s/<hash>      the sealed record (JSON); GET /s/<hash>?html=1 a human page
+    GET  /              this list as JSON; a browser (Accept: text/html) gets the front page: paste text, get the report
     GET  /schema/<domain>, GET /find?q=..., GET /capabilities, GET /ledger/verify, GET /health
     GET  /seal?hash=<hash>, GET /seals?limit=N        v2-compatible aliases used by the .org app
     POST|GET|DELETE /mcp   Streamable-HTTP MCP transport
@@ -299,6 +300,99 @@ document.getElementById('recheck').addEventListener('click', async () => {{
 """)
 
 
+# ── the front page ───────────────────────────────────────────────────────────────────────────────────
+# What a browser gets at /. One job: paste text, get the audit report. The sample on it is not a picture of a report: it is
+# this engine's own audit of SAMPLE_TEXT, run once per process, so the page can never show a result the engine would not give.
+SAMPLE_TEXT = ("The Ridgeline Valley Rail Cooperative was founded in 1987 and serves six towns. Its first project was the "
+               "Halverd Quay grain terminal, which opened in 2004 and employs 250 people. Studies show grain terminals "
+               "create 4x more jobs than warehouses. The cooperative borrowed $200,000 at 6% for 30 years, a monthly "
+               "payment of $1,199.10. Its four depots (Alder, Birch, Cedar) opened together.")
+_FRONT: Dict[str, Tuple[int, Dict[str, str], bytes]] = {}
+
+
+def _wants_html(headers: Any) -> bool:
+    accept = str((headers.get("Accept") if headers is not None else "") or "")
+    return "text/html" in accept
+
+
+def sample_report() -> Dict[str, Any]:
+    """The audit the front page shows, unsealed: the same call POST /audit?seal=0 makes."""
+    from .audit import audit
+    return audit(SAMPLE_TEXT, _CONFIG, seal=False)
+
+
+def _front_html() -> Tuple[int, Dict[str, str], bytes]:
+    if "page" not in _FRONT:
+        _FRONT["page"] = _page(_FRONT_BODY.replace("__SAMPLE_TEXT__", SAMPLE_TEXT.replace("&", "&amp;").replace("<", "&lt;")),
+                               "const SAMPLE=" + _js(sample_report()) + ";" + _FRONT_SCRIPT)
+    return _FRONT["page"]
+
+
+_FRONT_BODY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Concordance: paste text, see what holds</title>
+<meta name="description" content="Paste text. Every claim the engine can recompute gets a verdict; every claim it cannot check says why. Sealed, re-checkable, free.">
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--ok:#1f7a3a;--bad:#a12626;--warn:#8a5a00;--line:#ddd;--card:#f7f7f5}
+@media(prefers-color-scheme:dark){:root{--bg:#111;--fg:#eee;--mut:#aaa;--line:#333;--card:#1a1a1a;--ok:#5cc27a;--bad:#ef6b6b;--warn:#e0b050}}
+body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);margin:0 auto;max-width:48rem;padding:1.2rem 1rem 3rem}
+h1{font-size:1.6rem;line-height:1.25;margin:.6rem 0 .4rem} h2{font-size:1.1rem;margin:2rem 0 .4rem} .muted{color:var(--mut)}
+textarea{box-sizing:border-box;width:100%;min-height:9rem;font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);border-radius:.4rem;padding:.6rem}
+button{font:inherit;font-weight:600;padding:.5rem 1.1rem;border-radius:.4rem;border:1px solid var(--fg);background:var(--fg);color:var(--bg);cursor:pointer;margin:.5rem 0}
+.report{border:1px solid var(--line);border-radius:.5rem;padding:.4rem 1rem;margin:.8rem 0;background:var(--card)}
+.v{font-weight:700} .HOLDS,.CONFIRMED,.checked{color:var(--ok)} .BROKEN,.MISMATCH{color:var(--bad)}
+.PARTIAL,.INCOMPLETE,.cannot_check,.not_read{color:var(--warn)}
+ul{padding-left:1.1rem;margin:.3rem 0} li{margin:.25rem 0} code{font-size:.9em;word-break:break-all}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem} .tiles div{border:1px solid var(--line);border-radius:.5rem;padding:.6rem}
+@media(max-width:560px){.tiles{grid-template-columns:1fr}}
+footer{margin-top:2.5rem;font-size:.9rem}
+</style>
+<h1>Paste anything. See what holds, what breaks, and what nobody checked.</h1>
+<p class="muted">Every claim the engine can recompute gets a verdict. Every claim it cannot check says why. Checked claims are sealed so anyone can re-check them. Free, no account.</p>
+<form id="f"><label for="t" class="muted">Text to check</label>
+<textarea id="t" name="text" placeholder="Paste a paragraph, an AI answer, a memo..."></textarea>
+<button type="submit">Check it</button> <span id="busy" class="muted"></span></form>
+<p class="muted" style="font-size:.85rem">Your text is read once to make the report. When a claim is checked, its sealed record (the checked claims, not your whole text) is kept at a public address so it can be re-checked.</p>
+<div id="out"></div>
+<h2>A sample, checked by this engine just now</h2>
+<blockquote class="muted">__SAMPLE_TEXT__</blockquote>
+<div id="sample"></div>
+<h2>What you get</h2>
+<div class="tiles"><div><b class="HOLDS">Holds</b><br>The number was recomputed from the stated inputs and falls inside the stated tolerance.</div>
+<div><b class="BROKEN">Broken</b><br>The recomputation disagrees, and the report shows the counterexample you can re-run.</div>
+<div><b class="INCOMPLETE">Can't check</b><br>A date, a count, an unnamed source: said plainly, with what would settle it. Not called wrong.</div></div>
+<h2>For developers and agents</h2>
+<p>MCP (Streamable HTTP): <code data-here="/mcp">/mcp</code></p>
+<p>HTTP: <code>curl -s -X POST <span data-here="/audit">/audit</span> -d '{"text":"A $200,000 loan at 6% for 30 years costs $1,199.10 a month."}'</code></p>
+<footer class="muted">Checks arithmetic and formula application only, never whether a correct result is safe, lawful, or suitable. A verdict covers the checked claims, not the text around them.</footer>
+"""
+
+_FRONT_SCRIPT = r"""
+const KIND={superlative:'Superlative: "first", "only", "largest" need an exhaustive source',unnamed_authority:'Source invoked, none named',
+hedge:'Hedged: listed, not checkable',opinion:'Opinion: listed, not checkable',dated_event:'Date of an event: no source here dates it',count:'Count: no source here counts it'};
+const SENT={checked:'checked',declined:'declined (negated or reported)',cannot_check:"can't check",uncheckable:'opinion or hedge',not_read:'not read'};
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+function render(r,box){box.textContent='';const d=el('div','report');box.appendChild(d);
+ const h=el('p');h.appendChild(el('span','v '+(r.verdict||''),r.verdict||'?'));const c=(r.coverage||{}).sentence_counts||{};
+ h.appendChild(document.createTextNode('  '+Object.keys(SENT).filter(k=>c[k]).map(k=>c[k]+' '+SENT[k]).join(' · ')));d.appendChild(h);
+ if((r.results||[]).length){d.appendChild(el('b',null,'Checked claims'));const u=el('ul');d.appendChild(u);
+  for(const x of r.results){const li=el('li');li.appendChild(el('span','v '+x.status,x.status));li.appendChild(document.createTextNode(' '+x.claim));
+   li.appendChild(el('div','muted',x.detail||''));u.appendChild(li);}}
+ if((r.flags||[]).length){d.appendChild(el('b',null,'Flagged, not checked'));const u=el('ul');d.appendChild(u);
+  for(const f of r.flags){const li=el('li');li.appendChild(el('span','v cannot_check','"'+f.phrase+'"'));li.appendChild(document.createTextNode(' '+(KIND[f.kind]||f.kind)));u.appendChild(li);}}
+ const rows=(r.coverage||{}).sentences||[];if(rows.length){d.appendChild(el('b',null,'Sentence by sentence'));const u=el('ul');d.appendChild(u);
+  for(const s of rows){const li=el('li');li.appendChild(el('span','v '+s.status,SENT[s.status]||s.status));li.appendChild(document.createTextNode(' '+s.text));u.appendChild(li);}}
+ if(r.seal&&r.seal.content_hash){const p=el('p');const a=el('a',null,'Sealed record '+r.seal.content_hash.slice(0,12)+'... re-check it');a.href=r.seal.cite_url||('/s/'+r.seal.content_hash);p.appendChild(a);d.appendChild(p);}
+ else d.appendChild(el('p','muted',r.seal===undefined&&box.id==='sample'?'The sample is shown unsealed; your own check is sealed when a claim is checked.':'Nothing was sealed: no claim was checked.'));}
+document.querySelectorAll('[data-here]').forEach(e=>{e.textContent=location.origin+e.dataset.here;});
+render(SAMPLE,document.getElementById('sample'));
+document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const t=document.getElementById('t').value.trim();if(!t)return;
+ const busy=document.getElementById('busy');busy.textContent='checking...';const out=document.getElementById('out');
+ try{const r=await fetch('/audit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:t})});
+  const j=await r.json();if(!r.ok){out.textContent=j.error||('error '+r.status);}else render(j,out);}
+ catch(err){out.textContent='could not reach /audit: '+err;}busy.textContent='';});
+"""
+
+
 _CALLS = frozenset({"/verify", "/discern", "/audit", "/scribe"})
 _GET_ONLY = frozenset({"/", "/capabilities", "/ledger/verify", "/seal", "/seals", "/find"})
 
@@ -353,6 +447,8 @@ def route(method: str, path: str, query: Dict[str, Any], body: Dict[str, Any], h
                 return _receipt_html(rec, m.group(1))
             return _json(200, rec)
         if path == "/":
+            if _wants_html(headers):
+                return _front_html()
             return _json(200, {"engine": "concordance", "routes": __doc__.strip().splitlines()[2:]})
         if path in _CALLS:
             return _wrong_method(path, "POST")

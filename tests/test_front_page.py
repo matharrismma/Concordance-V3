@@ -1,0 +1,55 @@
+"""The front page a browser gets at /. Its sample is the engine's own audit of SAMPLE_TEXT, so it cannot show a result the
+engine would not give; these tests hold the page to that, and keep / a JSON route list for every other caller."""
+from __future__ import annotations
+
+import json
+import re
+
+from concordance_core import http_api
+from concordance_core.audit import audit
+
+
+def _get(accept: str):
+    return http_api.route("GET", "/", {}, {}, {"Accept": accept}, b"")
+
+
+def test_a_caller_that_does_not_ask_for_html_still_gets_the_route_list():
+    status, headers, body = _get("application/json")
+    assert status == 200 and headers["Content-Type"].startswith("application/json")
+    assert json.loads(body)["engine"] == "concordance"
+
+
+def test_a_browser_gets_the_page_with_a_locked_script():
+    status, headers, body = _get("text/html,application/xhtml+xml,*/*;q=0.8")
+    assert status == 200 and headers["Content-Type"].startswith("text/html")
+    csp = headers["Content-Security-Policy"]
+    assert "script-src 'sha256-" in csp and "connect-src 'self'" in csp
+    page = body.decode()
+    assert page.count("<script>") == 1 and 'id="t"' in page and "fetch('/audit'" in page
+
+
+def _embedded_sample(page: str):
+    m = re.search(r"const SAMPLE=(\{.*?\});\n", page, re.S)
+    assert m, "the sample report is not embedded"
+    return json.loads(m.group(1))
+
+
+def test_the_sample_on_the_page_is_what_audit_returns_for_its_text():
+    page = _get("text/html")[2].decode()
+    shown = _embedded_sample(page)
+    fresh = audit(http_api.SAMPLE_TEXT, http_api._CONFIG, seal=False)
+    assert shown == json.loads(json.dumps(fresh))
+    assert http_api.SAMPLE_TEXT in page
+
+
+def test_the_sample_shows_each_kind_of_answer():
+    r = http_api.sample_report()
+    assert {x["status"] for x in r["results"]} == {"CONFIRMED", "MISMATCH"}
+    assert r["verdict"] == "BROKEN"
+    kinds = {f["kind"] for f in r["flags"]}
+    assert {"superlative", "unnamed_authority", "dated_event", "count"} <= kinds
+    assert "seal" not in r                       # shown unsealed: a page view mints no record
+
+
+def test_text_in_the_sample_cannot_end_the_script():
+    assert "</" not in http_api._js(http_api.sample_report())
