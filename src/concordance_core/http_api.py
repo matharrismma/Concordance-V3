@@ -374,9 +374,12 @@ function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className
 function render(r,box){box.textContent='';const d=el('div','report');box.appendChild(d);
  const h=el('p');h.appendChild(el('span','v '+(r.verdict||''),r.verdict||'?'));const c=(r.coverage||{}).sentence_counts||{};
  h.appendChild(document.createTextNode('  '+Object.keys(SENT).filter(k=>c[k]).map(k=>c[k]+' '+SENT[k]).join(' · ')));d.appendChild(h);
+ if((r.questions||[]).length){d.appendChild(el('b',null,'Questions for you'));const u=el('ol');d.appendChild(u);
+  for(const q of r.questions){const li=el('li',null,q.question);li.appendChild(el('div','muted','An answer gives: '+q.settles));u.appendChild(li);}}
  if((r.results||[]).length){d.appendChild(el('b',null,'Checked claims'));const u=el('ul');d.appendChild(u);
   for(const x of r.results){const li=el('li');li.appendChild(el('span','v '+x.status,x.status));li.appendChild(document.createTextNode(' '+x.claim));
-   li.appendChild(el('div','muted',x.detail||''));u.appendChild(li);}}
+   if(x.status==='MISMATCH'){const w=el('details');w.appendChild(el('summary','muted','Try the question first, then show the working'));w.appendChild(el('div','muted',x.detail||''));li.appendChild(w);}
+   else li.appendChild(el('div','muted',x.detail||''));u.appendChild(li);}}
  if((r.flags||[]).length){d.appendChild(el('b',null,'Flagged, not checked'));const u=el('ul');d.appendChild(u);
   for(const f of r.flags){const li=el('li');li.appendChild(el('span','v cannot_check','"'+f.phrase+'"'));li.appendChild(document.createTextNode(' '+(KIND[f.kind]||f.kind)));u.appendChild(li);}}
  const rows=(r.coverage||{}).sentences||[];if(rows.length){d.appendChild(el('b',null,'Sentence by sentence'));const u=el('ul');d.appendChild(u);

@@ -70,18 +70,22 @@ def main(show: bool) -> int:
     fn = dict(tp)
     broken_expected = broken_found = false_broken = 0
     clauses = not_read = named = 0
+    asked = unasked = wrong_asks = 0
+    asked_by = {}
     notes = []
     items = load()
     for n, (genre, text, spans) in enumerate(items, 1):
         r = audit(text, cfg, seal=False)
         labels = [(KINDS[k], s, e) for k, s, e in spans if k in KINDS]
         hit = [False] * len(labels)
+        extra = set()
         for f in r.get("flags") or []:
             p = _where(text, f["phrase"], f["sentence"])
             a, b = p, p + len(f["phrase"])
             j = next((j for j, (k, s, e) in enumerate(labels) if k == f["kind"] and s < b and a < e and not hit[j]), None)
             if j is None:
                 fp[f["kind"]] += 1
+                extra.add((f["kind"], re.sub(r"\s+", " ", f["sentence"]).strip()))
                 notes.append(f"  extra {f['kind']:<17} #{n} '{f['phrase']}'")
             else:
                 hit[j] = True
@@ -102,6 +106,14 @@ def main(show: bool) -> int:
             else:
                 false_broken += 1
                 notes.append(f"  FALSE BROKEN #{n} '{q}': {res['detail'][:120]}")
+        # the questions back to the writer: every finding asked about once, and how many rest on a wrong flag
+        qs = r.get("questions") or []
+        asked += len(qs)
+        for q in qs:
+            asked_by[q["kind"]] = asked_by.get(q["kind"], 0) + 1
+            wrong_asks += (q["kind"], q["about"]) in extra
+        findings = sum(1 for x in r.get("results") or [] if x["status"] in ("MISMATCH", "DECLINED"))
+        unasked += max(0, findings - sum(1 for q in qs if q["kind"] in ("broken", "declined")))
         for row in (r.get("coverage") or {}).get("sentences") or []:
             for c in row.get("clauses") or [row]:
                 clauses += 1
@@ -119,6 +131,8 @@ def main(show: bool) -> int:
     print(f"{'all':<18}{la:>7}{ta + fa:>7}{ta:>7}{ta / max(ta + fa, 1):>11.0%}{ta / max(la, 1):>8.0%}")
     print(f"contradicted claims: {broken_found} of {broken_expected} read BROKEN; false BROKEN: {false_broken}")
     print(f"clauses: {clauses}; not read: {not_read} ({not_read / max(clauses, 1):.0%}), of which {named} name a domain")
+    print(f"questions: {asked} (" + ", ".join(f"{k} {v}" for k, v in sorted(asked_by.items())) + f"); broken or "
+          f"declined claims left unasked: {unasked}; asked about a phrase no label marks: {wrong_asks}")
     if show:
         print("\n".join(notes))
     return 1 if false_broken else 0

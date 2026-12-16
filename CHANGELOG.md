@@ -5,6 +5,12 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Questions back to the writer (2026-12-16): the audit report carries `questions`, one per finding it could not let
+  stand (a broken claim, one resting on a broken claim, a declined claim, a missing fact, a flag, an unread clause that
+  names a domain), most pressing first, at most 12. Fixed templates keyed to the finding, filled with the writer's own
+  words; a question never gives the recomputed answer. The front page lists them under "Questions for you" and folds a
+  broken claim's working behind a toggle. Response only; the seal is unchanged. MEASURED.md, measurement 14.
+
 - A front page (2026-12-16): `GET /` with `Accept: text/html` serves one page: paste text, get the audit report
   (verdict, checked claims, flags, sentence by sentence, the seal link). Its sample is this engine's own unsealed audit
   of `http_api.SAMPLE_TEXT`, computed once per process, so it cannot show a result the engine would not give

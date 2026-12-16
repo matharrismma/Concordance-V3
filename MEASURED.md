@@ -1152,3 +1152,20 @@ labels were left as written.
 Limits: the paragraphs and the labels are one writer's (Claude's), so the set measures agreement with one careful
 reading, not truth. Precision and recall here are a first reading on a small set. Rules tuned on these misses must be
 measured on paragraphs written after them, or the next number is an upper bound.
+
+## The questions back to the writer: measurement 14 (2026-12-16)
+
+The audit report now carries `questions`: for each claim that broke, each claim that rests on one that broke, each
+claim the text does not assert plainly, each fact a check was missing, each flag, and each unread clause that names a
+domain, one question to the writer, from a fixed template filled only with the writer's own words (`audit.questions`,
+at most 12). A question never states the recomputed answer; that stays in `results`, and the front page folds it
+behind "Try the question first, then show the working". The seal does not cover the questions.
+
+`tools/language_eval.py` over the same 60 paragraphs: 119 questions (broken 4, count 13, dated event 22, hedge 23,
+not read 13, opinion 18, superlative 14, unnamed authority 12). Broken or declined claims left unasked: 0. Questions
+asked about a phrase no label marks: 5, which are exactly the 5 flags of measurement 13 that matched no label; a
+question is as right as the flag it rests on. 7 count flags get no question of their own because a list-count reader
+took the same number into a claim that held ("has three locations (Elm Street, Fir Avenue, and Oak Plaza)").
+
+Limits: whether a question helps a writer reach the fix is not measured here; this counts only that every finding is
+asked about once and none gives the answer away (`tests/test_audit_questions.py`).
