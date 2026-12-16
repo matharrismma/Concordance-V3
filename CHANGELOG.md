@@ -5,6 +5,12 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Dated events and counts are read (2026-12-16): "founded in 1987", "opened on May 4, 2004", "serves six towns",
+  "employs 250 people" are flagged CANNOT_CHECK (`kind: "dated_event"` / `"count"`), with the reason and what would
+  settle it (a cited record), never as wrong. A date or count that a reader took into a checked claim ("the word
+  'apple' has 5 letters") is not flagged twice. The fixture now reads 6 clauses, 6 flagged, 0 not read. Benchmark
+  unchanged. `tests/test_language_flags.py`.
+
 - The language side, phase 1 (2026-12-16): `audit` now names the sentence shapes arithmetic cannot check, beside the
   unnamed authority. A superlative ("its first project", "the only bank", "the largest employer") is CANNOT_CHECK: it
   speaks for every other case and no held source covers them, so the headline cannot be HOLDS beside it. A hedge

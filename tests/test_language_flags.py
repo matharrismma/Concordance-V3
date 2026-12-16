@@ -107,7 +107,7 @@ def test_opinion_fires(t):
     "The town was founded in 1987.",
 ])
 def test_opinion_stays_quiet(t):
-    assert _kinds(t) == [], t
+    assert "opinion" not in _kinds(t), t
 
 
 # ── the report ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -115,11 +115,13 @@ def test_fixture_flags_and_accounts_for_every_sentence():
     r = audit(FIXTURE, CFG, seal=False)
     assert r["verdict"] == "NOTHING_TO_CHECK" and r.get("broken", 0) == 0
     kinds = [(f["kind"], f["phrase"]) for f in r["flags"]]
-    assert kinds == [("superlative", "Its first project"), ("unnamed_authority", "Studies show")], kinds
+    assert kinds == [("dated_event", "founded in 1987"), ("count", "serves six towns"),
+                     ("superlative", "Its first project"), ("dated_event", "opened in 2004"),
+                     ("count", "employs 250 people"), ("unnamed_authority", "Studies show")], kinds
     assert all(f["status"] == "CANNOT_CHECK" and "not called wrong" in f["reason"] for f in r["flags"])
     rows = r["coverage"]["sentences"]
-    assert [x["status"] for x in rows] == ["not_read", "cannot_check", "cannot_check"], rows
-    assert rows[0]["text"] in FIXTURE   # the residue is the text's own words
+    assert [x["status"] for x in rows] == ["cannot_check"] * 3, rows
+    assert all(x["sentence"] in FIXTURE for x in r["flags"])   # every flag quotes the text's own words
 
 
 def test_no_flag_changes_a_number():
@@ -159,10 +161,10 @@ def test_clauses_are_spans_of_the_sentence(t, want):
 def test_fixture_clauses_each_have_a_status():
     r = audit(FIXTURE, CFG, seal=False)
     rows = r["coverage"]["sentences"]
-    assert [c["status"] for c in rows[1]["clauses"]] == ["cannot_check", "not_read", "not_read"], rows[1]
+    assert [c["status"] for c in rows[1]["clauses"]] == ["cannot_check"] * 3, rows[1]
     assert len(rows[0]["clauses"]) == 2 and "clauses" not in rows[2]
-    assert r["coverage"]["clause_counts"] == {"checked": 0, "declined": 0, "cannot_check": 2, "uncheckable": 0,
-                                              "not_read": 4}
+    assert r["coverage"]["clause_counts"] == {"checked": 0, "declined": 0, "cannot_check": 6, "uncheckable": 0,
+                                              "not_read": 0}   # six clauses, six read, no residue
 
 
 def test_a_hedge_beside_a_held_number_is_its_own_clause():
@@ -171,3 +173,33 @@ def test_a_hedge_beside_a_held_number_is_its_own_clause():
     row = r["coverage"]["sentences"][0]
     assert r["verdict"] == "PARTIAL" and r["held"] == 1   # the clause after it is text nothing checked
     assert [c["status"] for c in row["clauses"]] == ["checked", "uncheckable"], row
+
+
+# ── dated events and counts: read, named, never checked against a source the engine does not hold ───────────
+@pytest.mark.parametrize("t,kind", [
+    ("The cooperative was founded in 1987.", "dated_event"),
+    ("The bridge opened on May 4, 2004.", "dated_event"),
+    ("The charter was signed in March 1911.", "dated_event"),
+    ("The terminal employs 250 people.", "count"),
+    ("The district covers five counties.", "count"),
+    ("The school enrolls about 1,200 students.", "count"),
+])
+def test_dated_events_and_counts_fire(t, kind):
+    assert kind in _kinds(t), t
+
+
+@pytest.mark.parametrize("t", [
+    "The cooperative grew in 1987.",
+    "The rate is 6% a year.",
+    "He has $300 in savings.",
+    "Payments open in the spring.",
+    "The loan has a 6% rate.",
+])
+def test_dated_events_and_counts_stay_quiet(t):
+    assert not {"dated_event", "count"} & set(_kinds(t)), t
+
+
+def test_a_count_the_engine_checked_is_not_also_flagged():
+    r = audit("The word 'apple' has 5 letters.", CFG, seal=False)
+    assert r["held"] == 1 and r["verdict"] == "HOLDS", r
+    assert not [f for f in r.get("flags", []) if f["kind"] == "count"]

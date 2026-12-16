@@ -4048,6 +4048,24 @@ _LANG_REASON = {
     "opinion": ("is advice, a judgement or a forecast ('{}'): it has no truth value to check — listed, not "
                 "counted as checked"),
 }
+_LANG_REASON["dated_event"] = ("states when something happened ('{}'), and no source the engine holds dates it — "
+                                "it was not checked, and it is not called wrong; a cited record of the date would "
+                                "settle it")
+_LANG_REASON["count"] = ("states how many ('{}'), and no source the engine holds counts it — it was not checked, and "
+                         "it is not called wrong; a cited record of the count would settle it")
+_LANG_MONTHS = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+_DATED_EVENT = re.compile(
+    r"\b(?:founded|created|established|opened|built|incorporated|born|signed|passed|launched|formed|completed|"
+    r"chartered|enacted|ratified|dedicated|organi[sz]ed|elected|appointed|died|closed)\s+(?:in|on)\s+"
+    r"(?:(?:" + _LANG_MONTHS + r"\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?)|(?:\d{1,2}(?:st|nd|rd|th)?\s+" + _LANG_MONTHS +
+    r",?\s+))?(?:1[0-9]{3}|20[0-9]{2})\b")
+_LANG_COUNT_WORDS = (r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|"
+                r"thirty|forty|fifty|dozens|hundreds|thousands|millions")
+_COUNT_CLAIM = re.compile(
+    r"\b(?:has|have|had|covers|covered|employs|employed|serves|served|contains|contained|spans|spanned|includes|"
+    r"included|houses|housed|operates|operated|owns|owned|counts|counted|numbers|numbered|enrolls|enrolled)\s+"
+    r"(?:(?:about|nearly|almost|over|roughly|some|more\s+than|fewer\s+than|at\s+least)\s+)?"
+    r"(?:\d[\d,]*(?:\.\d+)?|" + _LANG_COUNT_WORDS + r")\s+(?:[a-z][\w\-]*\s+)?(?=[a-z])[a-z][\w\-]*", re.I)
 _ABBREV = frozenset("mr mrs ms dr prof sr jr st vs etc inc ltd co corp no fig approx est dept gen gov sen rep lt col "
                     "capt sgt mt ft jan feb mar apr jun jul aug sep sept oct nov dec e.g i.e a.m p.m u.s u.k".split())
 _SENT_END = re.compile(r"[.!?]+[\"'”’)\]]*(?=\s|$)|\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)")
@@ -4112,6 +4130,10 @@ def language_flags(text: str) -> List[Dict[str, str]]:
         if m.group("sup") and noun in _ORDINAL_NOUNS:
             continue
         add("superlative", m, "CANNOT_CHECK", _LANG_REASON["superlative"].format(re.sub(r"\s+", " ", m.group(0))))
+    for m in _DATED_EVENT.finditer(t):
+        add("dated_event", m, "CANNOT_CHECK", _LANG_REASON["dated_event"].format(re.sub(r"\s+", " ", m.group(0))))
+    for m in _COUNT_CLAIM.finditer(t):
+        add("count", m, "CANNOT_CHECK", _LANG_REASON["count"].format(re.sub(r"\s+", " ", m.group(0))))
     for m in _OPINION.finditer(t):
         add("opinion", m, "UNCHECKABLE", _LANG_REASON["opinion"].format(re.sub(r"\s+", " ", m.group(0))))
     for m in _HEDGE_WORDS.finditer(t):
@@ -4340,6 +4362,10 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
             r["guidance"] = t["guidance"]
         results.append(r)
     leftover = _material_fragments(norm, [s_["claim"] for s_ in steps], locate)
+    # a date or a count that a reader took into a claim was read there; it is not also a claim nothing checked
+    quoted = [re.sub(r"\s+", " ", s_["claim"] or "") for s_ in steps]
+    flags = [f for f in flags if not (f["kind"] in ("dated_event", "count") and any(f["phrase"] in q for q in quoted))]
+    cannot = [f for f in flags if f["status"] == "CANNOT_CHECK"]
     complete = not leftover and not governed and not cannot
     verdict = dres["verdict"]
     if governed and not checked:
