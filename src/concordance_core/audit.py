@@ -4141,38 +4141,96 @@ def _flag_note(flags: List[Dict[str, str]]) -> str:
 
 
 _SENT_RANK = ("checked", "declined", "cannot_check", "uncheckable", "not_read")
+# A clause starts after a semicolon; after ", which" / ", who" (a relative clause set off by a comma); and after
+# "and" / "but" / "while" / "whereas" when a finite verb follows, so "covers five counties and employs 400 people"
+# is two claims and "the principal and the rate" is one. A verb is an auxiliary, a word in -ed, or a word in -s
+# that a number or a determiner follows ("serves six towns"). Rules only; a clause is a span of the sentence.
+_AUX = (r"is|was|are|were|has|have|had|will|would|can|could|did|does|do|may|might|must|should|shall|remains|"
+        r"remained|became|becomes")
+_NUM_OR_DET = (r"(?:\d|a\b|an\b|the\b|its\b|their\b|his\b|her\b|our\b|more\b|over\b|about\b|nearly\b|some\b|"
+               r"many\b|all\b|one\b|two\b|three\b|four\b|five\b|six\b|seven\b|eight\b|nine\b|ten\b|"
+               r"eleven\b|twelve\b|dozens\b|hundreds\b|thousands\b)")
+_CLAUSE_CUT = re.compile(
+    r";\s*"
+    r"|,\s*(?=(?:which|who)\s)"
+    r"|,\s+(?=(?:and|but|while|whereas)\s+(?:(?:the|its|their|his|her|our)\s+)?[a-z]+\s+(?:" + _AUX + r")\b)"
+    r"|,?\s+(?=(?:and|but|while|whereas)\s+(?:(?:also|then|now|later|still)\s+)?"
+    r"(?:(?:" + _AUX + r")\b|[a-z]+ed\b|[a-z]+s\s+" + _NUM_OR_DET + r"))", re.I)
+
+
+def clauses(sentence: str) -> List[Tuple[int, int]]:
+    """The clauses of one sentence as (start, end) spans into it, whitespace trimmed. Pure."""
+    cuts = [0] + [m.end() for m in _CLAUSE_CUT.finditer(sentence)] + [len(sentence)]
+    out = []
+    for a, b in zip(cuts, cuts[1:]):
+        seg = sentence[a:b]
+        a2 = a + len(seg) - len(seg.lstrip(" ,;"))
+        b2 = a + len(seg.rstrip(" ,;"))
+        if b2 > a2:
+            out.append((a2, b2))
+    return out
+
+
+def _status(marks: List[str]) -> str:
+    return min(marks, key=_SENT_RANK.index) if marks else "not_read"
 
 
 def sentence_coverage(norm: str, checked_at: List[Tuple[int, int]], declined_at: List[Tuple[int, int]],
-                      flags: List[Dict[str, str]]) -> List[Dict[str, str]]:
-    """Each sentence of the (whitespace-normalised) text with what became of it. A sentence that says nothing
-    (a connective, a heading of filler) is left out; one that says something and was neither checked, declined
-    nor flagged is `not_read`: the residue, verbatim."""
+                      flags: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """Each sentence of the (whitespace-normalised) text with what became of it, and, where it holds more than one
+    clause that says something, each clause with what became of that. A sentence that says nothing (a connective, a
+    heading of filler) is left out; one that says something and was neither checked, declined nor flagged is
+    `not_read`: the residue, verbatim. A sentence's status is the best of its clauses'; `also` names the rest."""
+    # where each flag sits in the normalised text: its phrase, searched inside its own sentence
+    flag_at = []
+    for f in flags:
+        sent = re.sub(r"\s+", " ", f["sentence"]).strip()
+        p0 = norm.replace("*", " ").find(sent) if sent else -1
+        if p0 < 0:
+            continue
+        q = norm.find(f["phrase"], p0)
+        if q >= 0:
+            flag_at.append((q, q + len(f["phrase"]), "cannot_check" if f["status"] == "CANNOT_CHECK" else "uncheckable"))
+
+    def marks_in(a: int, b: int) -> List[str]:
+        m = []
+        if any(x < b and a < y for x, y in checked_at):
+            m.append("checked")
+        if any(x < b and a < y for x, y in declined_at):
+            m.append("declined")
+        m += [k for x, y, k in flag_at if x < b and a < y]
+        return m
+
     out = []
     for a, b in sentences(norm):
         s = norm[a:b]
-        bare = re.sub(r"\s+", " ", s.replace("*", "")).strip()
-        marks = []
-        if any(x < b and a < y for x, y in checked_at):
-            marks.append("checked")
-        if any(x < b and a < y for x, y in declined_at):
-            marks.append("declined")
-        for f in flags:
-            if f["sentence"] and f["sentence"].replace("*", "") in bare:
-                marks.append("cannot_check" if f["status"] == "CANNOT_CHECK" else "uncheckable")
-        if not marks and not (_material(s) or sentence_says_something(s)):
+        rows = []
+        for ca, cb in clauses(s):
+            c = s[ca:cb]
+            mk = marks_in(a + ca, a + cb)
+            if mk or _material(c) or sentence_says_something(c):
+                rows.append({"text": c, "status": _status(mk)})
+        marks = marks_in(a, b)
+        if not marks and not rows and not (_material(s) or sentence_says_something(s)):
             continue
-        status = min(marks, key=_SENT_RANK.index) if marks else "not_read"
-        row = {"text": s, "status": status}
-        also = sorted(set(marks) - {status}, key=_SENT_RANK.index)
+        row: Dict[str, Any] = {"text": s, "status": _status(marks)}
+        also = sorted({r["status"] for r in rows} | set(marks), key=_SENT_RANK.index)
+        also = [k for k in also if k != row["status"]]
         if also:
-            row["also"] = also   # a sentence with a checked number and a flag is both; clauses split it next
+            row["also"] = also
+        if len(rows) > 1:
+            row["clauses"] = rows
         out.append(row)
     return out
 
 
-def _sentence_counts(rows: List[Dict[str, str]]) -> Dict[str, int]:
+def _sentence_counts(rows: List[Dict[str, Any]]) -> Dict[str, int]:
     return {k: sum(1 for r in rows if r["status"] == k) for k in _SENT_RANK}
+
+
+def _clause_counts(rows: List[Dict[str, Any]]) -> Dict[str, int]:
+    """The same count over clauses: a sentence of one clause counts once, a split one counts each clause."""
+    return _sentence_counts([c for r in rows for c in (r.get("clauses") or [r])])
 
 
 def audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True, attach=None) -> Dict[str, Any]:
@@ -4209,7 +4267,7 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
         rows = sentence_coverage(re.sub(r"\s+", " ", text), [], [], flags)
         if rows:
             empty["coverage"] = {"complete": False, "checked": [], "sentences": rows,
-                                 "sentence_counts": _sentence_counts(rows)}
+                                 "sentence_counts": _sentence_counts(rows), "clause_counts": _clause_counts(rows)}
         return empty
     compose_uses(steps, plain)
     norm, locate = _norm_pos(plain)
@@ -4325,6 +4383,7 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
     rows = sentence_coverage(norm, _at([s_["claim"] for s_ in checked]), _at([s_["claim"] for s_ in governed]), flags)
     out["coverage"]["sentences"] = rows
     out["coverage"]["sentence_counts"] = _sentence_counts(rows)
+    out["coverage"]["clause_counts"] = _clause_counts(rows)
     # the questions at the top: each fact a check asked for and the text did not state, once, with the claim it
     # was asked at (the source quote) and the domain whose packet takes the answer, so a caller learns what to
     # send without reading every result

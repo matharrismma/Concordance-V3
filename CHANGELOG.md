@@ -14,7 +14,9 @@ and the receipt format. See `docs/VERSIONING.md`.
   folded into it (`kind: "unnamed_authority"`). `coverage.sentences` accounts for every sentence that says something:
   `checked`, `declined`, `cannot_check`, `uncheckable` or `not_read` (the residue, the text's own words), with
   `coverage.sentence_counts`; a text with nothing to check now carries it too. `audit.sentences` splits on spans of the
-  text (abbreviations, initials and decimal points do not end a sentence). No seal moves; benchmark unchanged (1,906,
+  text (abbreviations, initials and decimal points do not end a sentence). `audit.clauses` splits a sentence on a
+  semicolon, a ", which"/", who" relative clause, and "and"/"but" before a finite verb; a sentence of more than one
+  clause lists each with its own status (`clauses`), and `coverage.clause_counts` counts them. No seal moves; benchmark unchanged (1,906,
   0 FP, 0 FN). `tests/test_language_flags.py`, with an invented fixture `tests/fixtures/language_001.txt`.
 
 - A negation inside the claim is declined, never read BROKEN (2026-12-15): "A force of 10 N on a 2 kg mass does not

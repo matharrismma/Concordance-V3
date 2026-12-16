@@ -15,7 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from concordance_core.audit import audit, language_flags, sentences  # noqa: E402
+from concordance_core.audit import audit, clauses, language_flags, sentences  # noqa: E402
 from concordance_core.config import EngineConfig  # noqa: E402
 
 CFG = EngineConfig(skip_schema_validation=True)
@@ -136,3 +136,38 @@ def test_a_superlative_beside_a_held_number_is_not_holds():
     r = audit("The loan of $300,000 at 6% for 30 years, the largest loan in the county, has a payment of "
               "$1,798.65 a month.", CFG, seal=False)
     assert r["held"] == 1 and r["verdict"] == "PARTIAL", r
+
+
+# ── clauses ─────────────────────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("t,want", [
+    ("The cooperative was founded in 1987 and serves six towns.",
+     ["The cooperative was founded in 1987", "and serves six towns."]),
+    ("Its first project was a terminal, which opened in 2004 and employs 250 people.",
+     ["Its first project was a terminal", "which opened in 2004", "and employs 250 people."]),
+    ("The principal and the rate are fixed; the term is 30 years.",
+     ["The principal and the rate are fixed", "the term is 30 years."]),
+    ("The payment is $1,798.65 a month, and rates may rise.",
+     ["The payment is $1,798.65 a month", "and rates may rise."]),
+    ("My mortgage is $300,000 at 6% for 30 years and the payment is $1,798.65 a month.",
+     ["My mortgage is $300,000 at 6% for 30 years and the payment is $1,798.65 a month."]),
+    ("Bread and butter cost $3.", ["Bread and butter cost $3."]),
+])
+def test_clauses_are_spans_of_the_sentence(t, want):
+    assert [t[a:b] for a, b in clauses(t)] == want
+
+
+def test_fixture_clauses_each_have_a_status():
+    r = audit(FIXTURE, CFG, seal=False)
+    rows = r["coverage"]["sentences"]
+    assert [c["status"] for c in rows[1]["clauses"]] == ["cannot_check", "not_read", "not_read"], rows[1]
+    assert len(rows[0]["clauses"]) == 2 and "clauses" not in rows[2]
+    assert r["coverage"]["clause_counts"] == {"checked": 0, "declined": 0, "cannot_check": 2, "uncheckable": 0,
+                                              "not_read": 4}
+
+
+def test_a_hedge_beside_a_held_number_is_its_own_clause():
+    r = audit("The loan of $300,000 at 6% for 30 years has a payment of $1,798.65 a month, and rates may rise.",
+              CFG, seal=False)
+    row = r["coverage"]["sentences"][0]
+    assert r["verdict"] == "PARTIAL" and r["held"] == 1   # the clause after it is text nothing checked
+    assert [c["status"] for c in row["clauses"]] == ["checked", "uncheckable"], row
