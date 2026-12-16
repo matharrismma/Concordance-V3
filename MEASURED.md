@@ -1118,3 +1118,37 @@ sends packets, not sentences, which is why it never saw this. Not done: "The ban
 bank's claim (reporting verbs are not governors, so a document's own figures stay checkable), and a clause that is
 read beside one that is not ("… $1,798.65, so the total interest is $50,000") still extracts nothing.
 `tests/test_negation_in_claim.py`.
+
+## The language side on AI-style paragraphs: measurement 13 (2026-12-16, on a5ed975 and this change)
+
+`tools/language_eval.py` over `data/language_eval.txt`: 60 paragraphs written as an AI writes them (chat answers,
+marketing copy, research summaries, biographies, news briefs, memos; ten each), every name and figure invented, with
+144 labels marked with the text and before any run, by what a careful reader would mark rather than by what the
+auditor reads. A flag counts as right when a label of the same kind overlaps it.
+
+| kind | labels | flags | right | precision | recall |
+|---|---:|---:|---:|---:|---:|
+| superlative | 19 | 14 | 14 | 100% | 74% |
+| unnamed authority | 23 | 12 | 12 | 100% | 52% |
+| hedge | 24 | 23 | 23 | 100% | 96% |
+| opinion | 16 | 18 | 15 | 83% | 94% |
+| dated event | 23 | 22 | 22 | 100% | 96% |
+| count | 34 | 20 | 18 | 90% | 53% |
+| all | 139 | 109 | 104 | 95% | 75% |
+
+Claims the text contradicts (a count beside a list that is short of it): 4 of 5 read BROKEN. **False BROKEN: 0**, and
+the new `language` gate in `tools/check.py` keeps it there. Clauses: 163; nothing read 52 (32%), and 13 of those name
+the domain whose words they use.
+
+What the misses are, read off `--misses`: an authority named by its trade ("Nutritionists recommend", "critics say",
+"Analysts expect", "Data shows") — the reader knows only "experts", "studies" and the like; counts after verbs it does
+not list ("carries four lanes", "oversees 85 staff", "supervised 40 students"); superlatives without "the" + a listed
+word ("the leading installer", "most-read", "the winningest coach"); a list count whose noun is followed by another
+phrase before the colon ("four meal kits each week: …"). The 5 opinion and count flags that matched no label are where
+the labels and the reader disagree on kind ("the best value" was labelled a superlative and read as an opinion; "is
+expected to" labelled a hedge and read as a forecast) or a measure read as a count ("covers 400 square feet"); the
+labels were left as written.
+
+Limits: the paragraphs and the labels are one writer's (Claude's), so the set measures agreement with one careful
+reading, not truth. Precision and recall here are a first reading on a small set. Rules tuned on these misses must be
+measured on paragraphs written after them, or the next number is an upper bound.

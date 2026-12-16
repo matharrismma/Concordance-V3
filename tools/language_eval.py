@@ -1,0 +1,128 @@
+"""How well the language side of `audit` reads a labelled set of AI-style paragraphs (data/language_eval.txt).
+
+For each kind of flag (superlative, unnamed authority, hedge, opinion, dated event, count): precision (the flags that
+match a label of the same kind, by overlapping span) and recall (the labels a flag of that kind found). Then the
+claims the text contradicts (labelled «B|…»): how many read BROKEN, and how many BROKEN verdicts fell anywhere else
+(false BROKEN). Then how much of the text nothing read: clauses `not_read`, and how many of those name a domain.
+
+    PYTHONPATH=src python tools/language_eval.py           # exit 1 on any false BROKEN
+    PYTHONPATH=src python tools/language_eval.py --misses  # also list every miss and every extra flag
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+from pathlib import Path
+
+os.environ.setdefault("CONCORDANCE_MEMO", "0")          # a measurement is never served from the memo
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from concordance_core.audit import audit  # noqa: E402
+from concordance_core.config import EngineConfig  # noqa: E402
+
+KINDS = {"S": "superlative", "A": "unnamed_authority", "H": "hedge", "O": "opinion", "D": "dated_event", "C": "count"}
+
+
+def parse(line: str):
+    """(plain text, [(kind letter, start, end)]) from a line with «K|…» labels, which may nest."""
+    out, stack, spans, i = [], [], [], 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "«":
+            j = line.index("|", i)
+            stack.append((line[i + 1:j], len("".join(out))))
+            i = j + 1
+            continue
+        if ch == "»":
+            k, s = stack.pop()
+            spans.append((k, s, len("".join(out))))
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    assert not stack, line
+    return "".join(out), spans
+
+
+def load():
+    genre, items = "", []
+    for line in (ROOT / "data" / "language_eval.txt").read_text(encoding="utf-8").splitlines():
+        if line.startswith("# genre:"):
+            genre = line.split(":", 1)[1].strip()
+        elif line.strip() and not line.startswith("#"):
+            text, spans = parse(line)
+            items.append((genre, text, spans))
+    return items
+
+
+def _where(text: str, phrase: str, sentence: str) -> int:
+    s0 = text.find(sentence) if sentence else -1
+    p = text.find(phrase, max(s0, 0))
+    return p if p >= 0 else text.find(phrase)
+
+
+def main(show: bool) -> int:
+    cfg = EngineConfig(skip_schema_validation=True)
+    tp = {k: 0 for k in KINDS.values()}
+    fp = dict(tp)
+    fn = dict(tp)
+    broken_expected = broken_found = false_broken = 0
+    clauses = not_read = named = 0
+    notes = []
+    items = load()
+    for n, (genre, text, spans) in enumerate(items, 1):
+        r = audit(text, cfg, seal=False)
+        labels = [(KINDS[k], s, e) for k, s, e in spans if k in KINDS]
+        hit = [False] * len(labels)
+        for f in r.get("flags") or []:
+            p = _where(text, f["phrase"], f["sentence"])
+            a, b = p, p + len(f["phrase"])
+            j = next((j for j, (k, s, e) in enumerate(labels) if k == f["kind"] and s < b and a < e and not hit[j]), None)
+            if j is None:
+                fp[f["kind"]] += 1
+                notes.append(f"  extra {f['kind']:<17} #{n} '{f['phrase']}'")
+            else:
+                hit[j] = True
+                tp[f["kind"]] += 1
+        for j, (k, s, e) in enumerate(labels):
+            if not hit[j]:
+                fn[k] += 1
+                notes.append(f"  miss  {k:<17} #{n} '{text[s:e]}'")
+        want = [(s, e) for k, s, e in spans if k == "B"]
+        broken_expected += len(want)
+        for res in r.get("results") or []:
+            if res["status"] != "MISMATCH":
+                continue
+            q = re.sub(r"\s+", " ", res["claim"]).strip()
+            p = text.find(q)
+            if p >= 0 and any(s < p + len(q) and p < e for s, e in want):
+                broken_found += 1
+            else:
+                false_broken += 1
+                notes.append(f"  FALSE BROKEN #{n} '{q}': {res['detail'][:120]}")
+        for row in (r.get("coverage") or {}).get("sentences") or []:
+            for c in row.get("clauses") or [row]:
+                clauses += 1
+                if c["status"] == "not_read":
+                    not_read += 1
+                    named += "nearest_domain" in c
+    print(f"language set: {len(items)} paragraphs, {sum(len(s) for _, _, s in items)} labels")
+    print(f"{'kind':<18}{'labels':>7}{'flags':>7}{'right':>7}{'precision':>11}{'recall':>8}")
+    for k in KINDS.values():
+        flags, labels_k = tp[k] + fp[k], tp[k] + fn[k]
+        prec = f"{tp[k] / flags:.0%}" if flags else "-"
+        rec = f"{tp[k] / labels_k:.0%}" if labels_k else "-"
+        print(f"{k:<18}{labels_k:>7}{flags:>7}{tp[k]:>7}{prec:>11}{rec:>8}")
+    ta, fa, la = sum(tp.values()), sum(fp.values()), sum(tp.values()) + sum(fn.values())
+    print(f"{'all':<18}{la:>7}{ta + fa:>7}{ta:>7}{ta / max(ta + fa, 1):>11.0%}{ta / max(la, 1):>8.0%}")
+    print(f"contradicted claims: {broken_found} of {broken_expected} read BROKEN; false BROKEN: {false_broken}")
+    print(f"clauses: {clauses}; not read: {not_read} ({not_read / max(clauses, 1):.0%}), of which {named} name a domain")
+    if show:
+        print("\n".join(notes))
+    return 1 if false_broken else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main("--misses" in sys.argv))

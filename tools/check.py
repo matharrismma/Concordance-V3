@@ -20,6 +20,7 @@ on Windows and Linux, and no pip install (installs stay in CI's setup step: `pip
                       measured no verify_* function fails: it checked nothing)
   closure             the lazy import closure of ENTRYPOINTS stays within CORE_MODULES.txt
   negations           a true sentence that denies a claim is declined, never read BROKEN (tools/negations.py)
+  language            no false BROKEN on the labelled AI-style paragraphs (tools/language_eval.py)
   ruff                ruff check src tools tests (the rules pyproject.toml selects)
 
 It takes the floor first: .gate.lock in the checkout, the same lock concordance-2's tools/harness.py takes
@@ -108,6 +109,7 @@ GATES: List[Gate] = [
     Gate("closure", [PY, "tools/closure.py", *ENTRYPOINTS, "--lazy", "--src", "src/concordance_core"],
          "the core's lazy import closure within CORE_MODULES.txt", judge=_within_core),
     Gate("negations", [PY, "tools/negations.py"], "a sentence that denies a claim is never checked as asserting it"),
+    Gate("language", [PY, "tools/language_eval.py"], "no false BROKEN on the labelled AI-style paragraphs"),
     Gate("ruff", [PY, "-m", "ruff", "check", "src", "tools", "tests"], "the lint rules pyproject.toml selects"),
 ]
 
