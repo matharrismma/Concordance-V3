@@ -808,3 +808,16 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, "WORD_VERIFY", _RULES, domain="wordcraft", none_reason="no WORD_VERIFY artifacts present")
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "homophone", "homophones", "anagram", "anagrams", "palindrome", "syllable", "syllables", "vowel", "vowels",
+    "consonant", "consonants", "silent letter", "silent", "pronounced", "phoneme", "begins with", "starts with",
+    "most common letter", "spelled", "letters in", "rhyme", "rhymes", "rhyming", "vowel sound", "long vowel",
+    "short vowel", "the sound", "sound of", "etymology", "from latin", "from greek", "from arabic", "from french",
+    "comes from latin", "comes from greek", "derives from", "derived from", "latin word", "greek word", "loanword",
+    "root word", "originally meant", "borrowed from",
+)

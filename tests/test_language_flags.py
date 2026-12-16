@@ -258,3 +258,12 @@ def test_a_quotation_is_read_with_its_reference(t, ref, q):
 def test_no_quotation_without_four_words_and_a_reference(t):
     r = audit(t, CFG, seal=False)
     assert not [x for x in r["results"] if x["extractor"] == "quotation"]
+
+
+def test_an_unread_clause_names_the_domain_whose_words_it_uses():
+    r = audit("The loan principal is paid down annually and compounded.", CFG, seal=False)
+    row = r["coverage"]["sentences"][0]
+    assert row["status"] == "not_read" and row["nearest_domain"]["domain"] == "finance", row
+    assert "principal" in row["nearest_domain"]["words"]
+    r = audit("The bridge was painted blue in the spring.", CFG, seal=False)
+    assert all("nearest_domain" not in x for x in r["coverage"]["sentences"])   # no one domain fits: nothing named

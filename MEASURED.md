@@ -1083,6 +1083,12 @@ word, with the passage a host's library holds. The check confirms or declines; i
 cannot speak for every translation. With no library in use (this repository's own runs) every such claim declines, so
 no benchmark number moves; what it will catch on the host is not measured until the host hands over its text.
 
+**A vocabulary section in each domain (2026-12-16).** The 984 everyday phrases the resolver routes by moved from one
+central table into a `VOCABULARY` section in each of the 78 verifier modules. Measured: the resolver's phrase index
+is identical before and after (compared as sorted JSON), so no routing moved. A residue clause that one domain's
+words clearly fit now names that domain (`nearest_domain`): it says where a reader is missing, which is the growth
+loop's input; how often it names the right one on real text is not measured.
+
 ## A negation inside the claim: measurement 12 (2026-12-15, on 39de293 and this change)
 
 "A force of 10 N on a 2 kg mass does not give an acceleration of 7 m/s^2" is a true sentence, and the auditor read it

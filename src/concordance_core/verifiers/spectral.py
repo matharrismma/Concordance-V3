@@ -183,3 +183,13 @@ _RULES = [
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, "SPECTRAL_VERIFY", _RULES, domain="spectral",
                     none_reason="no SPECTRAL_VERIFY artifacts present")
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "change domain", "diagonalize", "diagonalization", "eigenbasis", "fourier transform", "fourier",
+    "convolution theorem", "frequency domain", "time domain", "laplace transform", "transform and solve",
+    "basis change", "spectral decomposition", "map back",
+)

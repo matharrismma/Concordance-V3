@@ -82,7 +82,7 @@ PYTHONPATH=src python -m concordance_core serve --port 8000   # then curl /verif
 ```
 
 Adding a verifier: write `verifiers/<domain>.py` with one `*_VERIFY` artifact key and `verify_*` functions
-using `_check` with explicit tolerances → add golden pairs to `data/domain_goldens.json` → per-check goldens to
+using `_check` with explicit tolerances, and a `VOCABULARY` section (the everyday words for its claims; `tests/test_domain_resolver.py` fails without one) → add golden pairs to `data/domain_goldens.json` → per-check goldens to
 `data/check_goldens.jsonl` (`tools/harvest_goldens.py` helps) → `tools/schema_gen.py` → run the loop above →
 record in `MEASURED.md` and `CHANGELOG.md`.
 

@@ -143,3 +143,12 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'HYD_VERIFY', _RULES, domain='hydrology', none_reason='no HYD_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "rainfall", "rain", "rain barrel", "rainwater", "runoff", "watershed", "drainage", "aquifer", "flow rate",
+    "cubic feet", "gallons off",
+)

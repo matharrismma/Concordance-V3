@@ -4279,6 +4279,19 @@ def _status(marks: List[str]) -> str:
     return min(marks, key=_SENT_RANK.index) if marks else "not_read"
 
 
+def _row(text: str, marks: List[str]) -> Dict[str, Any]:
+    """A sentence's or a clause's row. One that nothing read names the domain whose vocabulary it uses, with the words
+    that matched, where one domain clearly fits: that is the reader still missing, never a verdict."""
+    row: Dict[str, Any] = {"text": text, "status": _status(marks)}
+    if row["status"] == "not_read":
+        from .domain_resolver import resolve_domain
+        r = resolve_domain(text)
+        if r.get("decision"):
+            top = next((c for c in r.get("candidates") or [] if c.get("domain") == r["decision"]), {})
+            row["nearest_domain"] = {"domain": r["decision"], "words": list(top.get("why") or [])}
+    return row
+
+
 def sentence_coverage(norm: str, checked_at: List[Tuple[int, int]], declined_at: List[Tuple[int, int]],
                       flags: List[Dict[str, str]]) -> List[Dict[str, Any]]:
     """Each sentence of the (whitespace-normalised) text with what became of it, and, where it holds more than one
@@ -4313,11 +4326,11 @@ def sentence_coverage(norm: str, checked_at: List[Tuple[int, int]], declined_at:
             c = s[ca:cb]
             mk = marks_in(a + ca, a + cb)
             if mk or _material(c) or sentence_says_something(c):
-                rows.append({"text": c, "status": _status(mk)})
+                rows.append(_row(c, mk))
         marks = marks_in(a, b)
         if not marks and not rows and not (_material(s) or sentence_says_something(s)):
             continue
-        row: Dict[str, Any] = {"text": s, "status": _status(marks)}
+        row: Dict[str, Any] = _row(s, marks) if len(rows) <= 1 else {"text": s, "status": _status(marks)}
         also = sorted({r["status"] for r in rows} | set(marks), key=_SENT_RANK.index)
         also = [k for k in also if k != row["status"]]
         if also:

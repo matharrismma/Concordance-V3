@@ -136,3 +136,12 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     if not out:
         out.append(na("pressure_fighting", "no PFS_VERIFY observation present"))
     return out
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "pressure fighting", "combat grammar", "pressure fighter", "cutting the ring", "ring control",
+    "octagon control", "forward pressure", "clinch", "takedown", "guard pass", "ground and pound", "striking range",
+)

@@ -620,3 +620,12 @@ def verify_named_conservation(
                         {**(result.data or {}), "law": law,
                          "matched_profile": list(matched_profile)})
     return result
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "velocity", "acceleration", "momentum", "gravity", "friction", "kinetic", "terminal velocity", "projectile",
+    "newtons", "accelerating", "accelerates", "from rest", "deceleration", "free fall",
+)

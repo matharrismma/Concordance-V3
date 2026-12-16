@@ -546,3 +546,11 @@ GOLDEN_EXAMPLE = {"lat": 35.0, "lon": -85.0, "claimed_coords_valid": True}  # va
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'GEO_LOC_VERIFY', _RULES, domain='geography', none_reason='no GEO_LOC_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "latitude", "longitude", "elevation", "population", "distance between",
+)

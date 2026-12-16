@@ -83,3 +83,12 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     if isinstance(cv, dict) and cv:
         return [verify_position(cv)]
     return [na("chess", "no CHESS_VERIFY artifact present")]
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "chess", "checkmate", "stalemate", "castling", "passant", "chessboard", "chess position", "chess move",
+    "fen position", "knight", "bishop", "rook",
+)

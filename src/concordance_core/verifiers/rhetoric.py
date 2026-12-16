@@ -293,3 +293,13 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'RHET_VERIFY', _RULES, domain='rhetoric', none_reason='no RHET_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "straw man", "strawman", "slippery slope", "red herring", "appeal authority", "appeal emotion",
+    "begging the question", "false dilemma", "circular reasoning", "non sequitur", "quoque", "hasty generalization",
+    "rhetorical", "persuasion", "ethos", "pathos", "logos",
+)

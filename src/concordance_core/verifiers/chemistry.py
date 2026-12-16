@@ -710,3 +710,14 @@ def verify_chiral_amplification(spec: Dict[str, Any]) -> VerifierResult:
     return mismatch(name,
                     f"product ee {prod_f:g}% vs seed ee {seed_f:g}%: amplified={amplified}, "
                     f"claimed {_exact_bool(claimed, 'claimed_amplification')}", data)
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "molar", "molarity", "mole", "moles", "compound", "concentration", "stoichiometry", "reaction", "molar mass",
+    "molecular weight", "molecular mass", "grams per mole", "acidic", "sodium", "chloride", "solute", "chirality",
+    "chiral", "enantiomer", "enantiomers", "enantiomeric excess", "racemic", "autocatalysis", "autocatalytic",
+    "homochirality", "optical purity", "asymmetric synthesis",
+)

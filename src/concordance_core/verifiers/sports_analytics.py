@@ -155,3 +155,13 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'SPORT_VERIFY', _RULES, domain='sports_analytics', none_reason='no SPORT_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "batting average", "pythagorean expectation", "elo rating", "elo", "expected score", "games behind",
+    "win percentage", "runs scored", "runs allowed", "points per game", "base percentage", "slugging percentage",
+    "rating update",
+)

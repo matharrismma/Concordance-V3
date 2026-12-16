@@ -414,3 +414,11 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     if not results:
         results.append(na("biology", "no BIO_VERIFY or BIO_CONTROL artifacts present"))
     return results
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "enzyme", "organism", "mitosis", "photosynthesis", "respiration",
+)

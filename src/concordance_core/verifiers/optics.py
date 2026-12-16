@@ -403,3 +403,13 @@ _RULES = _RULES + [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'OPT_VERIFY', _RULES, domain='optics', none_reason='no OPT_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "wavelength", "refraction", "focal length", "nanometer", "diffraction", "prism", "double slit", "double-slit",
+    "interference pattern", "fringe", "fringes", "fringe spacing", "young's experiment", "de broglie",
+    "matter wave",
+)

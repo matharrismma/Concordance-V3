@@ -3502,3 +3502,13 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
         # the whole packet as HOLDS, and it goes. A MISMATCH or an error stands, so a refused text hides no false claim.
         return [r for r in results if r.status != "CONFIRMED"]
     return results
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "prove", "proof", "equation", "simplify", "identity", "expression", "derivative", "integral", "algebra",
+    "fibonacci", "golden ratio", "square root", "to the power", "power of", "squared", "cubed", "percent",
+    "percentage",
+)

@@ -237,3 +237,13 @@ _RULES = [
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, "SOUNDLAW_VERIFY", _RULES, domain="sound_law",
                     none_reason="no SOUNDLAW_VERIFY artifacts present")
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "grimm law", "grimms law", "sound shift", "sound change", "consonant shift", "verner law", "verners law",
+    "great vowel shift", "cognate", "cognates", "proto indo european", "proto germanic", "umlaut", "ablaut",
+    "lenition", "palatalization", "dissimilation", "historical linguistics",
+)

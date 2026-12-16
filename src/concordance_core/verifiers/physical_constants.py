@@ -622,3 +622,13 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     if not results:
         results.append(na("physical_constants", "no artifact provided"))
     return results
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "speed of light", "planck", "planck constant", "avogadro", "avogadro's number", "boltzmann",
+    "gravitational constant", "elementary charge", "gas constant", "fine structure", "electron mass", "proton mass",
+    "vacuum permittivity",
+)

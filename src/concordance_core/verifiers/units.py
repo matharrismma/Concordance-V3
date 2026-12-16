@@ -140,3 +140,13 @@ GOLDEN_EXAMPLE = {"from_unit": "km", "to_unit": "m", "from_value": 1.0, "to_valu
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, "CONV_VERIFY", _RULES, domain="unit_conversion",
                     none_reason="no artifact provided")
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "convert", "conversion", "fahrenheit", "celsius", "kelvin", "metric", "gallons", "liters", "ounces",
+    "kilograms", "miles", "kilometers", "cups", "tablespoons", "mile", "meters", "meter", "kilometer", "inch",
+    "inches", "yard", "yards", "centimeter", "centimeters", "millimeter",
+)

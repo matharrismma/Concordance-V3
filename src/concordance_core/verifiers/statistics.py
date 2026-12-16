@@ -824,3 +824,12 @@ def _wilson(s: int, n: int, confidence: float = 0.95):
     centre = (p + z * z / (2 * n)) / denom
     half = (z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / denom
     return max(0.0, centre - half), centre, min(1.0, centre + half)
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "average", "mean", "median", "deviation", "variance", "correlation", "sample", "samples", "confidence",
+    "regression", "percentile", "measurements", "measurement",
+)

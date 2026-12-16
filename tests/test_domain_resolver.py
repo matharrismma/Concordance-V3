@@ -173,3 +173,18 @@ def test_born_confidence_and_entropy_are_surfaced_and_separate_confident_from_am
     # every candidate-bearing result carries the three signals
     for field in ("confidence", "entropy", "crosstalk"):
         assert field in c and field in a
+
+
+def test_every_domain_keeps_its_own_vocabulary_section():
+    """Each verifier module declares VOCABULARY (2026-12-16): the everyday words for its claims live beside its checks,
+    read from source by the resolver. A domain added without one fails here, as one without golden pairs fails
+    benchmark --check."""
+    from pathlib import Path
+    from concordance_core import domain_resolver as dr
+    from concordance_core.verifiers import VERIFIERS
+    src = Path(dr.__file__).resolve().parent / "verifiers"
+    missing = sorted(d for d in {dr._canon_of(m) for m in VERIFIERS.values()} if not dr.vocabulary_of(src / f"{d}.py"))
+    assert missing == [], missing
+    for d in {dr._canon_of(m) for m in VERIFIERS.values()}:
+        for term in dr.vocabulary_of(src / f"{d}.py"):
+            assert term == term.strip() and term.lower() == term, (d, term)

@@ -101,3 +101,13 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'VSEPR_VERIFY', _RULES, domain='molecular_geometry', none_reason='no VSEPR_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "vsepr", "molecular geometry", "molecular shape", "bond angle", "bond angles", "tetrahedral", "trigonal planar",
+    "trigonal bipyramidal", "octahedral", "bent molecule", "linear molecule", "lone pairs", "electron domains",
+    "electron geometry", "steric number",
+)

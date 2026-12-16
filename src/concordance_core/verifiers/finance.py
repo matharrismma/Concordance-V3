@@ -210,3 +210,13 @@ _RULES = [
 
 def run(packet: Dict[str, Any]) -> List[VerifierResult]:
     return dispatch(packet, 'FIN_VERIFY', _RULES, domain='finance', none_reason='no FIN_VERIFY artifacts present')
+
+
+# How people say it: the everyday words and phrases that name this domain's claims. domain_resolver reads them
+# from this source (never by import) to route plain text here, and the auditor names this domain beside a
+# clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
+VOCABULARY = (
+    "interest", "compound interest", "savings", "invest", "invested", "investment", "loan", "principal",
+    "retirement", "dividend", "grow at", "dollars", "grow", "compound", "compounded", "compounding", "doubles",
+    "annually",
+)
