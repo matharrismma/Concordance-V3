@@ -1066,6 +1066,12 @@ Sentences are split into clauses by rule (semicolons, ", which"/", who", "and"/"
 clause carries its own status: on the fixture, 6 clauses, 2 cannot_check and 4 not_read. The dated-event and count
 readers that would turn those 4 into checks are the next step.
 
+**Dated events and counts (2026-12-16).** "Founded in 1987" and "employs 250 people" are now read and flagged
+CANNOT_CHECK: the engine holds no record that dates or counts the subject, so it says so rather than leave the clause
+unread. On the fixture: 6 clauses, 6 flagged, 0 `not_read`. This is recognition, not checking — no clause of the
+fixture holds or breaks. What would turn a flag into a verdict is a held source (the host's shelf, `library.py`) or a
+second statement in the same text to compare against (a count beside its listed items); neither is built.
+
 ## A negation inside the claim: measurement 12 (2026-12-15, on 39de293 and this change)
 
 "A force of 10 N on a 2 kg mass does not give an acceleration of 7 m/s^2" is a true sentence, and the auditor read it
