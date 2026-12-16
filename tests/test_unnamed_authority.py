@@ -35,7 +35,7 @@ def test_unnamed_authority_is_cannot_check_never_wrong(t):
     r = audit(t, CFG, seal=False)
     assert r["verdict"] == "NOTHING_TO_CHECK", r
     assert r.get("broken", 0) == 0
-    flags = r["unnamed_authority"]
+    flags = [f for f in r["flags"] if f["kind"] == "unnamed_authority"]
     assert len(flags) == 1 and flags[0]["status"] == "CANNOT_CHECK"
     assert "unnamed authority" in flags[0]["reason"] and "not called wrong" in flags[0]["reason"]
     assert "Can't check" in r["note"]
@@ -44,12 +44,12 @@ def test_unnamed_authority_is_cannot_check_never_wrong(t):
 def test_the_math_beside_it_is_still_checked_and_the_headline_is_partial():
     r = audit("Studies show that a $300,000 mortgage at 6% for 30 years is $1,798.65 a month.", CFG, seal=False)
     assert r["held"] == 1 and r["verdict"] == "PARTIAL", r
-    assert r["coverage"]["unnamed_authority"] and not r["coverage"]["complete"]
+    assert any("cannot_check" in [x["status"]] + x.get("also", []) for x in r["coverage"]["sentences"]) and not r["coverage"]["complete"]
 
 
 def test_a_wrong_number_beside_it_still_breaks():
     r = audit("Studies show 2 + 2 = 5.", CFG, seal=False)
-    assert r["verdict"] == "BROKEN" and r["unnamed_authority"]
+    assert r["verdict"] == "BROKEN" and r["flags"]
 
 
 @pytest.mark.parametrize("t", [
@@ -63,4 +63,4 @@ def test_a_wrong_number_beside_it_still_breaks():
 def test_named_sources_and_plain_claims_are_not_flagged(t):
     assert unnamed_authorities(t) == [], t
     r = audit(t, CFG, seal=False)
-    assert "unnamed_authority" not in r
+    assert not [f for f in r.get("flags", []) if f["kind"] == "unnamed_authority"]

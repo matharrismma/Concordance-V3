@@ -417,7 +417,9 @@ def test_a_long_true_sum_holds_and_its_quote_is_the_claim_whole(k):
     assert r["verdict"] == "HOLDS"
     assert [x["status"] for x in r["results"]] == ["CONFIRMED"]
     assert r["results"][0]["claim"] == text
-    assert r["coverage"] == {"complete": True, "checked": [text], "unchecked_text": [], "governed": []}
+    cov = {k: r["coverage"][k] for k in ("complete", "checked", "unchecked_text", "governed")}
+    assert cov == {"complete": True, "checked": [text], "unchecked_text": [], "governed": []}
+    assert r["coverage"]["sentences"] == [{"text": text, "status": "checked"}]
 
 
 @pytest.mark.parametrize("k", [20, 40, 41, 60, 100, 300, 667])
