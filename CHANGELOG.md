@@ -5,6 +5,14 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A count is held to the items it lists (2026-12-16): "serves five counties: Ash, Birch, Cedar and Dale" lists four,
+  and reads BROKEN with no outside source (extractor `list_count`, routed to the mathematics equality check, one per
+  item). Read only when the list is plainly whole: a colon, dash or parenthesis after the counted noun, comma-split
+  items with one final "and"/"or". A list that may be partial ("including", "such as", "etc"), an approximate count
+  ("about", "at least") or an item with its own "and" ("Smith and Sons") is not read, so a wrong split never calls a
+  true count wrong. The count's own claim about the world ("serves five counties") stays CANNOT_CHECK beside it.
+  Benchmark unchanged. `tests/test_language_flags.py`.
+
 - Dated events and counts are read (2026-12-16): "founded in 1987", "opened on May 4, 2004", "serves six towns",
   "employs 250 people" are flagged CANNOT_CHECK (`kind: "dated_event"` / `"count"`), with the reason and what would
   settle it (a cited record), never as wrong. A date or count that a reader took into a checked claim ("the word
