@@ -5,6 +5,14 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A quotation is held to the passage it cites (2026-12-16): four or more quoted words beside a "Work chapter:verse"
+  reference ('"In the beginning was the Word" (John 1:1)', 'John 1:1 says, "…"') are read (extractor `quotation`) and
+  checked by `linguistics.quotation` against the passage the host's library holds. `library.passage(ref)` is new and
+  optional on a library: (the words, the edition's name). Words that stand in the passage word for word hold; words
+  that do not are declined with where they part, never called wrong, because another edition or translation may word
+  the passage as quoted. With no library, or none that holds the passage, the claim is declined. The core ships no
+  passage text. Benchmark unchanged. `tests/test_library.py`, `tests/test_language_flags.py`.
+
 - A count is held to the items it lists (2026-12-16): "serves five counties: Ash, Birch, Cedar and Dale" lists four,
   and reads BROKEN with no outside source (extractor `list_count`, routed to the mathematics equality check, one per
   item). Read only when the list is plainly whole: a colon, dash or parenthesis after the counted noun, comma-split

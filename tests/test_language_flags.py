@@ -232,3 +232,29 @@ def test_a_list_that_may_be_partial_or_split_wrong_is_not_read(t):
     r = audit(t, CFG, seal=False)
     assert not [x for x in r["results"] if x["extractor"] == "list_count"], r
     assert r.get("broken", 0) == 0
+
+
+# ── a quotation beside the passage it cites: read, and declined until a library holds the passage ───────────
+@pytest.mark.parametrize("t,ref,q", [
+    ('"In the beginning was the Word" (John 1:1)', "John 1:1", "In the beginning was the Word"),
+    ('John 1:1 says, "In the beginning was the Word."', "John 1:1", "In the beginning was the Word."),
+    ('“Blessed are the meek, for they” — Matthew 5:5', "Matthew 5:5", "Blessed are the meek, for they"),
+    ('"Love is patient, love is kind" (1 Corinthians 13:4)', "1 Corinthians 13:4", "Love is patient, love is kind"),
+])
+def test_a_quotation_is_read_with_its_reference(t, ref, q):
+    r = audit(t, CFG, seal=False)
+    got = [x for x in r["results"] if x["extractor"] == "quotation"]
+    assert len(got) == 1 and got[0]["status"] == "NOT_APPLICABLE" and r.get("broken", 0) == 0, r
+    from concordance_core.audit import extract
+    specs = [s["spec"]["LING_VERIFY"] for s in extract(t) if s["extractor"] == "quotation"]
+    assert specs == [{"passage_ref": ref, "claimed_quotation": q}]
+
+
+@pytest.mark.parametrize("t", [
+    '"Too short" (John 1:1)',
+    "John 1:1 is a verse.",
+    '"In the beginning was the Word" was said.',
+])
+def test_no_quotation_without_four_words_and_a_reference(t):
+    r = audit(t, CFG, seal=False)
+    assert not [x for x in r["results"] if x["extractor"] == "quotation"]

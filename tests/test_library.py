@@ -33,6 +33,8 @@ LEXICON = {
     "G9999": {"occurrence_count": 0},
 }
 
+PASSAGES = {"John 1:1": "In the beginning was the Word, and the Word was with God, and the Word was God."}
+
 
 class Shelf:
     """A library that can never cross to another process: it holds a lock, as a real one's store would."""
@@ -56,6 +58,10 @@ class Shelf:
     def strongs(self, number):
         return self._look(LEXICON, number)
 
+    def passage(self, ref):
+        held = self._look(PASSAGES, ref)
+        return held and (held, "a test edition")
+
 
 # what is asked -> (a true claim, a false one), each a packet any caller could send
 CLAIMS = {
@@ -77,6 +83,8 @@ CLAIMS = {
     # neither of these is ever refuted: a derivation the lexicon does not give is no proof that there is none, and a root
     # nobody holds is no proof that it is no word
     "cognate": ({"cognate_pair": ["G25", "G26"]}, None),
+    # a quotation that does not match is declined, never refuted: another edition may word the passage as quoted
+    "quotation": ({"passage_ref": "John 1:1", "claimed_quotation": "and the Word was with God"}, None),
     "morphology": ({"word": "unbreakable", "claimed_prefixes": ["un"], "claimed_root": "break", "claimed_suffixes": ["able"]}, None),
 }
 

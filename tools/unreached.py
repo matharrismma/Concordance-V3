@@ -18,6 +18,7 @@ ALLOWED = {
     "linguistics.strongs_resolution": "data-bound: reads Strong's lexicon from a host's library",
     "linguistics.word_count": "data-bound: Strong's", "linguistics.transliteration": "data-bound: Strong's",
     "linguistics.gloss": "data-bound: Strong's", "linguistics.cognate": "data-bound: Strong's",
+    "linguistics.quotation": "data-bound: reads cited passages from a host's library",
     "linguistics.semantic_relation": "data-bound: WordNet thesaurus.db lives with the .org app",
     "retrieval.recall_of_known": "data-bound: needs a corpus", "retrieval.rank_of_target": "data-bound: needs a corpus",
     "retrieval.no_false_silence": "data-bound: needs a corpus",

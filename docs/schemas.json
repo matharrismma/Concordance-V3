@@ -1386,8 +1386,7 @@
     "valid"
    ],
    "shell_capacity": [
-    "claimed_shell_capacity",
-    "claimed_subshell_capacity",
+    "claimed_",
     "formula",
     "shell_capacity",
     "shell_n",
@@ -1465,24 +1464,6 @@
        ]
       },
       "claimed_line_nm": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
-      "claimed_shell_capacity": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
-      "claimed_subshell_capacity": {
        "type": [
         "number",
         "string",
@@ -1591,24 +1572,6 @@
        ]
       },
       "n": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
-      "shell_n": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
-      "subshell_l": {
        "type": [
         "number",
         "string",
@@ -8072,6 +8035,7 @@
     "claimed_bearing_deg",
     "diff_deg",
     "formula",
+    "g",
     "lat1",
     "lat2",
     "lon1",
@@ -10800,11 +10764,8 @@
    "gloss": [
     "claimed",
     "definition",
-    "kjv_def",
     "lexicon_excerpt",
-    "matched_tokens",
-    "strongs",
-    "strongs_def"
+    "strongs"
    ],
    "language_family": [
     "claimed_family",
@@ -10816,6 +10777,13 @@
     "claimed_pos",
     "closed_classes_held",
     "word"
+   ],
+   "quotation": [
+    "claimed_quotation",
+    "edition",
+    "first_difference",
+    "passage",
+    "passage_ref"
    ],
    "romanization": [
     "claimed",
@@ -10863,11 +10831,10 @@
     "sentence"
    ],
    "transliteration": [
+    "Hh",
     "claimed",
-    "definition",
     "lexicon",
     "strongs",
-    "translit",
     "transliteration"
    ],
    "transliteration_normalized_match": [
@@ -10883,12 +10850,13 @@
     "claimed",
     "claimed_count",
     "count",
+    "counted_in",
     "occurrence_count",
     "strongs"
    ]
   },
   "domain": "linguistics",
-  "example": "{\n      \"strongs\": \"G26\",                       # for strongs_resolution\n      \"claimed_count\": 36,                    # paired with strongs\n      \"transliteration_claim\": \"agape\",       # paired with strongs\n      \"gloss_claim\": \"love\",                  # paired with strongs\n      \"cognate_pair\": [\"G25\", \"G26\"],         # for cognate (independent)\n    }",
+  "example": "{\n      \"strongs\": \"G26\",                       # for strongs_resolution\n      \"claimed_count\": 36,                    # paired with strongs\n      \"transliteration_claim\": \"agape\",       # paired with strongs\n      \"gloss_claim\": \"love\",                  # paired with strongs\n      \"cognate_pair\": [\"G25\", \"G26\"],         # for cognate (independent)\n      \"passage_ref\": \"John 1:1\",              # for quotation\n      \"claimed_quotation\": \"In the beginning was the Word\",\n    }",
   "laws": {},
   "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a check fires when its trigger fields are present (see the module's run()). `laws` is the shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what the claim sets); `units` is the unit each field reads and each output hands on, as a bind between steps reads them. Both are read from the checks; a check not listed says nothing",
   "named_checks": [],
@@ -10898,6 +10866,15 @@
      "additionalProperties": true,
      "properties": {
       "ERROR": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "Hh": {
        "type": [
         "number",
         "string",
@@ -11491,6 +11468,15 @@
         "object"
        ]
       },
+      "claimed_quotation": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "claimed_relation": {
        "type": [
         "number",
@@ -11546,6 +11532,15 @@
        ]
       },
       "count": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "counted_in": {
        "type": [
         "number",
         "string",
@@ -11698,6 +11693,15 @@
         "object"
        ]
       },
+      "edition": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "either": {
        "type": [
         "number",
@@ -11798,6 +11802,15 @@
        ]
       },
       "finnish": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "first_difference": {
        "type": [
         "number",
         "string",
@@ -12256,15 +12269,6 @@
         "object"
        ]
       },
-      "kjv_def": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
       "korean": {
        "type": [
         "number",
@@ -12374,15 +12378,6 @@
        ]
       },
       "match": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
-      "matched_tokens": {
        "type": [
         "number",
         "string",
@@ -12778,6 +12773,24 @@
         "object"
        ]
       },
+      "passage": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "passage_ref": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "persian": {
        "type": [
         "number",
@@ -13138,15 +13151,6 @@
         "object"
        ]
       },
-      "strongs_def": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
       "such": {
        "type": [
         "number",
@@ -13382,15 +13386,6 @@
        ]
       },
       "towards": {
-       "type": [
-        "number",
-        "string",
-        "boolean",
-        "array",
-        "object"
-       ]
-      },
-      "translit": {
        "type": [
         "number",
         "string",
@@ -16292,7 +16287,6 @@
     "counterexamples",
     "eliminates",
     "equivalent",
-    "ignore",
     "lagarias_holds",
     "lagarias_to"
    ],
@@ -16327,7 +16321,6 @@
     "e_gamma",
     "eliminates",
     "equivalent",
-    "inf",
     "nicolas_holds",
     "nicolas_primes_to"
    ],
@@ -19578,6 +19571,7 @@
     "claimed_kinetic_energy_as_written",
     "diff",
     "formula",
+    "g",
     "hedged",
     "kinetic_energy_J",
     "mass_kg",
@@ -19617,6 +19611,7 @@
     "diff",
     "force_N",
     "formula",
+    "g",
     "mass_kg",
     "rel_tol",
     "source",
@@ -23658,6 +23653,22 @@
        "k": "1",
        "powers": {
         "from_unit": 1,
+        "from_unit_pi": 1,
+        "from_value": 1,
+        "to_unit": -1,
+        "to_unit_pi": -1
+       }
+      }
+     }
+    },
+    {
+     "form": "product_of_powers",
+     "law": "value = k * x1**p1 * x2**p2 * ...",
+     "of": {
+      "value": {
+       "k": "1",
+       "powers": {
+        "from_unit": 1,
         "from_value": 1,
         "to_unit": -1
        }
@@ -23760,6 +23771,7 @@
     "word_b"
    ],
    "edge_sound": [
+    "ER",
     "actual",
     "arpabet",
     "begins",
@@ -23772,6 +23784,7 @@
     "last",
     "position",
     "pronunciation",
+    "r",
     "sound",
     "source",
     "word"
@@ -23789,6 +23802,7 @@
     "claimed_homophone",
     "convention",
     "homophones",
+    "pronunciation",
     "pronunciation_a",
     "pronunciation_b",
     "source",
@@ -23830,8 +23844,6 @@
     "word"
    ],
    "origin": [
-    "body",
-    "card_src_etym_",
     "claimed_gloss",
     "claimed_language",
     "claimed_origin",
@@ -23839,7 +23851,6 @@
     "convention",
     "etymologies",
     "etymology",
-    "label",
     "no",
     "source",
     "word",
@@ -23863,6 +23874,7 @@
     "claimed_rhyme",
     "convention",
     "identical_rhyme",
+    "pronunciation",
     "pronunciation_a",
     "pronunciation_b",
     "rhyme",

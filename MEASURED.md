@@ -1078,6 +1078,11 @@ with no outside source. The tests pin 6 read cases (3 BROKEN or holding, 3 PARTI
 the world stays unchecked) and 6 declined shapes (partial lists, approximate counts, an item with its own "and").
 A false BROKEN rate on real text is not measured; the declines are the guard, and they are a floor, not a rate.
 
+**A quotation held to its passage (2026-12-16).** Quoted words beside a chapter:verse reference are compared, word for
+word, with the passage a host's library holds. The check confirms or declines; it never refutes, since one held edition
+cannot speak for every translation. With no library in use (this repository's own runs) every such claim declines, so
+no benchmark number moves; what it will catch on the host is not measured until the host hands over its text.
+
 ## A negation inside the claim: measurement 12 (2026-12-15, on 39de293 and this change)
 
 "A force of 10 N on a 2 kg mass does not give an acceleration of 7 m/s^2" is a true sentence, and the auditor read it

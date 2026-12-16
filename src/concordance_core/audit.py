@@ -615,6 +615,30 @@ def _x_list_count(text: str):
     return out
 
 
+# ── A QUOTATION HELD TO THE PASSAGE IT CITES (the language side, 2026-12-16) ──────────────────────────────
+# '"In the beginning was the Word" (John 1:1)' or 'John 1:1 says, "In the beginning was the Word"': four or more words
+# in quotation marks beside a "Work chapter:verse" reference. The words are compared with the passage the host's library
+# holds (library.passage); with no library, or one that holds no such passage, the claim is declined.
+_CITE_REF = r"(?P<ref>(?:[1-3]\s?)?[A-Z][a-z]+(?:\s(?:of\s)?[A-Z][a-z]+)?\.?\s\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?)"
+_QUOTED = r"[\"“](?P<q>[^\"“”\n]{8,400}?)[\"”]"
+_QUOTE_THEN_REF = re.compile(_QUOTED + r"\s*,?\s*(?:\(\s*" + _CITE_REF + r"\s*\)|[—–-]\s*" + _CITE_REF.replace("ref>", "ref2>") + ")")
+_REF_THEN_QUOTE = re.compile(r"\b" + _CITE_REF.replace("ref>", "ref3>") + r"\s*(?:\)\s*)?(?:says|said|reads|records|declares|"
+                             r"tells\s+us)?\s*[:,]?\s*" + _QUOTED.replace("q>", "q2>"))
+
+
+def _x_quotation(text: str):
+    out = []
+    for m in _QUOTE_THEN_REF.finditer(text):
+        q, ref = m.group("q"), m.group("ref") or m.group("ref2")
+        if len(q.split()) >= 4:
+            out.append((_q(text, m), "linguistics", {"LING_VERIFY": {"passage_ref": ref, "claimed_quotation": q.strip()}}))
+    for m in _REF_THEN_QUOTE.finditer(text):
+        q, ref = m.group("q2"), m.group("ref3")
+        if len(q.split()) >= 4:
+            out.append((_q(text, m), "linguistics", {"LING_VERIFY": {"passage_ref": ref, "claimed_quotation": q.strip()}}))
+    return out
+
+
 _SMALL_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                 "ten": 10, "eleven": 11, "twelve": 12, "sixteen": 16, "twenty": 20, "twenty-four": 24}
 
@@ -3529,7 +3553,7 @@ _EXTRACTORS: Tuple[Tuple[str, Callable], ...] = (
     ("kinematics", _x_kinematics),
     ("molar_mass", _x_molar_mass), ("element_fact", _x_element_fact),
     ("sequence_fact", _x_sequence_fact), ("primality", _x_primality), ("divisor_count", _x_divisor_count),
-    ("units_each", _x_each), ("list_count", _x_list_count), ("percent", _x_percent),
+    ("units_each", _x_each), ("list_count", _x_list_count), ("quotation", _x_quotation), ("percent", _x_percent),
     ("gross_pay", _x_gross_pay), ("annual_hourly", _x_annual_hourly),
     ("loan_payment", _MONEY["loan_payment"]), ("ltv", _MONEY["ltv"]), ("dscr", _MONEY["dscr"]),
     ("balance_sheet", _x_balance_sheet),
