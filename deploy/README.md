@@ -15,8 +15,8 @@ Four steps on the box (`nh@5.78.186.55`), each reversible:
 4. **narrowhighway.com front** — needs step 1 and V3 at or past the commit that added the front page. Paste
    `deploy/Caddyfile.com.snippet` into the `route {}` of `narrowhighway.com` above the `:8002` catch-all, validate
    and reload Caddy as in step 2. A browser at `https://narrowhighway.com/` now gets V3's page: paste text, get
-   the audit report, with a sample the engine computes itself. The checks and receipt pages on .com hit V3 too;
-   every other .com page and `/mcp` stay on v2.
+   the audit report, with a sample the engine computes itself. The checks, receipt pages and `/mcp` on .com hit V3
+   too (its eight tools; v2's full tool set stays at `api.narrowhighway.com/mcp`); every other .com page stays on v2.
 
 Verify from anywhere:
 ```
