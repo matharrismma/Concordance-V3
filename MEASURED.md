@@ -1072,6 +1072,12 @@ unread. On the fixture: 6 clauses, 6 flagged, 0 `not_read`. This is recognition,
 fixture holds or breaks. What would turn a flag into a verdict is a held source (the host's shelf, `library.py`) or a
 second statement in the same text to compare against (a count beside its listed items); neither is built.
 
+**A count held to its list (2026-12-16).** The second of those is now built: a count followed by the items it counts
+is checked by arithmetic (one per item against the stated number), the first language claim that can read BROKEN
+with no outside source. The tests pin 6 read cases (3 BROKEN or holding, 3 PARTIAL because the count's claim about
+the world stays unchecked) and 6 declined shapes (partial lists, approximate counts, an item with its own "and").
+A false BROKEN rate on real text is not measured; the declines are the guard, and they are a floor, not a rate.
+
 ## A negation inside the claim: measurement 12 (2026-12-15, on 39de293 and this change)
 
 "A force of 10 N on a 2 kg mass does not give an acceleration of 7 m/s^2" is a true sentence, and the auditor read it

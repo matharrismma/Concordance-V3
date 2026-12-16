@@ -557,6 +557,64 @@ def _x_divisor_count(text: str):
     return out
 
 
+# ── A COUNT AGAINST THE ITEMS IT LISTS (the language side, 2026-12-16) ─────────────────────────────────────
+# "serves five counties: Ash, Birch, Cedar and Dale" states a count and then the items it counts, in one breath, so
+# the text can be held to itself with no outside source: four items listed is not five. Read only when the list is
+# plainly the whole of it — a colon, a dash or a parenthesis right after the counted noun, items split by commas with
+# one final "and"/"or". Declined (nothing read) where the list may be partial ("including", "such as", "etc", "among
+# others"), the count is approximate ("about", "at least", "over"), or an item holds its own "and" ("Smith and Sons"):
+# a wrong split would call a true count wrong. The check is the arithmetic of the list — one per item — and it says
+# nothing about whether the items are right.
+_LIST_N = r"(?P<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)"
+_LIST_COUNT = re.compile(
+    r"\b" + _LIST_N + r"\s+(?P<noun>[a-z][\w\-]*(?:\s+[a-z][\w\-]*)?)\s*(?::|\s[—–-]\s|[—–]|\()\s*"
+    r"(?P<list>[^.;:()\n—–]+?)\s*(?=[)—–]|[.;](?:\s|$)|$|\n)", re.I)
+_LIST_PARTIAL = re.compile(r"\b(?:including|includes|include|such\s+as|e\.g|etc|among\s+(?:them|others)|for\s+example|"
+                           r"like|and\s+(?:more|others|so\s+on)|plus)\b", re.I)
+_LIST_APPROX = re.compile(r"\b(?:about|around|roughly|nearly|almost|over|under|at\s+least|at\s+most|more\s+than|"
+                          r"fewer\s+than|less\s+than|some|up\s+to|approximately)\s*$", re.I)
+
+
+def _list_items(lst: str) -> Optional[List[str]]:
+    """The items of a plainly written list, or None where the split is not certain."""
+    parts = [x.strip() for x in lst.split(",")]
+    if any(not x for x in parts):
+        return None
+    last = parts[-1]
+    if len(parts) >= 3 and re.match(r"(?:and|or|&)\s+", last, re.I):
+        parts[-1] = re.sub(r"^(?:and|or|&)\s+", "", last, flags=re.I)
+    else:
+        bits = re.split(r"\s+(?:and|or|&)\s+", last, flags=re.I)
+        if len(bits) > 2:
+            return None
+        parts = parts[:-1] + bits
+    if len(parts) < 2 or any(re.search(r"\s(?:and|or|&)\s|^(?:and|or)\b", x, re.I) for x in parts):
+        return None
+    if any(len(x.split()) > 5 or not re.search(r"[A-Za-z0-9]", x) for x in parts):
+        return None
+    return parts
+
+
+def _x_list_count(text: str):
+    """"five counties: Ash, Birch, Cedar and Dale" -> mathematics, one per listed item against the stated count."""
+    out = []
+    for m in _LIST_COUNT.finditer(text):
+        noun = m.group("noun").split()[-1].lower()
+        if not (noun.endswith("s") or noun in ("people", "children", "men", "women", "staff", "personnel")):
+            continue
+        if _LIST_APPROX.search(text[max(0, m.start() - 20):m.start()]) or _LIST_PARTIAL.search(m.group("list")):
+            continue
+        items = _list_items(m.group("list"))
+        if items is None:
+            continue
+        n = _small(m.group("n"))
+        if n < 2:
+            continue
+        out.append((_q(text, m), "mathematics",
+                    {"mode": "equality", "params": {"expr_a": " + ".join(["1"] * len(items)), "expr_b": str(n)}}))
+    return out
+
+
 _SMALL_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                 "ten": 10, "eleven": 11, "twelve": 12, "sixteen": 16, "twenty": 20, "twenty-four": 24}
 
@@ -3471,7 +3529,7 @@ _EXTRACTORS: Tuple[Tuple[str, Callable], ...] = (
     ("kinematics", _x_kinematics),
     ("molar_mass", _x_molar_mass), ("element_fact", _x_element_fact),
     ("sequence_fact", _x_sequence_fact), ("primality", _x_primality), ("divisor_count", _x_divisor_count),
-    ("units_each", _x_each), ("percent", _x_percent),
+    ("units_each", _x_each), ("list_count", _x_list_count), ("percent", _x_percent),
     ("gross_pay", _x_gross_pay), ("annual_hourly", _x_annual_hourly),
     ("loan_payment", _MONEY["loan_payment"]), ("ltv", _MONEY["ltv"]), ("dscr", _MONEY["dscr"]),
     ("balance_sheet", _x_balance_sheet),

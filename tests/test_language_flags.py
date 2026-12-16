@@ -203,3 +203,32 @@ def test_a_count_the_engine_checked_is_not_also_flagged():
     r = audit("The word 'apple' has 5 letters.", CFG, seal=False)
     assert r["held"] == 1 and r["verdict"] == "HOLDS", r
     assert not [f for f in r.get("flags", []) if f["kind"] == "count"]
+
+
+# ── a count against the items it lists: the text held to itself ─────────────────────────────────────────────
+@pytest.mark.parametrize("t,verdict", [
+    ("The district serves five counties: Ash, Birch, Cedar and Dale.", "BROKEN"),
+    ("The district serves four counties: Ash, Birch, Cedar and Dale.", "PARTIAL"),
+    ("The board has three members (Ames, Bell, and Cole).", "PARTIAL"),
+    ("The two founders: Ash and Birch.", "HOLDS"),
+    ("The six towns — Ash, Birch, Cedar, Dale, Elm and Fir — joined.", "HOLDS"),
+    ("The six towns — Ash, Birch, Cedar, Dale and Elm — joined.", "BROKEN"),
+])
+def test_a_count_is_held_to_its_list(t, verdict):
+    r = audit(t, CFG, seal=False)
+    assert r["verdict"] == verdict, r
+    assert [x["extractor"] for x in r["results"]] == ["list_count"]
+
+
+@pytest.mark.parametrize("t", [
+    "It serves five counties, including Ash, Birch and Cedar.",
+    "It serves five counties: Ash, Birch, Cedar, etc.",
+    "Three firms: Smith and Sons, Jones, and Lee.",
+    "The plan covers about five towns: Ash, Birch, Cedar and Dale.",
+    "It serves five counties such as Ash and Birch.",
+    "The term is 30 years: fixed.",
+])
+def test_a_list_that_may_be_partial_or_split_wrong_is_not_read(t):
+    r = audit(t, CFG, seal=False)
+    assert not [x for x in r["results"] if x["extractor"] == "list_count"], r
+    assert r.get("broken", 0) == 0
