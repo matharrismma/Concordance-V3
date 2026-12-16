@@ -1,0 +1,9 @@
+# Paste INSIDE the `route { ... }` block of narrowhighway.com, ABOVE the `reverse_proxy 127.0.0.1:8002` catch-all
+# (after the redir lines and the /releases handle). Caddy matches in order; these paths go to V3 (:8020).
+# `/` is V3's front page for a browser (paste text, get the report) and its route list for anything else.
+# Every other .com path (the pages, /mcp) keeps going to v2 on :8002 until it is moved on purpose.
+		@v3com path / /verify /discern /audit /scribe /find /capabilities /health /schema/* /s/* /seal /seals /ledger/*
+		reverse_proxy @v3com 127.0.0.1:8020 {
+			lb_try_duration 10s
+			lb_try_interval 250ms
+		}

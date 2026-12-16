@@ -5,6 +5,13 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A front page (2026-12-16): `GET /` with `Accept: text/html` serves one page: paste text, get the audit report
+  (verdict, checked claims, flags, sentence by sentence, the seal link). Its sample is this engine's own unsealed audit
+  of `http_api.SAMPLE_TEXT`, computed once per process, so it cannot show a result the engine would not give
+  (`tests/test_front_page.py`). Every other caller still gets the JSON route list at `/`. Same CSP lock as the receipt
+  page: one hashed script, `connect-src 'self'`. `deploy/Caddyfile.com.snippet` routes narrowhighway.com's `/` and its
+  check and receipt paths to V3; its other pages and `/mcp` stay on v2.
+
 - The language side, measured (2026-12-16): `data/language_eval.txt`, 60 invented AI-style paragraphs (chat answers,
   marketing copy, research summaries, biographies, news briefs, memos; ten each) with 144 labels written before any
   run, and `tools/language_eval.py`, which scores every flag kind (precision and recall by overlapping span), counts
