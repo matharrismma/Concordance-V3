@@ -344,7 +344,7 @@ button{font:inherit;font-weight:600;padding:.5rem 1.1rem;border-radius:.4rem;bor
 ul{padding-left:1.1rem;margin:.3rem 0} li{margin:.25rem 0} code{font-size:.9em;word-break:break-all}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem} .tiles div{border:1px solid var(--line);border-radius:.5rem;padding:.6rem}
 @media(max-width:560px){.tiles{grid-template-columns:1fr}}
-footer{margin-top:2.5rem;font-size:.9rem}
+footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-top:.4rem}
 </style>
 <h1>Paste anything. See what holds, what breaks, and what nobody checked.</h1>
 <p class="muted">Every claim the engine can recompute gets a verdict. Every claim it cannot check says why. Checked claims are sealed so anyone can re-check them. Free, no account.</p>
@@ -354,7 +354,7 @@ footer{margin-top:2.5rem;font-size:.9rem}
 <p class="muted" style="font-size:.85rem">Your text is read once to make the report. When a claim is checked, its sealed record (the checked claims, not your whole text) is kept at a public address so it can be re-checked.</p>
 <div id="out"></div>
 <h2>A sample, checked by this engine just now</h2>
-<blockquote class="muted">__SAMPLE_TEXT__</blockquote>
+<blockquote class="muted" id="sampletext">__SAMPLE_TEXT__</blockquote>
 <div id="sample"></div>
 <h2>What you get</h2>
 <div class="tiles"><div><b class="HOLDS">Holds</b><br>The number was recomputed from the stated inputs and falls inside the stated tolerance.</div>
@@ -371,11 +371,17 @@ const KIND={superlative:'Superlative: "first", "only", "largest" need an exhaust
 hedge:'Hedged: listed, not checkable',opinion:'Opinion: listed, not checkable',dated_event:'Date of an event: no source here dates it',count:'Count: no source here counts it'};
 const SENT={checked:'checked',declined:'declined (negated or reported)',cannot_check:"can't check",uncheckable:'opinion or hedge',not_read:'not read'};
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
-function render(r,box){box.textContent='';const d=el('div','report');box.appendChild(d);
+function fold(s){return (s||'').replace(/\s+/g,' ').trim();}
+function render(r,box,src,before){box.textContent='';const d=el('div','report');box.appendChild(d);
  const h=el('p');h.appendChild(el('span','v '+(r.verdict||''),r.verdict||'?'));const c=(r.coverage||{}).sentence_counts||{};
  h.appendChild(document.createTextNode('  '+Object.keys(SENT).filter(k=>c[k]).map(k=>c[k]+' '+SENT[k]).join(' · ')));d.appendChild(h);
+ if(before)d.appendChild(el('p','muted','Before your answer: '+before+'. Now: '+(r.verdict||'?')+'.'));
  if((r.questions||[]).length){d.appendChild(el('b',null,'Questions for you'));const u=el('ol');d.appendChild(u);
-  for(const q of r.questions){const li=el('li',null,q.question);li.appendChild(el('div','muted','An answer gives: '+q.settles));u.appendChild(li);}}
+  for(const q of r.questions){const li=el('li',null,q.question);li.appendChild(el('div','muted','An answer gives: '+q.settles));
+   if(src&&q.about&&fold(src).includes(q.about)){const a=el('textarea','ans');a.value=q.about;a.setAttribute('aria-label','Your answer: rewrite this');
+    const b=el('button',null,'Check my answer');b.type='button';b.addEventListener('click',()=>{const v=a.value.trim();if(v)check(fold(src).replace(q.about,v),r.verdict);});
+    li.appendChild(a);li.appendChild(b);}
+   u.appendChild(li);}}
  if((r.results||[]).length){d.appendChild(el('b',null,'Checked claims'));const u=el('ul');d.appendChild(u);
   for(const x of r.results){const li=el('li');li.appendChild(el('span','v '+x.status,x.status));li.appendChild(document.createTextNode(' '+x.claim));
    if(x.status==='MISMATCH'){const w=el('details');w.appendChild(el('summary','muted','Try the question first, then show the working'));w.appendChild(el('div','muted',x.detail||''));li.appendChild(w);}
@@ -387,12 +393,14 @@ function render(r,box){box.textContent='';const d=el('div','report');box.appendC
  if(r.seal&&r.seal.content_hash){const p=el('p');const a=el('a',null,'Sealed record '+r.seal.content_hash.slice(0,12)+'... re-check it');a.href=r.seal.cite_url||('/s/'+r.seal.content_hash);p.appendChild(a);d.appendChild(p);}
  else d.appendChild(el('p','muted',r.seal===undefined&&box.id==='sample'?'The sample is shown unsealed; your own check is sealed when a claim is checked.':'Nothing was sealed: no claim was checked.'));}
 document.querySelectorAll('[data-here]').forEach(e=>{e.textContent=location.origin+e.dataset.here;});
-render(SAMPLE,document.getElementById('sample'));
-document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();const t=document.getElementById('t').value.trim();if(!t)return;
+render(SAMPLE,document.getElementById('sample'),document.getElementById('sampletext').textContent);
+// An answer rewrites the sentence its question is about; the whole text is checked again and the verdict before is shown.
+async function check(t,before){const ta=document.getElementById('t');ta.value=t;
  const busy=document.getElementById('busy');busy.textContent='checking...';const out=document.getElementById('out');
  try{const r=await fetch('/audit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:t})});
-  const j=await r.json();if(!r.ok){out.textContent=j.error||('error '+r.status);}else render(j,out);}
- catch(err){out.textContent='could not reach /audit: '+err;}busy.textContent='';});
+  const j=await r.json();if(!r.ok){out.textContent=j.error||('error '+r.status);}else render(j,out,t,before);}
+ catch(err){out.textContent='could not reach /audit: '+err;}busy.textContent='';if(before)ta.scrollIntoView({behavior:'smooth'});}
+document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const t=document.getElementById('t').value.trim();if(t)check(t);});
 """
 
 

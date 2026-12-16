@@ -79,3 +79,5 @@ def test_front_page_shows_questions_and_hides_the_working():
     from concordance_core.http_api import _front_html
     page = _front_html()[2].decode()
     assert "Questions for you" in page and re.search(r"Try the question first", page)
+    # an answer box under each question rewrites the sentence it is about and checks the whole text again
+    assert "Check my answer" in page and "Before your answer: " in page and 'id="sampletext"' in page

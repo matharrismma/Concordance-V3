@@ -9,7 +9,9 @@ and the receipt format. See `docs/VERSIONING.md`.
   stand (a broken claim, one resting on a broken claim, a declined claim, a missing fact, a flag, an unread clause that
   names a domain), most pressing first, at most 12. Fixed templates keyed to the finding, filled with the writer's own
   words; a question never gives the recomputed answer. The front page lists them under "Questions for you" and folds a
-  broken claim's working behind a toggle. Response only; the seal is unchanged. MEASURED.md, measurement 14.
+  broken claim's working behind a toggle. Under each question an answer box holds the sentence it is about: the
+  writer rewrites it, the whole text is checked again, and the report shows the verdict before and after. Response
+  only; the seal is unchanged. MEASURED.md, measurement 14.
 
 - A front page (2026-12-16): `GET /` with `Accept: text/html` serves one page: paste text, get the audit report
   (verdict, checked claims, flags, sentence by sentence, the seal link). Its sample is this engine's own unsealed audit
