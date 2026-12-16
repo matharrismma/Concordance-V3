@@ -9,6 +9,9 @@ the core ships no such text. A host that holds it hands it over once, with use()
                             "derivation": "from G25 (ἀγαπάω)"} for "G26", all text; and where every word of a text is
                             tagged, "occurrence_count": 2600 and "counted_in": the name of that text. A count of part
                             of a text is not a count of the word, so a library that holds only part leaves it out
+    passage(ref)           ("In the beginning was the Word ...", "a named edition"): the words of a passage cited as
+                           "Work chapter:verse" ("John 1:1", "Genesis 1:1-3"), in the one edition the library holds,
+                           with that edition's name. Optional: a library without it holds no passages
 
 Each answers None for what it does not hold. It raises only when it could not look, and that reads as ERROR, a failure of
 ours, never as a word nobody holds. With no library the check declines, as it does for a word no library holds: handing
@@ -33,6 +36,14 @@ class Library(Protocol):
     def etymologies(self, word: str) -> Optional[Tuple[List[str], str]]: ...
 
     def strongs(self, number: str) -> Optional[Dict[str, Any]]: ...
+
+
+def passage(ref: str) -> Optional[Tuple[str, str]]:
+    """(the words, the edition's name) of a cited passage from the library in use, or None: with no library, with one
+    that holds no passages, or for a passage it does not hold."""
+    held = current()
+    look = getattr(held, "passage", None) if held is not None else None
+    return look(ref) if look is not None else None
 
 
 class NeedsTheLibrary(BaseException):

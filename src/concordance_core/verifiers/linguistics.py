@@ -24,6 +24,10 @@ Checks performed:
     words that begin alike may share only a preposition, and two words
     from one root need not name each other.
 
+  * `linguistics.quotation` — quoted words stand, word for word, in the passage they are
+    cited to, in the edition the library holds. Words that do not match are declined, never
+    called wrong: another edition or translation may word the passage so.
+
 LING_VERIFY packet shape (any subset of fields, all optional):
     {
       "strongs": "G26",                       # for strongs_resolution
@@ -31,6 +35,8 @@ LING_VERIFY packet shape (any subset of fields, all optional):
       "transliteration_claim": "agape",       # paired with strongs
       "gloss_claim": "love",                  # paired with strongs
       "cognate_pair": ["G25", "G26"],         # for cognate (independent)
+      "passage_ref": "John 1:1",              # for quotation
+      "claimed_quotation": "In the beginning was the Word",
     }
 
 The lexicon is the host's (library.py): the core ships none, and with no library in use every check that reads it
@@ -231,6 +237,48 @@ def _derives_with(derivation: str, number: str) -> bool:
     "compare", and in a derivation the lexicon is sure of."""
     said = re.sub(r"\bcompare\b[^;)]*", "", derivation, flags=re.I)
     return bool(re.search(rf"\b{number}\b", said)) and not _UNSURE.search(said)
+
+
+def _plain_words(text: Any) -> List[str]:
+    """Lower-case words, apostrophes kept inside them, every other mark dropped: how a quotation is compared."""
+    t = unicodedata.normalize("NFKC", str(text or "")).replace("\u2019", "'").replace("\u2018", "'").lower()
+    return re.findall(r"[^\W_]+(?:'[^\W_]+)*", t)
+
+
+def verify_quotation(ref: str, claimed: str) -> VerifierResult:
+    """Quoted words must stand, in order and whole, in the passage they are cited to. A quotation that does not match is
+    declined: the library holds one edition, and another may word the passage as quoted."""
+    name = "linguistics.quotation"
+    if not ref or not claimed:
+        return na(name, "a quotation needs both passage_ref and claimed_quotation")
+    want = _plain_words(claimed)
+    if len(want) < 3:
+        return na(name, "fewer than three words is too short to hold to a passage")
+    try:
+        held = _library.passage(str(ref))
+    except Exception as e:  # noqa: BLE001 — a failure to look is ours, never the claim's
+        return error(name, f"the library could not be read: {type(e).__name__}: {e}")
+    if held is None:
+        return not_settled(name, "no library is in use here, so %s cannot be looked up" % ref
+                           if _library.current() is None else f"the library in use holds no passage {ref}")
+    words, edition = held
+    have = _plain_words(words)
+    data = {"passage_ref": ref, "edition": edition, "claimed_quotation": claimed, "passage": words}
+    n = len(want)
+    for i in range(len(have) - n + 1):
+        if have[i:i + n] == want:
+            return confirm(name, f"the quoted words stand word for word in {ref} ({edition})", data)
+    # where the two part: the longest run of the quote's opening words that the passage holds
+    best = 0
+    for i in range(len(have)):
+        k = 0
+        while k < n and i + k < len(have) and have[i + k] == want[k]:
+            k += 1
+        best = max(best, k)
+    data["first_difference"] = " ".join(want[best:best + 4]) if best < n else ""
+    return not_settled(name, f"the quoted words do not stand word for word in {ref} as {edition} gives it "
+                             f"(they part at '{data['first_difference']}'); another edition or translation may word it so, "
+                             f"so it is not called wrong", data)
 
 
 def verify_cognate(pair: List[str]) -> VerifierResult:
@@ -573,6 +621,9 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
 
     if "cognate_pair" in lv:
         results.append(verify_cognate(lv["cognate_pair"]))
+
+    if "passage_ref" in lv and "claimed_quotation" in lv:
+        results.append(verify_quotation(lv["passage_ref"], lv["claimed_quotation"]))
 
     if "transliteration_a" in lv and "transliteration_b" in lv:
         results.append(verify_transliteration_normalized_match(
