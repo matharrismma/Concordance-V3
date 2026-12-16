@@ -1,0 +1,74 @@
+# A labelled set of AI-style paragraphs for the language side of `audit` (tools/language_eval.py).
+# Written 2026-12-16 by Claude, as an AI writes: chat answers, marketing copy, research summaries, short biographies,
+# news briefs and memos, ten of each. Every name, place and figure is invented. The labels were written with the text,
+# before any run, by what a careful reader would mark, not by what the auditor reads:
+#   «S|…» superlative   «A|…» unnamed authority   «H|…» hedge   «O|…» opinion, advice or forecast
+#   «D|…» dated event   «C|…» count               «B|…» a claim the text itself contradicts (must read BROKEN)
+# Every other number stated as a result is true, so any other BROKEN is a false one.
+# One paragraph per line; a line starting with # is a comment or a genre heading.
+# genre: chat
+Great question! The Halden Water Cooperative «D|was founded in 1962» and «C|serves eleven villages» along the river. It is «S|the oldest cooperative» in the valley, and «A|experts agree» its pricing is fair. You «O|should» compare its rates before switching.
+Sure. A standard 30-year mortgage of $250,000 at 6% has a monthly payment of $1,498.88. Rates «H|might» fall next year, so it «O|is important» to keep an eye on them.
+The Morrow Bridge «D|opened in 1931» and «C|carries four lanes» of traffic. It «H|is believed to» be one of «S|the longest» spans of its era, though records are incomplete.
+Absolutely. Your plan «C|has three tiers»: Basic, Plus, and Premium. «A|Most people say» the Plus tier is «S|the best value». You «O|should» start with a free trial.
+Here's a summary: the library «C|holds about 40,000 books» and «D|was built in 1908». «A|Research shows» libraries raise reading scores. It «H|could» expand next year.
+The recipe «C|calls for two cups» of flour. Baking at 350 degrees for 25 minutes works for most ovens, but yours «H|may» run hot.
+Glad to help. The Pellam Trail is «S|the most popular hike» in the park and «C|spans nine miles». «A|It is widely known» that the views peak in October. Hikers «O|must» carry water.
+Of course. 15% of $80 is $12, so the tip comes to $12. «A|Etiquette experts recommend» tipping between 15% and 20%.
+The company «D|was incorporated in 2011» and now «C|employs 1,200 people». It «H|reportedly» plans to open a second plant, which «O|is expected to» add jobs.
+Good catch. The square root of 144 is 12, and 12 squared is 144. Nothing else to check here.
+# genre: marketing
+Brightwell Solar is «S|the leading installer» in the region. Since our founding, we have installed panels on more than 5,000 homes. «A|Studies show» solar adds value to a house. You «O|should» get a quote today.
+Meet Corva, «S|the only app» that tracks every subscription automatically. «A|Experts say» the average household wastes $200 a year on forgotten subscriptions. Corva «H|could» save you hundreds.
+Our bakery «D|opened in 1987» and still bakes every loaf by hand. We «B|«C|offer six breads»: rye, sourdough, spelt, and brioche». Customers call it «S|the best bread» in town.
+Northgate Gym «C|has three locations» (Elm Street, Fir Avenue, and Oak Plaza). Membership is $40 a month, or $400 a year, which saves you $80. It «O|is essential» to stay active.
+The Arden 5 is «S|our fastest laptop» ever. «A|Reviewers agree» it is a game changer. Battery life «H|may» vary with use.
+Tidewell Tours «D|was established in 2003». Our boats «C|carry twelve passengers» each, and every trip is «S|a record-breaking» adventure. Book now, as seats «H|might» sell out.
+FreshCrate delivers «B|«C|four meal kits» each week: chicken, fish, and pasta». Every kit costs $9.99 a serving. «A|Nutritionists recommend» eating fish twice a week.
+Harbor Dental «C|has two offices»: Bay Road and Pine Street. We are «S|the most trusted» dental practice around, and you «O|should» visit twice a year.
+Lumen Paint covers 400 square feet per gallon. A 1,200 square foot room therefore needs 3 gallons. «A|It is well known» that two coats last longer.
+Join 10,000 happy readers. Our newsletter «D|launched in 2019» and «H|is said to» be the «S|most-read» local digest.
+# genre: research
+A 2021 survey by the Ostrander Institute found that 62% of respondents preferred remote work. «A|Other studies suggest» productivity rises at home, though the effect «H|may» fade over time.
+The trial enrolled 480 patients across «B|«C|six hospitals»: Alder, Birch, Cedar, Dunmore, and Elm». Recovery was faster in the treatment group (Hale et al., 2019).
+«A|Scientists have shown» that sleep affects memory. In the cited study, participants who slept eight hours recalled 20% more words. The authors argue schools «O|should» start later.
+The report «C|covers three regions» (North, South, and Coast). Rainfall in the North averaged 900 mm, 10% above the long-term mean of 820 mm.
+«A|Economists agree» that inflation erodes savings. At 3% a year, $1,000 loses about a quarter of its buying power in ten years. Policy «H|might» change that.
+The archive «D|was established in 1954» and «C|contains 12,000 letters». It is «S|the largest collection» of its kind, according to its curators.
+Smith (2018) found that bilingual children score higher on attention tasks. «A|Many experts believe» the effect is small. Further work «O|is needed».
+The study «C|tracked 300 households» for five years. Average energy use fell from 900 kWh to 810 kWh a month, a 10% drop.
+Water use in the district «C|has four sources»: rain, river, wells and imports. Imports supply 40%, the river 30%, wells 20% and rain 10%, which sums to 100%.
+«A|Data shows» that cyclists live longer. The effect is «H|probably» due to exercise, though diet «H|could» play a role.
+# genre: biography
+Dr. Elena Varga «D|was born in 1948» and studied chemistry at Halvorsen University. She «H|reportedly» published over 200 papers and was «S|the first woman» to chair her department.
+Marcus Tey «D|was elected in 2010» and «C|served two terms» as mayor. He «H|is said to» have doubled the town budget, which «A|critics say» was a mistake.
+The painter Ilse Morrow «D|died in 1999». Her work is «S|the most collected» of her generation, and «A|art historians agree» her late period is her strongest.
+Jonah Pell founded Pell Robotics in 2005. The company «C|has three divisions»: drones, arms, and sensors. Pell «H|allegedly» turned down an offer to sell.
+Rosa Lind «D|was appointed in 2016» as head of the museum. She «C|oversees 85 staff» and «O|should» be credited with the new wing.
+Author Theo Brand wrote «B|«C|four novels» (Ash, Briar, and Cinder)». He «H|is thought to» be working on a fifth.
+Coach Amara Diallo led the team to «C|three titles»: 2014, 2016, and 2019. She is «S|the winningest coach» in league history.
+The inventor Paul Arne «D|was born on March 3, 1902» and «D|died in 1977». «A|It is commonly accepted» that he built the first working prototype.
+Kira Holm «D|was elected in 2008». She «C|chaired five committees» and «H|might» run again. «A|Most people agree» she is effective.
+Professor Lee Okafor «C|supervised 40 students» and wrote «S|the most cited» paper in his field. He retired in 2020.
+# genre: news
+The Carrow County fair «D|opened on July 9, 2022» and drew 30,000 visitors. Organizers «H|reportedly» plan to extend it next year.
+The new terminal «D|was completed in 2020» and «C|has eight gates». It is «S|the busiest terminal» in the state, officials said.
+Police said the fire «H|may» have started in the kitchen. No one was hurt. The building «D|was built in 1955».
+The council approved a budget of $4.2 million, up 5% from last year's $4 million. Councillors «O|must» now set the tax rate.
+The school «C|enrolls about 600 students» and «D|opened in 1972». Its principal said test scores «H|could» rise.
+«A|Analysts expect» prices to fall. The index dropped 2% this week after rising 3% last week.
+The district «C|operates four schools»: Ash, Birch, Cedar and Dale. Each school «C|has two counselors».
+The mill «D|closed in 2001» after 80 years. «A|Locals say» it was «S|the largest employer» in the area.
+The river crested at 18 feet on Monday, 3 feet above flood stage of 15 feet. Residents «O|should» avoid low roads.
+The startup «D|was founded in 2015» and «C|employs 45 people». It «H|is expected to» double in size, «A|sources say».
+# genre: memo
+The project budget is $120,000: labor $80,000, materials $30,000, and permits $10,000. The total checks.
+The vendor «B|«C|supplied five units»: A, B, C, and D». Please confirm the missing unit before payment.
+Invoice 1042: 12 chairs at $45 each = $540. Delivery is $60, for a total of $600.
+The committee «C|has four members» (Ames, Bell, Cole and Dunn). Meetings are monthly. We «O|should» add a fifth seat.
+Staff overtime rose from 200 hours to 260 hours, a 30% increase. The cause «H|may» be the new schedule.
+The lease «D|was signed on May 1, 2020» and runs for five years, ending April 30, 2025.
+Q3 revenue was $1.5 million against costs of $1.2 million, a margin of 20%. «A|It is generally accepted» that 20% is healthy.
+The fleet «C|includes nine vans» and «C|three trucks». Fuel costs $2,000 a month. It «O|is critical» to service them on time.
+The policy «D|was adopted in 2018». It «O|is expected to» cut costs by 10%, though savings «H|might» be smaller.
+We received «C|three bids»: Arlo Builders, Brant & Sons, and Crest. Arlo is «S|the lowest bid» at $90,000.

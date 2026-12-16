@@ -5,6 +5,12 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The language side, measured (2026-12-16): `data/language_eval.txt`, 60 invented AI-style paragraphs (chat answers,
+  marketing copy, research summaries, biographies, news briefs, memos; ten each) with 144 labels written before any
+  run, and `tools/language_eval.py`, which scores every flag kind (precision and recall by overlapping span), counts
+  the contradicted claims read BROKEN and every BROKEN anywhere else, and the clauses nothing read. A new gate in
+  `tools/check.py` (`language`) fails on any false BROKEN. First run: MEASURED.md, measurement 13.
+
 - A vocabulary section in each domain (2026-12-16): every verifier module now declares `VOCABULARY`, the everyday
   words and phrases for its claims (984 across 78 domains), moved out of the one central table in `domain_resolver.py`,
   which now reads each module's section from source. Routing is unchanged: the resolver's index is byte-identical
