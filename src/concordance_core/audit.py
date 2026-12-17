@@ -4350,6 +4350,142 @@ def _clause_counts(rows: List[Dict[str, Any]]) -> Dict[str, int]:
     return _sentence_counts([c for r in rows for c in (r.get("clauses") or [r])])
 
 
+# ── THE QUESTIONS BACK (2026-12-16) ─────────────────────────────────────────────────────────────────────────
+# A report can answer, or it can ask. `questions` asks the writer what would settle each thing the report could not
+# let stand: a claim that broke, one the text does not assert plainly, a fact a check was missing, a phrase it can't
+# check, a sentence nothing read. Each question is a fixed template keyed to that finding and filled only with the
+# writer's own words (the quote, the phrase, the counts in the claim); nothing is generated. A question never gives
+# the recomputed answer: that stays in `results`, so a reader can try first and look second. Response only: the
+# seal covers the checked claims, never these.
+_Q_ARITH = frozenset({"sum", "product", "quotient", "arith_words", "expression", "power", "factorial", "sqrt",
+                      "combinations", "permutations", "divisor_count", "units_each"})
+_Q_MONEY = frozenset({"compound_interest", "ltv", "dscr", "rule_of_72", "gross_pay", "annual_hourly",
+                      "hourly_annual", "balance_sheet"})
+_Q_CALENDAR = frozenset({"day_of_week", "elapsed_years", "leap_year"})
+_Q_LOOKUP = frozenset({"unit_conversion", "unit_fact", "physical_constant", "math_constant", "element_fact",
+                       "molar_mass", "molar_mass_named", "sequence_fact"})
+_Q_BROKEN = {
+    "arith": "Work '{claim}' again by hand, one step at a time. What does each step give, and does the last one "
+             "match what you wrote?",
+    "list_count": "You say {n}, and the list that follows names {k}. Which is right, the number or the list? "
+                  "If the list is short, what is missing from it?",
+    "percent": "In '{claim}', what is the whole and what is the part? Divide the part by the whole: what "
+               "percentage do you get?",
+    "loan_payment": "In '{claim}', a yearly rate is paid monthly. What is the monthly rate, and how many payments "
+                    "are there? Put those into the payment formula: what monthly payment comes out?",
+    "money": "Which numbers went into '{claim}', and which formula did you apply to them? Run them through it "
+             "once more: what do you get?",
+    "calendar": "Count '{claim}' out from a date you are sure of. What do you get?",
+    "lookup": "Where did the figure in '{claim}' come from? Look up the definition it rests on: does it give the "
+              "same number?",
+    "quotation": "Read the passage you cite once more, word for word. Does it say exactly what is inside your "
+                 "quotation marks?",
+    "default": "What were the inputs to '{claim}', and what rule did you apply to them? Apply it again: does it "
+               "give what you wrote?",
+}
+_Q_FLAG = {
+    "unnamed_authority": "Who, exactly? '{phrase}': which study, person or record says this, and where can someone "
+                         "read it?",
+    "superlative": "'{phrase}': compared with which others? What source counts every one of them, so the claim can "
+                   "be held to it?",
+    "dated_event": "Where is that recorded? '{phrase}': which document or source gives the date?",
+    "count": "Who counted? '{phrase}': which record gives the number, and as of when?",
+    "hedge": "Are you saying it or not? '{sentence}' says '{phrase}', which leaves it open. If you mean it as fact, "
+             "what makes you sure? If not, what would settle it?",
+    "opinion": "'{sentence}' is a judgement ('{phrase}'). What facts would have to be true for it to follow, and "
+               "which of them can be checked?",
+}
+_Q_SETTLES = {
+    "broken": "your own recomputation, set beside the one in the report",
+    "rests_on_broken": "whether the conclusion survives once its premise is fixed",
+    "declined": "a plain statement of the claim, which will then be checked",
+    "missing_fact": "the missing fact, which lets the check run",
+    "unnamed_authority": "a named source, which a reader can then look up",
+    "superlative": "a source that covers every case compared",
+    "dated_event": "a cited record of the date",
+    "count": "a cited record of the count",
+    "hedge": "whether this is a claim at all",
+    "opinion": "the facts the judgement rests on, which may be checkable",
+    "not_read": "a plain statement with its numbers, which a reader may then take up",
+}
+MAX_QUESTIONS = 12
+
+
+def _said(x: Any) -> str:
+    """A quote as the writer wrote it, whitespace folded, without the comma or full stop it ended on."""
+    return re.sub(r"\s+", " ", str(x or "")).strip().rstrip(",;:. ")
+
+
+def _q_broken(extractor: str, claim: str, spec: Any) -> str:
+    if extractor == "list_count":
+        p = (spec or {}).get("params") or {}
+        k = len([x for x in str(p.get("expr_a", "")).split("+") if x.strip()])
+        n = str(p.get("expr_b", "")).strip()
+        if k and n:
+            return _Q_BROKEN["list_count"].format(n=n, k=k)
+    key = ("arith" if extractor in _Q_ARITH else "money" if extractor in _Q_MONEY else
+           "calendar" if extractor in _Q_CALENDAR else "lookup" if extractor in _Q_LOOKUP else
+           extractor if extractor in _Q_BROKEN else "default")
+    return _Q_BROKEN[key].format(claim=claim)
+
+
+def questions(results: List[Dict[str, Any]], flags: List[Dict[str, str]], rows: List[Dict[str, Any]],
+              asks: List[Dict[str, Any]], specs: Optional[Dict[str, Any]] = None) -> List[Dict[str, str]]:
+    """The questions a report puts back to the writer, most pressing first: a claim that broke, one that rests on
+    a broken one, one the text does not assert plainly, a fact a check was missing, a phrase that can't be checked
+    or isn't asserted, a sentence that names a domain and that nothing read. One per finding, at most
+    MAX_QUESTIONS. Each is {kind, about, question, settles}. Pure; templates only."""
+    specs = specs or {}
+    out: List[Dict[str, str]] = []
+
+    def add(kind: str, about: str, q: str) -> None:
+        about = re.sub(r"\s+", " ", about or "").strip()
+        if any(o["kind"] == kind and o["question"] == q for o in out):
+            return
+        out.append({"kind": kind, "about": about, "question": q, "settles": _Q_SETTLES[kind]})
+
+    claims = [_said(r.get("claim")) for r in results]
+    for r in results:
+        claim = _said(r.get("claim"))
+        if r.get("status") == "MISMATCH":
+            add("broken", claim, _q_broken(r.get("extractor") or "", claim, specs.get(claim)))
+    for r in results:
+        claim = _said(r.get("claim"))
+        if r.get("builds_on_unconfirmed") and r.get("status") != "MISMATCH":
+            add("rests_on_broken", claim, f"'{claim}' builds on a step that did not hold. If that step is "
+                                          "corrected, does this one still follow?")
+    for r in results:
+        claim = _said(r.get("claim"))
+        if r.get("status") == "DECLINED":
+            add("declined", claim, f"The text does not assert '{claim}' plainly (it is governed by "
+                                   f"'{r.get('governed_by')}'). Do you mean it as fact? If so, state it plainly "
+                                   "and it will be checked.")
+    for a in asks:
+        claim = _said(a.get("claim"))
+        q = a.get("framing_question")
+        if not q:
+            need = a.get("need")
+            need = ", ".join(map(str, need)) if isinstance(need, (list, tuple)) else str(need or "")
+            q = f"What is the {need} behind '{claim}'?" if need else f"What does '{claim}' leave unstated?"
+        add("missing_fact", claim, str(q))
+    for f in flags:
+        if f["kind"] in ("count", "dated_event"):
+            tail = f["phrase"].split(" ", 1)[-1]
+            if any(tail in c for c in claims):
+                continue                    # a reader took this number into a claim; that claim carries the question
+        if f["kind"] in _Q_FLAG:
+            add(f["kind"], f["sentence"], _Q_FLAG[f["kind"]].format(phrase=f["phrase"],
+                                                                   sentence=f["sentence"].rstrip(" .")))
+    for row in rows:
+        for c in row.get("clauses") or [row]:
+            nd = c.get("nearest_domain")
+            if c.get("status") == "not_read" and nd:
+                add("not_read", c["text"], f"'{c['text']}' reads like {nd['domain'].replace('_', ' ')}, but no claim "
+                                           "in it could be read. What exactly does it claim, written plainly with "
+                                           "its numbers?")
+    return out[:MAX_QUESTIONS]
+
+
 def audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True, attach=None) -> Dict[str, Any]:
     """Extract -> compose the stated chain -> decline what the text does not assert -> verify the rest as one
     derivation -> attach one seal to that fragment -> say what was NOT checked.
@@ -4385,6 +4521,7 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
         if rows:
             empty["coverage"] = {"complete": False, "checked": [], "sentences": rows,
                                  "sentence_counts": _sentence_counts(rows), "clause_counts": _clause_counts(rows)}
+        empty["questions"] = questions([], flags, rows, [])
         return empty
     compose_uses(steps, plain)
     norm, locate = _norm_pos(plain)
@@ -4512,6 +4649,8 @@ def audit(text: str, config, seal: bool = True, index: bool = True, card: bool =
     out["asks"] = [{"step": a["step"], "claim": asked_at[a["step"]]["claim"], "domain": asked_at[a["step"]]["domain"],
                     **{kk: vv for kk, vv in a.items() if kk != "step"}}
                    for a in (dres.get("asks") or [])]
+    out["questions"] = questions(results, flags, rows, out["asks"],
+                                 {_said(s_["claim"]): s_["spec"] for s_ in steps})
     if seal and dsteps:
         if attach is None:
             from .receipts import attach

@@ -62,7 +62,8 @@ REGISTRY: List[ToolSpec] = [
              {"type": "object", "properties": {"hash": _S}, "required": ["hash"]}),
     ToolSpec("audit", "derive",
              "A document in; every extractable claim verified, with per-fragment coverage: what was checked, "
-             "what held, what broke, and the material text that was NOT checked.",
+             "what held, what broke, and the material text that was NOT checked; plus `questions`, the questions back to "
+             "the writer that would settle each thing it could not let stand (fixed templates, nothing generated).",
              {"type": "object", "properties": {"text": _S, "seal": _B}, "required": ["text"]}),
     ToolSpec("scribe", "derive",
              "Score one pass of a multi-writer draft: drafts=[{writer, claims:[{id, value, formula}]}] plus "

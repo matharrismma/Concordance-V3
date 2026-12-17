@@ -5,6 +5,14 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Questions back to the writer (2026-12-16): the audit report carries `questions`, one per finding it could not let
+  stand (a broken claim, one resting on a broken claim, a declined claim, a missing fact, a flag, an unread clause that
+  names a domain), most pressing first, at most 12. Fixed templates keyed to the finding, filled with the writer's own
+  words; a question never gives the recomputed answer. The front page lists them under "Questions for you" and folds a
+  broken claim's working behind a toggle. Under each question an answer box holds the sentence it is about: the
+  writer rewrites it, the whole text is checked again, and the report shows the verdict before and after. Response
+  only; the seal is unchanged. MEASURED.md, measurement 14.
+
 - The front page reads a report aloud (2026-12-16): a Listen button under the sample and under your own report. The
   words are built from the report alone (verdict, sentence counts, each checked claim, each flag), the same every time.
   The page asks the host for a voice at `GET /speak?text=` one line at a time; when every line comes back as audio it
