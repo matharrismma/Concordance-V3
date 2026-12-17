@@ -127,14 +127,16 @@ def _js(value: Any) -> str:
     return (json.dumps(value).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026"))
 
 
-def _page(html: str, script: str) -> Tuple[int, Dict[str, str], bytes]:
+def _page(html: str, script: str, media: bool = False) -> Tuple[int, Dict[str, str], bytes]:
     """A receipt page carries text strangers wrote, on the address the whole site is served from. Escaping is what keeps it
-    text; this is the second lock: the browser runs the one script whose hash is named here, and asks only this site."""
+    text; this is the second lock: the browser runs the one script whose hash is named here, and asks only this site.
+    `media` lets the page play audio it fetched from this site (blob: URLs); only the front page asks for it."""
     allowed = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     return 200, {
         "Content-Type": "text/html; charset=utf-8", "X-Content-Type-Options": "nosniff",
         "Content-Security-Policy": f"default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{allowed}'; "
-                                   "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+                                   "connect-src 'self'; " + ("media-src blob:; " if media else "")
+                                   + "base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
     }, f"{html}<script>{script}</script></html>".encode()
 
 
@@ -274,7 +276,7 @@ button{{font:inherit;padding:.45rem .9rem;border-radius:.4rem;border:1px solid v
 {('<p class="muted">Stands on:</p><ul>' + parents + '</ul>') if parents else ''}
 {''.join(blocks)}
 <button id="recheck">Re-check the whole chain with these inputs</button>
-<div id="out"></div>
+<div id="out"></div><button type="button" id="listen-out" class="listen" hidden>Listen</button>
 <p class="muted">Checks arithmetic and formula application only — never whether a correct result is safe, lawful, or suitable. Re-checking never alters this record.</p>
 """, f"""
 const USES = {_js({str(st.get('id')): list(st.get('uses') or []) for st in steps})};
@@ -324,7 +326,7 @@ def sample_report() -> Dict[str, Any]:
 def _front_html() -> Tuple[int, Dict[str, str], bytes]:
     if "page" not in _FRONT:
         _FRONT["page"] = _page(_FRONT_BODY.replace("__SAMPLE_TEXT__", SAMPLE_TEXT.replace("&", "&amp;").replace("<", "&lt;")),
-                               "const SAMPLE=" + _js(sample_report()) + ";" + _FRONT_SCRIPT)
+                               "const SAMPLE=" + _js(sample_report()) + ";" + _FRONT_SCRIPT, media=True)
     return _FRONT["page"]
 
 
@@ -344,7 +346,7 @@ button{font:inherit;font-weight:600;padding:.5rem 1.1rem;border-radius:.4rem;bor
 ul{padding-left:1.1rem;margin:.3rem 0} li{margin:.25rem 0} code{font-size:.9em;word-break:break-all}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem} .tiles div{border:1px solid var(--line);border-radius:.5rem;padding:.6rem}
 @media(max-width:560px){.tiles{grid-template-columns:1fr}}
-footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-top:.4rem}
+footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-top:.4rem} button.listen{background:transparent;color:var(--fg);margin-top:0}
 </style>
 <h1>Paste anything. See what holds, what breaks, and what nobody checked.</h1>
 <p class="muted">Every claim the engine can recompute gets a verdict. Every claim it cannot check says why. Checked claims are sealed so anyone can re-check them. Free, no account.</p>
@@ -352,10 +354,10 @@ footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-
 <textarea id="t" name="text" placeholder="Paste a paragraph, an AI answer, a memo..."></textarea>
 <button type="submit">Check it</button> <span id="busy" class="muted"></span></form>
 <p class="muted" style="font-size:.85rem">Your text is read once to make the report. When a claim is checked, its sealed record (the checked claims, not your whole text) is kept at a public address so it can be re-checked.</p>
-<div id="out"></div>
+<div id="out"></div><button type="button" id="listen-out" class="listen" hidden>Listen</button>
 <h2>A sample, checked by this engine just now</h2>
 <blockquote class="muted" id="sampletext">__SAMPLE_TEXT__</blockquote>
-<div id="sample"></div>
+<div id="sample"></div><button type="button" id="listen-sample" class="listen">Listen</button>
 <h2>What you get</h2>
 <div class="tiles"><div><b class="HOLDS">Holds</b><br>The number was recomputed from the stated inputs and falls inside the stated tolerance.</div>
 <div><b class="BROKEN">Broken</b><br>The recomputation disagrees, and the report shows the counterexample you can re-run.</div>
@@ -392,13 +394,40 @@ function render(r,box,src,before){box.textContent='';const d=el('div','report');
   for(const s of rows){const li=el('li');li.appendChild(el('span','v '+s.status,SENT[s.status]||s.status));li.appendChild(document.createTextNode(' '+s.text));u.appendChild(li);}}
  if(r.seal&&r.seal.content_hash){const p=el('p');const a=el('a',null,'Sealed record '+r.seal.content_hash.slice(0,12)+'... re-check it');a.href=r.seal.cite_url||('/s/'+r.seal.content_hash);p.appendChild(a);d.appendChild(p);}
  else d.appendChild(el('p','muted',r.seal===undefined&&box.id==='sample'?'The sample is shown unsealed; your own check is sealed when a claim is checked.':'Nothing was sealed: no claim was checked.'));}
+// Read a report aloud. The words come from the report alone, the same way every time. The host may voice them at /speak
+// (GET ?text=, audio back, or an error status when it has no voice); a page served without one uses the browser's own voice.
+const SAY={HOLDS:'Holds',CONFIRMED:'Holds',BROKEN:'Broken',MISMATCH:'Broken',PARTIAL:'Partly holds',INCOMPLETE:'Not fully checked'};
+function lines(r){const out=[];const c=(r.coverage||{}).sentence_counts||{};
+ out.push('Verdict: '+(SAY[r.verdict]||r.verdict||'none')+'. '+Object.keys(SENT).filter(k=>c[k]).map(k=>c[k]+' '+SENT[k].replace(/ \(.*\)/,'')).join(', ')+'.');
+ for(const x of r.results||[]){if(!SAY[x.status])continue;let t=SAY[x.status]+': '+x.claim+'.';
+  if(SAY[x.status]==='Broken'&&x.detail)t+=' '+String(x.detail).replace(/^[\w.]+: /,'').split(';')[0].replace(/_/g,' ').replace(' = ',' recomputes to ')+'.';out.push(t);}
+ for(const f of r.flags||[])out.push('Not checked: '+f.phrase+'. '+(KIND[f.kind]||f.kind).split(':')[0]+'.');
+ return out.map(t=>t.slice(0,1000));}
+let playing=null;
+function stop(){if(playing){playing.stopped=true;try{playing.audio&&playing.audio.pause();}catch(e){}}playing=null;
+ try{speechSynthesis.cancel();}catch(e){}document.querySelectorAll('.listen').forEach(b=>b.textContent='Listen');}
+async function voiced(text){const h={};try{const k=localStorage.getItem('nh_helm_token');if(k)h['X-Helm-Token']=k;}catch(e){}
+ const r=await fetch('/speak?text='+encodeURIComponent(text),{headers:h});
+ if(!r.ok||!(r.headers.get('content-type')||'').startsWith('audio'))throw new Error('no voice');return r.blob();}
+async function listen(r,btn){if(playing){const mine=playing.btn===btn;stop();if(mine)return;}
+ const run={btn:btn,stopped:false};playing=run;btn.textContent='Stop';const ls=lines(r);let blobs=null;
+ try{const first=await voiced(ls[0]);blobs=[first].concat(await Promise.all(ls.slice(1).map(voiced)));}catch(e){blobs=null;}
+ if(run.stopped)return;
+ if(blobs){for(const b of blobs){if(run.stopped)return;const u=URL.createObjectURL(b);run.audio=new Audio(u);
+   await new Promise(ok=>{run.audio.onended=run.audio.onerror=ok;run.audio.play().catch(ok);});URL.revokeObjectURL(u);}}
+ else if('speechSynthesis' in window){for(const t of ls){if(run.stopped)return;
+   await new Promise(ok=>{const u=new SpeechSynthesisUtterance(t);u.onend=u.onerror=ok;speechSynthesis.speak(u);});}}
+ if(playing===run)stop();}
+let LAST=null;
+document.getElementById('listen-sample').addEventListener('click',e=>listen(SAMPLE,e.currentTarget));
+document.getElementById('listen-out').addEventListener('click',e=>{if(LAST)listen(LAST,e.currentTarget);});
 document.querySelectorAll('[data-here]').forEach(e=>{e.textContent=location.origin+e.dataset.here;});
 render(SAMPLE,document.getElementById('sample'),document.getElementById('sampletext').textContent);
 // An answer rewrites the sentence its question is about; the whole text is checked again and the verdict before is shown.
 async function check(t,before){const ta=document.getElementById('t');ta.value=t;
  const busy=document.getElementById('busy');busy.textContent='checking...';const out=document.getElementById('out');
  try{const r=await fetch('/audit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:t})});
-  const j=await r.json();if(!r.ok){out.textContent=j.error||('error '+r.status);}else render(j,out,t,before);}
+  const j=await r.json();stop();const lb=document.getElementById('listen-out');if(!r.ok){out.textContent=j.error||('error '+r.status);lb.hidden=true;}else{render(j,out,t,before);LAST=j;lb.hidden=false;}}
  catch(err){out.textContent='could not reach /audit: '+err;}busy.textContent='';if(before)ta.scrollIntoView({behavior:'smooth'});}
 document.getElementById('f').addEventListener('submit',e=>{e.preventDefault();const t=document.getElementById('t').value.trim();if(t)check(t);});
 """

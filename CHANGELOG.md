@@ -13,6 +13,14 @@ and the receipt format. See `docs/VERSIONING.md`.
   writer rewrites it, the whole text is checked again, and the report shows the verdict before and after. Response
   only; the seal is unchanged. MEASURED.md, measurement 14.
 
+- The front page reads a report aloud (2026-12-16): a Listen button under the sample and under your own report. The
+  words are built from the report alone (verdict, sentence counts, each checked claim, each flag), the same every time.
+  The page asks the host for a voice at `GET /speak?text=` one line at a time; when every line comes back as audio it
+  plays that, otherwise it uses the browser's own speech. The engine holds no voice, no key and makes no outbound call:
+  on narrowhighway.com `/speak` stays on v2, which voices lines in the owner's ElevenLabs voice (a line already voiced
+  replays for anyone; a new one is voiced only for the owner, by v2's rule). Only the front page's CSP adds
+  `media-src blob:`; receipt pages still play nothing. `tests/test_front_page.py` (7).
+
 - A front page (2026-12-16): `GET /` with `Accept: text/html` serves one page: paste text, get the audit report
   (verdict, checked claims, flags, sentence by sentence, the seal link). Its sample is this engine's own unsealed audit
   of `http_api.SAMPLE_TEXT`, computed once per process, so it cannot show a result the engine would not give
