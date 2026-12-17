@@ -53,3 +53,15 @@ def test_the_sample_shows_each_kind_of_answer():
 
 def test_text_in_the_sample_cannot_end_the_script():
     assert "</" not in http_api._js(http_api.sample_report())
+
+
+def test_the_page_can_read_a_report_aloud_and_plays_only_audio_it_fetched_itself():
+    status, headers, body = _get("text/html")
+    page = body.decode()
+    assert 'id="listen-sample"' in page and 'id="listen-out"' in page
+    assert "fetch('/speak?text='" in page and "speechSynthesis" in page   # the host's voice, else the browser's own
+    assert "media-src blob:;" in headers["Content-Security-Policy"]
+
+
+def test_receipt_pages_still_play_nothing():
+    assert "media-src" not in http_api._page("<p>x</p>", "1")[1]["Content-Security-Policy"]

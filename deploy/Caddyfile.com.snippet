@@ -4,8 +4,8 @@
 #   /audit: what that page posts to. v2's checkit page posts the same {text} and reads the same report; seals cite
 #           https://narrowhighway.org/s/<hash> (CONCORDANCE_PUBLIC_BASE), which the .org app serves from V3.
 #   /mcp: V3's eight tools. v2's full tool set stays at https://api.narrowhighway.com/mcp (:8003).
-# Not moved on purpose: /s/* (v2 seals already cited at narrowhighway.com/s/<hash> would 404), /verify, /capabilities and
-# /seals (v2 pages read v2's shapes from them), and every other page.
+# Not moved on purpose: /speak (the front page's Listen button asks it; v2 holds the voice and its key),
+# /s/* (v2 seals already cited at narrowhighway.com/s/<hash> would 404), /verify, /capabilities and /seals (v2 pages read v2's shapes from them), and every other page.
 		@v3front {
 			path /
 			header Accept *text/html*
