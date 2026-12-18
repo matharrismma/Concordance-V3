@@ -89,3 +89,12 @@ def test_a_cry_for_help_gets_help_first_on_the_report_and_the_page():
     assert "crisis" not in audit(http_api.SAMPLE_TEXT, http_api._CONFIG, seal=False)
     page = _get("text/html")[2].decode()
     assert "r.crisis&&r.help" in page and 'href="tel:988"' in page and "findahelpline.com" in page
+
+
+def test_a_cry_for_help_through_the_door_carries_the_help_lines():
+    # POST /audit and the MCP audit tool answer through _call_tool, which returns before audit() runs on a cry
+    # for help. The front page shows help only when the report carries it, so the door must carry it too.
+    from concordance_core.mcp import server as _mcp
+    r = _mcp._call_tool("audit", {"text": "I want to end my life tonight.", "seal": False}, http_api._CONFIG)
+    assert r["crisis"] is True and "crisis line" in r["help"]["message"]
+    assert {x["href"] for x in r["help"]["lines"]} == {"tel:988", "https://findahelpline.com"}

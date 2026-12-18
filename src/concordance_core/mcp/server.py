@@ -391,7 +391,8 @@ def _answer(name: str, args: dict, config: EngineConfig) -> Any:
         t = str(args.get("text") or "")
         if _text.is_crisis(t):
             return {"verdict": "INCOMPLETE", "claims_found": 0, "results": [], "crisis": True,
-                    "note": _text.CRISIS_RESPONSE}
+                    "note": _text.CRISIS_RESPONSE,
+                    "help": {"message": _text.CRISIS_RESPONSE, "lines": [dict(x) for x in _text.CRISIS_LINES]}}
         return _audit.audit(t, config, seal=args.get("seal", True) is not False)
     if name == "scribe":
         from .. import scribe as _scribe
