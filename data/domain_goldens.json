@@ -1056,6 +1056,31 @@
    ]
   }
  },
+ "group_theory": {
+  "false": {
+   "claimed_commute": true,
+   "claimed_inverse": "r",
+   "claimed_order": 2,
+   "claimed_product": "r s",
+   "element": "r",
+   "group": "D4",
+   "word": "s r",
+   "word_a": "r",
+   "word_b": "s"
+  },
+  "packet_key": "GROUP_VERIFY",
+  "true": {
+   "claimed_commute": false,
+   "claimed_inverse": "r^3",
+   "claimed_order": 4,
+   "claimed_product": "r^3 s",
+   "element": "r",
+   "group": "D4",
+   "word": "s r",
+   "word_a": "r",
+   "word_b": "s"
+  }
+ },
  "gue": {
   "false": {
    "zeta_spacing": {
