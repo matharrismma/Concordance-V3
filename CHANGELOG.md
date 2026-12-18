@@ -5,6 +5,9 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Front page (2026-12-18): `CONCORDANCE_FRONT_LINKS` ("path|label" pairs, ";"-separated, same-site paths only)
+  adds an "Also on this site" list, so the host can point to its own pages. Unset on a bare install: no section.
+  `deploy/nh-v3.service` sets it to the sky page on narrowhighway.com. `tests/test_front_page.py` (+1).
 - Group theory (2026-12-18): a new domain, `group_theory` (aliases `dihedral`, `symmetry_group`), packet
   `GROUP_VERIFY`, for chains of symmetry moves in the cyclic groups Z<n>/C<n> and the dihedral groups D<n> (the
   n-gon's symmetries, order 2n). Four exact checks: `composition` (a word of moves multiplies out to the claimed

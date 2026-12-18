@@ -323,9 +323,27 @@ def sample_report() -> Dict[str, Any]:
     return audit(SAMPLE_TEXT, _CONFIG, seal=False)
 
 
+def _esc_html(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;")
+
+
+def _host_links() -> str:
+    """Links the host that runs the engine puts on its front page, from CONCORDANCE_FRONT_LINKS: "path|label" pairs
+    separated by ";", each path on the same site ("/sky.html"). Unset (the default, and any stand-alone install): no
+    section. The engine names no page of its own here; the host says what else lives beside it."""
+    items = []
+    for pair in os.environ.get("CONCORDANCE_FRONT_LINKS", "").split(";"):
+        path, _, label = pair.partition("|")
+        path, label = path.strip(), label.strip()
+        if path.startswith("/") and not path.startswith("//") and label:
+            items.append(f'<li><a href="{_esc_html(path)}">{_esc_html(label)}</a></li>')
+    return f"<h2>Also on this site</h2>\n<ul>{''.join(items)}</ul>\n" if items else ""
+
+
 def _front_html() -> Tuple[int, Dict[str, str], bytes]:
     if "page" not in _FRONT:
-        _FRONT["page"] = _page(_FRONT_BODY.replace("__SAMPLE_TEXT__", SAMPLE_TEXT.replace("&", "&amp;").replace("<", "&lt;")),
+        body = _FRONT_BODY.replace("__HOST_LINKS__", _host_links())
+        _FRONT["page"] = _page(body.replace("__SAMPLE_TEXT__", SAMPLE_TEXT.replace("&", "&amp;").replace("<", "&lt;")),
                                "const SAMPLE=" + _js(sample_report()) + ";" + _FRONT_SCRIPT, media=True)
     return _FRONT["page"]
 
@@ -362,7 +380,7 @@ footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-
 <div class="tiles"><div><b class="HOLDS">Holds</b><br>The number was recomputed from the stated inputs and falls inside the stated tolerance.</div>
 <div><b class="BROKEN">Broken</b><br>The recomputation disagrees, and the report shows the counterexample you can re-run.</div>
 <div><b class="INCOMPLETE">Can't check</b><br>A date, a count, an unnamed source: said plainly, with what would settle it. Not called wrong.</div></div>
-<h2>For developers and agents</h2>
+__HOST_LINKS__<h2>For developers and agents</h2>
 <p>MCP (Streamable HTTP): <code data-here="/mcp">/mcp</code></p>
 <p>HTTP: <code>curl -s -X POST <span data-here="/audit">/audit</span> -d '{"text":"A $200,000 loan at 6% for 30 years costs $1,199.10 a month."}'</code></p>
 <footer class="muted">Checks arithmetic and formula application only, never whether a correct result is safe, lawful, or suitable. A verdict covers the checked claims, not the text around them.</footer>
