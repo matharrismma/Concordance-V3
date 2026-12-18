@@ -16,7 +16,7 @@ Environment=CONCORDANCE_DATA_DIR=/home/nh/concordance-3/data
 # receipts cite the .org record host; the witness app proxies /s/<hash> to this engine
 Environment=CONCORDANCE_PUBLIC_BASE=https://narrowhighway.org
 # the .com front page links the pages that live beside it on the same host (served by the v2 site)
-Environment="CONCORDANCE_FRONT_LINKS=/sky.html|The sky: hear the elements, the moons and the planets, atom to galaxy"
+Environment="CONCORDANCE_FRONT_LINKS=/sky.html|The sky: hear the elements, the moons and the planets, atom to galaxy;/about.html|About;/contact.html|Contact;/connect.html|For agents"
 Environment=CONCORDANCE_ALLOWED_ORIGINS=https://narrowhighway.com,https://narrowhighway.org,https://api.narrowhighway.com
 ExecStart=/home/nh/concordance-3/.venv/bin/python -m concordance_core serve --host 127.0.0.1 --port 8020
 LimitNOFILE=65536

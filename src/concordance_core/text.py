@@ -203,3 +203,7 @@ def is_crisis(text: str) -> bool:
 
 CRISIS_RESPONSE = ("This looks like it may be about someone's safety. This tool checks arithmetic and "
                    "cannot help with that; please contact local emergency services or a crisis line now.")
+
+# Where to turn, shown beside CRISIS_RESPONSE. 988 is the US line; findahelpline.com lists a line for every country.
+CRISIS_LINES = ({"label": "Call or text 988 (US, 24/7)", "href": "tel:988"},
+                {"label": "Find a crisis line in your country", "href": "https://findahelpline.com"})

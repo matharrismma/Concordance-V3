@@ -5,6 +5,10 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Help first (2026-12-18): `audit()` adds `crisis: true` and `help` (the crisis words and two lines: 988, findahelpline.com)
+  when `text.is_crisis` reads the text as a cry for help; never sealed. The front page shows it above the report, and its
+  footer always carries both lines. `deploy/nh-v3.service` adds About, Contact and For agents to the host links. The
+  inner function is `_audit`. `tests/test_front_page.py` (+1).
 - Front page (2026-12-18): `CONCORDANCE_FRONT_LINKS` ("path|label" pairs, ";"-separated, same-site paths only)
   adds an "Also on this site" list, so the host can point to its own pages. Unset on a bare install: no section.
   `deploy/nh-v3.service` sets it to the sky page on narrowhighway.com. `tests/test_front_page.py` (+1).
