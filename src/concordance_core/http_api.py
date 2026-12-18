@@ -364,7 +364,7 @@ button{font:inherit;font-weight:600;padding:.5rem 1.1rem;border-radius:.4rem;bor
 ul{padding-left:1.1rem;margin:.3rem 0} li{margin:.25rem 0} code{font-size:.9em;word-break:break-all}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem} .tiles div{border:1px solid var(--line);border-radius:.5rem;padding:.6rem}
 @media(max-width:560px){.tiles{grid-template-columns:1fr}}
-footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-top:.4rem} button.listen{background:transparent;color:var(--fg);margin-top:0}
+footer{margin-top:2.5rem;font-size:.9rem} .help{border:2px solid var(--bad);border-radius:.5rem;padding:.2rem 1rem;margin:.3rem 0 .8rem;font-weight:600} textarea.ans{min-height:3.2rem;margin-top:.4rem} button.listen{background:transparent;color:var(--fg);margin-top:0}
 </style>
 <h1>Paste anything. See what holds, what breaks, and what nobody checked.</h1>
 <p class="muted">Every claim the engine can recompute gets a verdict. Every claim it cannot check says why. Checked claims are sealed so anyone can re-check them. Free, no account.</p>
@@ -383,7 +383,7 @@ footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-
 __HOST_LINKS__<h2>For developers and agents</h2>
 <p>MCP (Streamable HTTP): <code data-here="/mcp">/mcp</code></p>
 <p>HTTP: <code>curl -s -X POST <span data-here="/audit">/audit</span> -d '{"text":"A $200,000 loan at 6% for 30 years costs $1,199.10 a month."}'</code></p>
-<footer class="muted">Checks arithmetic and formula application only, never whether a correct result is safe, lawful, or suitable. A verdict covers the checked claims, not the text around them.</footer>
+<footer class="muted"><p>In danger or thinking of harming yourself? Call or text <a href="tel:988">988</a> (US, 24/7), or <a href="https://findahelpline.com">find a line in your country</a>.</p>Checks arithmetic and formula application only, never whether a correct result is safe, lawful, or suitable. A verdict covers the checked claims, not the text around them.</footer>
 """
 
 _FRONT_SCRIPT = r"""
@@ -393,6 +393,8 @@ const SENT={checked:'checked',declined:'declined (negated or reported)',cannot_c
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function fold(s){return (s||'').replace(/\s+/g,' ').trim();}
 function render(r,box,src,before){box.textContent='';const d=el('div','report');box.appendChild(d);
+ if(r.crisis&&r.help){const g=el('div','help');g.setAttribute('role','alert');g.appendChild(el('p',null,r.help.message));
+  for(const x of r.help.lines||[]){const a=el('a',null,x.label);a.href=x.href;const p=el('p');p.appendChild(a);g.appendChild(p);}d.appendChild(g);}
  const h=el('p');h.appendChild(el('span','v '+(r.verdict||''),r.verdict||'?'));const c=(r.coverage||{}).sentence_counts||{};
  h.appendChild(document.createTextNode('  '+Object.keys(SENT).filter(k=>c[k]).map(k=>c[k]+' '+SENT[k]).join(' · ')));d.appendChild(h);
  if(before)d.appendChild(el('p','muted','Before your answer: '+before+'. Now: '+(r.verdict||'?')+'.'));

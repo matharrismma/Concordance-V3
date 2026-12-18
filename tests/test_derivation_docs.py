@@ -129,7 +129,7 @@ def test_binding_docstring_holds_with_the_source_listed_after_its_user():
 
 
 def _comment_over_the_sort():
-    lines = inspect.getsource(A.audit).split("\n")
+    lines = inspect.getsource(A._audit).split("\n")
     at = [n for n, line in enumerate(lines) if line.strip().startswith("order = sorted(")]
     assert len(at) == 1
     n = at[0]
@@ -139,7 +139,7 @@ def _comment_over_the_sort():
 
 
 def _composition_paragraph():
-    paras = [p for p in A.audit.__doc__.split("\n\n") if "Composition (2026-09-25)" in p]
+    paras = [p for p in A._audit.__doc__.split("\n\n") if "Composition (2026-09-25)" in p]
     assert len(paras) == 1
     return flat(paras[0])
 

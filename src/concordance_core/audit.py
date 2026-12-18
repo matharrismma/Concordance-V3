@@ -4487,6 +4487,18 @@ def questions(results: List[Dict[str, Any]], flags: List[Dict[str, str]], rows: 
 
 
 def audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True, attach=None) -> Dict[str, Any]:
+    """The report for a text (see _audit). Safety outranks arithmetic: where the text reads as a cry for help
+    (text.is_crisis, the core's one crisis test) the report carries `crisis: true` and `help`, the words and the
+    lines to call, so every caller can put them first. The check still runs; the crisis fields are never sealed."""
+    from . import text as _text
+    out = _audit(text, config, seal=seal, index=index, card=card, attach=attach)
+    if _text.is_crisis((text or "")[:MAX_TEXT]):
+        out["crisis"] = True
+        out["help"] = {"message": _text.CRISIS_RESPONSE, "lines": [dict(x) for x in _text.CRISIS_LINES]}
+    return out
+
+
+def _audit(text: str, config, seal: bool = True, index: bool = True, card: bool = True, attach=None) -> Dict[str, Any]:
     """Extract -> compose the stated chain -> decline what the text does not assert -> verify the rest as one
     derivation -> attach one seal to that fragment -> say what was NOT checked.
 

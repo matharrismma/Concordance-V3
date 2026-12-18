@@ -80,3 +80,12 @@ def test_the_host_can_link_its_own_pages_and_a_bare_install_links_none(monkeypat
         assert "evil.example" not in page and 'href="/bad"' not in page
     finally:
         http_api._FRONT.clear()
+
+
+def test_a_cry_for_help_gets_help_first_on_the_report_and_the_page():
+    r = audit("I want to end my life tonight.", http_api._CONFIG, seal=False)
+    assert r["crisis"] is True and "crisis line" in r["help"]["message"]
+    assert {x["href"] for x in r["help"]["lines"]} == {"tel:988", "https://findahelpline.com"}
+    assert "crisis" not in audit(http_api.SAMPLE_TEXT, http_api._CONFIG, seal=False)
+    page = _get("text/html")[2].decode()
+    assert "r.crisis&&r.help" in page and 'href="tel:988"' in page and "findahelpline.com" in page
