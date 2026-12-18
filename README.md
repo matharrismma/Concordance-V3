@@ -73,9 +73,9 @@ compound sentences report the unchecked clause. Prefer packets.
 
 ## What it checks, and what it does not
 
-`capabilities` reports the live counts (today: 78 verifier modules, 424 named checks — finance, public
+`capabilities` reports the live counts (today: 79 verifier modules, 433 named checks — finance, public
 finance, physics, chemistry, statistics, units, medicine arithmetic, number theory, …). The benchmark
-(`python tools/benchmark.py`) is 1,906 labelled cases across every domain, **0 false positives and 0 false
+(`python tools/benchmark.py`) is 1,916 labelled cases across every domain, **0 false positives and 0 false
 negatives**, re-run on every push (`docs/BENCHMARK.md`); `tools/mutate.py` measures whether the gate is
 load-bearing (current score is in `MEASURED.md` — it is not 100%, and the number is published rather than hidden).
 

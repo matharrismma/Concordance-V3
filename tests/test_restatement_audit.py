@@ -241,7 +241,7 @@ def test_the_fast_audit_sees_every_domain_and_its_exit_one_set_is_known(capsys):
     rep = tool.run(benchmark="per-domain", tier="fast")
     assert {k: os.environ.get(k) for k in env} == env, "the audit left the environment changed"
     domains = _domains()
-    assert rep["populations"]["benchmark"] == {"cases": len(domains), "of": 1906}
+    assert rep["populations"]["benchmark"] == {"cases": len(domains), "of": 1916}
     assert sorted(rep["coverage"]["by_domain"]) == domains and len(domains) > 80
     assert rep["coverage"]["reached_only_by_R1"] == [d for d in domains if d != "mathematics"]
     math = rep["coverage"]["by_domain"]["mathematics"]

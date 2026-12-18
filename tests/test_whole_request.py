@@ -430,8 +430,8 @@ def _verify(args):
 
 
 def test_the_goldens_are_the_size_the_changelog_states():
-    assert len(DOMAINS) == 86
-    assert sum(isinstance(GOLD[d].get(label), dict) for d in DOMAINS for label in ("true", "false")) == 172
+    assert len(DOMAINS) == 87
+    assert sum(isinstance(GOLD[d].get(label), dict) for d in DOMAINS for label in ("true", "false")) == 174
 
 
 def test_no_known_good_packet_carries_a_field_outside_its_domains_net():

@@ -389,7 +389,7 @@ def verify_step(domain: str, spec: Dict[str, Any]) -> Dict[str, str]:
 # Applied steps commit to data and a band. The connections between them are the `uses`/`bind` edges, and
 # the trace shows them so an applied fault can be followed down to the exact steps it stood on.
 _EXACT_DOMAINS = frozenset({"mathematics", "math", "number_theory", "combinatorics", "polynomial", "formal_logic",
-                            "cryptography", "networking", "linear_algebra", "information_theory", "geometry",
+                            "group_theory", "cryptography", "networking", "linear_algebra", "information_theory", "geometry",
                             "probability", "statistics", "elliptic_curves", "riemann_accel"})
 
 

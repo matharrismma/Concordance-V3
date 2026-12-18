@@ -9388,6 +9388,156 @@
    }
   }
  },
+ "group_theory": {
+  "artifact_key": "GROUP_VERIFY",
+  "checks": {
+   "commute": [
+    "a",
+    "ab",
+    "actual",
+    "b",
+    "ba",
+    "claimed",
+    "claimed_commute",
+    "commute",
+    "group",
+    "rule",
+    "word_a",
+    "word_b"
+   ],
+   "composition": [
+    "actual",
+    "claimed",
+    "claimed_product",
+    "group",
+    "rule",
+    "word"
+   ],
+   "inverse": [
+    "actual",
+    "claimed",
+    "claimed_inverse",
+    "element",
+    "group",
+    "product",
+    "rule"
+   ],
+   "order": [
+    "actual",
+    "claimed",
+    "claimed_order",
+    "element",
+    "group",
+    "rule"
+   ]
+  },
+  "domain": "group_theory",
+  "example": null,
+  "laws": {},
+  "means": "the properties are the fields a claim fills (what each verify_* reads from its spec); a check fires when its trigger fields are present (see the module's run()). `laws` is the shared law a check computes by, as it records it in `shared_law` (`from_claim` lists what the claim sets); `units` is the unit each field reads and each output hands on, as a bind between steps reads them. Both are read from the checks; a check not listed says nothing",
+  "named_checks": [
+   "group_theory.composition",
+   "group_theory.order",
+   "group_theory.inverse",
+   "group_theory.commute"
+  ],
+  "packet": {
+   "properties": {
+    "GROUP_VERIFY": {
+     "additionalProperties": true,
+     "properties": {
+      "claimed_commute": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_inverse": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_order": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "claimed_product": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "element": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "group": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "word": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "word_a": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "word_b": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      }
+     },
+     "type": "object"
+    }
+   },
+   "type": "object"
+  },
+  "units": {
+   "hands_on": {},
+   "reads": {}
+  }
+ },
  "history_chronology": {
   "artifact_key": "HIST_VERIFY",
   "checks": {
@@ -11495,7 +11645,25 @@
         "object"
        ]
       },
+      "cognate": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "cognate_pair": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "cognates": {
        "type": [
         "number",
         "string",

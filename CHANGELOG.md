@@ -5,6 +5,15 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Group theory (2026-12-18): a new domain, `group_theory` (aliases `dihedral`, `symmetry_group`), packet
+  `GROUP_VERIFY`, for chains of symmetry moves in the cyclic groups Z<n>/C<n> and the dihedral groups D<n> (the
+  n-gon's symmetries, order 2n). Four exact checks: `composition` (a word of moves multiplies out to the claimed
+  element), `order`, `inverse` (x·y = e) and `commute` (a·b = b·a). A word is read left to right as a product, so no
+  action convention enters; a mismatch carries the recomputed normal form (r^k or r^k s) as the counterexample. Pure
+  stdlib, a pure-stratum domain. Benchmark v2.12.0: 1,916 cases (+10 by hand: one domain pair, one pair per check),
+  0 FP, 0 FN. `tests/test_group_theory.py` (9) checks every word over {r, s} up to length 10 (2,046 words) against
+  D4 as permutations of the square's corners. MEASURED.md, measurement 15.
+
 - Questions back to the writer (2026-12-16): the audit report carries `questions`, one per finding it could not let
   stand (a broken claim, one resting on a broken claim, a declined claim, a missing fact, a flag, an unread clause that
   names a domain), most pressing first, at most 12. Fixed templates keyed to the finding, filled with the writer's own

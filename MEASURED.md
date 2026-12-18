@@ -10,7 +10,7 @@
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
 | suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
-| benchmark | v1.0.0: 60 cases, 3 modes | v2.11.0: **1,906 cases, 0 FP, 0 FN** — 60 derivation + 156 per-domain goldens + 798 Lighthouse rows + 892 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early; v2.10.0 adds 6 by hand, for cryptography.key_strength on a date: RSA-2048 the day after 2030, RSA-3072 the year after 2035, and AES-128 beside RSA-3072 in 2036; v2.11.0 adds none and rewrites two false domain goldens, agriculture's and oceanography's, which claimed a value outside the verifier's vocabulary and read SYSTEM_ERROR, so that each claims a wrong value the verifier refutes); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
+| benchmark | v1.0.0: 60 cases, 3 modes | v2.12.0: **1,916 cases, 0 FP, 0 FN** — 60 derivation + 158 per-domain goldens + 798 Lighthouse rows + 900 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early; v2.10.0 adds 6 by hand, for cryptography.key_strength on a date: RSA-2048 the day after 2030, RSA-3072 the year after 2035, and AES-128 beside RSA-3072 in 2036; v2.11.0 adds none and rewrites two false domain goldens, agriculture's and oceanography's, which claimed a value outside the verifier's vocabulary and read SYSTEM_ERROR, so that each claims a wrong value the verifier refutes; v2.12.0 adds 10 by hand for group_theory, a new domain: one domain golden pair and one pair for each of its 4 checks); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
 | misnamed packet field | silent NOT_APPLICABLE | SCHEMA_ERROR naming field + nearest valid name | named |
@@ -50,22 +50,23 @@ Tests skipped from v2 are listed in tests/SKIPPED_FROM_V2.txt (all org-module te
 
 ## Halting and order-freedom of the derivation closure (2026-11-02, at 94b55dd)
 
-The benchmark's 1,906 cases are single steps, so the closure that composes steps is measured on the derivation
+The benchmark's 1,916 cases are single steps, so the closure that composes steps is measured on the derivation
 tier, `tests/fixtures/derivation_tier.py`: every listing of two or more steps, or a cycle, that the tests hand to
 `verify_derivation`, each as its source writes it. One more, a body whose test stubs the verifier, is excluded
 and not measured. Both tools force the memo off, keep every store in a temporary directory, warm the verifiers
 first and measure one derivation at a time. `tests/test_measured_derivations.py` computes every number below
-again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.11.0
-(2026-12-15, 1,906 cases): v2.10.0 moved only the count, up from v2.9.0's 1,900; v2.11.0 moved the two SYSTEM_ERRORs
-to 0, because the agriculture and oceanography false goldens now claim a wrong value inside the verifier's vocabulary.
+again from the tools and fails if one is stale. The benchmark column was read again at benchmark v2.12.0
+(2026-12-18, 1,916 cases): v2.10.0 moved only the count, up from v2.9.0's 1,900; v2.11.0 moved the two SYSTEM_ERRORs
+to 0, because the agriculture and oceanography false goldens now claim a wrong value inside the verifier's vocabulary;
+v2.12.0 moved only the count, up from 1,906, with group_theory's 10 cases.
 The tier reads as it did.
 
 **Measurement 1, how the closure halts:** `PYTHONPATH=src python tools/halt_telemetry.py --json halt.json`
 
 | halting | benchmark | tier |
 |---|---|---|
-| derivations | 1,906 | 63 |
-| by halt.passes | 2: 1,906 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
+| derivations | 1,916 | 63 |
+| by halt.passes | 2: 1,916 | 1: 1, 2: 53, 3: 6, 4: 1, 7: 1, 1501: 1 |
 | cap fired | 0 | 0 |
 | INCOMPLETE | 1 | 15 |
 | SYSTEM_ERROR | 0 | 2 |
@@ -191,7 +192,7 @@ orders, because Kahn's algorithm leaves both steps and they keep their listed or
 is called more often than the trail has steps carrying it whose verifier ran.
 
 **What it means.** The population is the tier's test fixtures, several listed in reverse on purpose, not callers'
-traffic. The benchmark gains nothing: its 1,906 derivations are single steps, a single step has only one order, and
+traffic. The benchmark gains nothing: its 1,916 derivations are single steps, a single step has only one order, and
 each takes 2 passes (measurement 1). On this population the control reaches the floor, so no ranker, learned or
 not, could beat it: whatever fills `_evaluation_order` takes at least the floor. The one room this measurement shows
 for a ranker lies outside the tier, on a cycle like the one above. Whether to put a topological order into the
@@ -209,23 +210,23 @@ case as given: the verdict, each step's status, `broken_at`, `gap_at` and `error
 step's refutation check names and bands, and the read. It is an audit, never a vote: agreement under restatement
 never raises or lowers a verdict, and nothing in src/ reads it. As in measurements 1 to 3, the memo is off, every
 store is temporary, the verifiers are warmed and one derivation runs at a time. The numbers below are one fresh run
-of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.10.0
-(2026-12-13, 1,906 cases, up from 1,900): the cases audited, the restated runs, R1's benchmark column, every
+of the tool as committed at 2953d39, except the benchmark's population, read again at benchmark v2.12.0
+(2026-12-18, 1,916 cases, up from 1,906): the cases audited, the restated runs, R1's benchmark column, every
 declined count and the per-domain table below. That run changed nothing else this section quotes.
 `tests/test_measured_restatement_audit.py` computes every number below again from the tools and fails if one is
 stale.
 
-**What was audited.** 1,906 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
+**What was audited.** 1,916 benchmark cases and 63 tier rows, measured on 67 row-paths: each row on every path its
 source asserts a verdict on, and on the derivation path where no source asserts one (57 derivation, 5 compose, 2 mcp,
-1 mcp-document, 2 audit). 2,275 restated runs were compared.
+1 mcp-document, 2 audit). 2,285 restated runs were compared.
 
 | restatement | applied, benchmark | applied, tier row-paths | declined |
 |---|---|---|---|
-| R1 key order | 1,906 | 61 | 6 |
-| R2 equality swap | 57 | 4 | 1,912 |
-| R3 whitespace between tokens | 115 | 4 | 1,854 |
-| R4 symbol rename | 62 | 1 | 1,910 |
-| R5 step-id rename | 0 | 65 | 1,908 |
+| R1 key order | 1,916 | 61 | 6 |
+| R2 equality swap | 57 | 4 | 1,922 |
+| R3 whitespace between tokens | 115 | 4 | 1,864 |
+| R4 symbol rename | 62 | 1 | 1,920 |
+| R5 step-id rename | 0 | 65 | 1,918 |
 
 **Every change.** None: 0 changes of any kind. Exit-1 changes first (a HOLDS/BROKEN flip, or a verdict that became
 HOLDS on a case labelled false or on a tier row whose source asserts a verdict other than HOLDS): 0, and KNOWN holds
@@ -234,8 +235,8 @@ verdict on: 0. No run raised, and no change rests on a timed-out run. The tool e
 
 **Coverage, honestly.** Agreement is evidence only where a restatement reached a verifier with input it had not seen.
 
-- R2, R3 and R4 reach 57, 115 and 62 benchmark cases, all of them mathematics in the {mode, params} form. 86 of the
-  87 benchmark domains are reached only by R1; mathematics is the one exception. R5 renames step ids, which verifiers
+- R2, R3 and R4 reach 57, 115 and 62 benchmark cases, all of them mathematics in the {mode, params} form. 87 of the
+  88 benchmark domains are reached only by R1; mathematics is the one exception. R5 renames step ids, which verifiers
   never see: a closure audit, run on tier rows only.
 - All 137 MATH_VERIFY packets are declined, because a MATH_VERIFY packet is dispatched by its keys, not by a mode.
   129 of them route to verifier functions R2-R4 map (equality, derivative, integral, limit, solve and system, by
@@ -284,6 +285,7 @@ Per domain, the benchmark cases each restatement was applied to; each declined t
 | geology | 10 | 10 | 0 | 0 | 0 | 0 |
 | geometry | 22 | 22 | 0 | 0 | 0 | 0 |
 | governance | 134 | 134 | 0 | 0 | 0 | 0 |
+| group_theory | 10 | 10 | 0 | 0 | 0 | 0 |
 | gue | 2 | 2 | 0 | 0 | 0 | 0 |
 | history_chronology | 13 | 13 | 0 | 0 | 0 | 0 |
 | hydrology | 10 | 10 | 0 | 0 | 0 | 0 |
@@ -1169,3 +1171,22 @@ took the same number into a claim that held ("has three locations (Elm Street, F
 
 Limits: whether a question helps a writer reach the fix is not measured here; this counts only that every finding is
 asked about once and none gives the answer away (`tests/test_audit_questions.py`).
+
+## Symmetry moves, recomputed: measurement 15 (2026-12-18)
+
+`group_theory` checks claims about chains of symmetry moves in Z<n> and D<n>: what a word of moves multiplies out to,
+an element's order and inverse, and whether two moves commute. Every check is exact; nothing is banded, because a
+group element is either the recomputed one or it is not. The task is the one a public page on model reasoning used
+to show language models near chance on reversible composition; this measures the checker, not any model.
+
+`tests/test_group_theory.py`: every word over {r, s} of length 1 to 10 in D4, 2,046 words, multiplies out under the
+verifier to the element whose permutation of the square's corners is the word's own, with the permutation computed
+without the verifier's multiplication rule; the centre of D4 comes out {e, r^2}; the product is associative on all
+512 triples. A word of 100,000 moves is read in 0.09 to 0.10 s (5 runs, a 4-core container); 100,001 is refused, not truncated.
+
+`python tools/benchmark.py`: v2.12.0, 1,916 cases, 0 FP, 0 FN (10 new, written by hand). `tools/benchmark.py --check`:
+every registered domain has a golden pair. `tools/unreached.py`: 0 gaps.
+
+Limits: only the cyclic and dihedral families. A claim written in another notation for the square's group (D8, for
+its order) is read as the octagon's group and would read BROKEN on a true claim; the packet must say D4. Symmetric
+groups, matrix groups and presentations are not here.
