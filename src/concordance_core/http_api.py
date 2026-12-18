@@ -350,7 +350,6 @@ def _front_html() -> Tuple[int, Dict[str, str], bytes]:
 
 _FRONT_BODY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Concordance: paste text, see what holds</title>
-<link rel="icon" href="data:,">
 <meta name="description" content="Paste text. Every claim the engine can recompute gets a verdict; every claim it cannot check says why. Sealed, re-checkable, free.">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--ok:#1f7a3a;--bad:#a12626;--warn:#8a5a00;--line:#ddd;--card:#f7f7f5}
