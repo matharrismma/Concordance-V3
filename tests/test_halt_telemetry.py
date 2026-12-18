@@ -1,6 +1,6 @@
 """Measurement 1: how the derivation closure halts (run 2026-11-02-halt-and-order, step halt-telemetry).
 
-tools/halt_telemetry.py runs the 1,906 benchmark cases and every tier row (tests/fixtures/derivation_tier.py)
+tools/halt_telemetry.py runs the 1,916 benchmark cases and every tier row (tests/fixtures/derivation_tier.py)
 once each, and reports the count of derivations by halt.passes, the count whose halt.reason is "cap" (the cap
 FIRES only then: passes equal to the cap is the normal single-step case), and every INCOMPLETE and SYSTEM_ERROR by
 cause from a fixed list. It exits nonzero if the cap fires even once. These tests run it over the tier and require
