@@ -350,6 +350,7 @@ def _front_html() -> Tuple[int, Dict[str, str], bytes]:
 
 _FRONT_BODY = """<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Concordance: paste text, see what holds</title>
+<link rel="icon" href="data:,">
 <meta name="description" content="Paste text. Every claim the engine can recompute gets a verdict; every claim it cannot check says why. Sealed, re-checkable, free.">
 <style>
 :root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--ok:#1f7a3a;--bad:#a12626;--warn:#8a5a00;--line:#ddd;--card:#f7f7f5}
@@ -410,7 +411,7 @@ function render(r,box,src,before){box.textContent='';const d=el('div','report');
   for(const f of r.flags){const li=el('li');li.appendChild(el('span','v cannot_check','"'+f.phrase+'"'));li.appendChild(document.createTextNode(' '+(KIND[f.kind]||f.kind)));u.appendChild(li);}}
  const rows=(r.coverage||{}).sentences||[];if(rows.length){d.appendChild(el('b',null,'Sentence by sentence'));const u=el('ul');d.appendChild(u);
   for(const s of rows){const li=el('li');li.appendChild(el('span','v '+s.status,SENT[s.status]||s.status));li.appendChild(document.createTextNode(' '+s.text));u.appendChild(li);}}
- if(r.seal&&r.seal.content_hash){const p=el('p');const a=el('a',null,'Sealed record '+r.seal.content_hash.slice(0,12)+'... re-check it');a.href=r.seal.cite_url||('/s/'+r.seal.content_hash);p.appendChild(a);d.appendChild(p);}
+ if(r.seal&&r.seal.content_hash){const p=el('p');const a=el('a',null,'Sealed record '+r.seal.content_hash.slice(0,12)+'... re-check it');a.href=(r.seal.cite_url||('/s/'+r.seal.content_hash))+'?html=1';p.appendChild(a);d.appendChild(p);}
  else d.appendChild(el('p','muted',r.seal===undefined&&box.id==='sample'?'The sample is shown unsealed; your own check is sealed when a claim is checked.':'Nothing was sealed: no claim was checked.'));}
 // Read a report aloud. The words come from the report alone, the same way every time. The host may voice them at /speak
 // (GET ?text=, audio back, or an error status when it has no voice); a page served without one uses the browser's own voice.
