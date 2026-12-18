@@ -362,6 +362,7 @@ button{font:inherit;font-weight:600;padding:.5rem 1.1rem;border-radius:.4rem;bor
 .v{font-weight:700} .HOLDS,.CONFIRMED,.checked{color:var(--ok)} .BROKEN,.MISMATCH{color:var(--bad)}
 .PARTIAL,.INCOMPLETE,.cannot_check,.not_read{color:var(--warn)}
 ul{padding-left:1.1rem;margin:.3rem 0} li{margin:.25rem 0} code{font-size:.9em;word-break:break-all}
+#guess button{display:block;width:100%;text-align:left;font-weight:400;background:var(--card);color:var(--fg);border-color:var(--line)} #guess button.pick{border-color:var(--fg)}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.7rem} .tiles div{border:1px solid var(--line);border-radius:.5rem;padding:.6rem}
 @media(max-width:560px){.tiles{grid-template-columns:1fr}}
 footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-top:.4rem} button.listen{background:transparent;color:var(--fg);margin-top:0}
@@ -375,6 +376,7 @@ footer{margin-top:2.5rem;font-size:.9rem} textarea.ans{min-height:3.2rem;margin-
 <div id="out"></div><button type="button" id="listen-out" class="listen" hidden>Listen</button>
 <h2>A sample, checked by this engine just now</h2>
 <blockquote class="muted" id="sampletext">__SAMPLE_TEXT__</blockquote>
+<div id="guess"></div>
 <div id="sample"></div><button type="button" id="listen-sample" class="listen">Listen</button>
 <h2>What you get</h2>
 <div class="tiles"><div><b class="HOLDS">Holds</b><br>The number was recomputed from the stated inputs and falls inside the stated tolerance.</div>
@@ -440,7 +442,25 @@ let LAST=null;
 document.getElementById('listen-sample').addEventListener('click',e=>listen(SAMPLE,e.currentTarget));
 document.getElementById('listen-out').addEventListener('click',e=>{if(LAST)listen(LAST,e.currentTarget);});
 document.querySelectorAll('[data-here]').forEach(e=>{e.textContent=location.origin+e.dataset.here;});
-render(SAMPLE,document.getElementById('sample'),document.getElementById('sampletext').textContent);
+// Before the report: the visitor guesses which sentence breaks. Their pick is answered from the same report, then it shows.
+function guess(){const g=document.getElementById('guess'),sb=document.getElementById('sample'),lb=document.getElementById('listen-sample');
+ const rows=(SAMPLE.coverage||{}).sentences||[];const src=document.getElementById('sampletext').textContent;
+ const bq=document.getElementById('sampletext');
+ function reveal(){sb.hidden=false;lb.hidden=false;render(SAMPLE,sb,src);}
+ if(!rows.length){reveal();return;}
+ const skip=el('button','listen','Just show me');skip.type='button';skip.addEventListener('click',()=>{g.textContent='';bq.hidden=false;reveal();});
+ bq.hidden=true;sb.hidden=true;lb.hidden=true;g.appendChild(el('p',null,'Before you look: something in this paragraph breaks. Which sentence? Tap it.'));
+ rows.forEach(row=>{const t=fold(row.text);const b=el('button',null,t);b.type='button';b.addEventListener('click',()=>{
+  const hit=(SAMPLE.results||[]).filter(x=>t.includes(fold(x.claim)));const fl=(SAMPLE.flags||[]).filter(f=>t.includes(fold(f.phrase)));
+  const broke=hit.some(x=>x.status==='MISMATCH');let say;
+  if(broke)say='Yes. That one breaks, and the engine shows why below.';
+  else if(hit.length)say='Not that one: its numbers were recomputed and hold.';
+  else if(fl.length)say='Not wrong as far as anyone can tell here: nothing in the text can check it ('+fl.map(f=>(KIND[f.kind]||f.kind).split(':')[0].toLowerCase()).join(', ')+'). That is a different finding from wrong.';
+  else say='Not that one.';
+  g.querySelectorAll('button').forEach(x=>{x.disabled=true;});skip.remove();b.classList.add('pick');g.appendChild(el('p',broke?'BROKEN':'muted',say));reveal();});
+  g.appendChild(b);});
+ g.appendChild(skip);}
+guess();
 // An answer rewrites the sentence its question is about; the whole text is checked again and the verdict before is shown.
 async function check(t,before){const ta=document.getElementById('t');ta.value=t;
  const busy=document.getElementById('busy');busy.textContent='checking...';const out=document.getElementById('out');
