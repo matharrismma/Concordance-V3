@@ -65,3 +65,18 @@ def test_the_page_can_read_a_report_aloud_and_plays_only_audio_it_fetched_itself
 
 def test_receipt_pages_still_play_nothing():
     assert "media-src" not in http_api._page("<p>x</p>", "1")[1]["Content-Security-Policy"]
+
+
+def test_the_host_can_link_its_own_pages_and_a_bare_install_links_none(monkeypatch):
+    http_api._FRONT.clear()
+    monkeypatch.delenv("CONCORDANCE_FRONT_LINKS", raising=False)
+    try:
+        assert "Also on this site" not in _get("text/html")[2].decode()
+        http_api._FRONT.clear()
+        monkeypatch.setenv("CONCORDANCE_FRONT_LINKS",
+                           "/sky.html|The sky: hear every level <b>;//evil.example|x;https://evil.example|y;/bad|")
+        page = _get("text/html")[2].decode()
+        assert '<a href="/sky.html">The sky: hear every level &lt;b&gt;</a>' in page
+        assert "evil.example" not in page and 'href="/bad"' not in page
+    finally:
+        http_api._FRONT.clear()
