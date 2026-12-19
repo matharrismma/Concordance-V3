@@ -32,7 +32,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 - **A measurement is never served from the bucket.** `bucket.py` memoises verdicts for production; the suite
   (conftest), the benchmark, the coverage gate and the mutation tool all run with `CONCORDANCE_MEMO=0`. A gate
   that reads a memo measures nothing — the coverage gate dropped to 2/443 the first time this was forgotten.
-- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,906 cases, four tiers) fails on any
+- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,916 cases, four tiers) fails on any
   false positive or false negative; `--check` verifies that every registered domain has a golden pair;
   `tools/check.py` runs both. A verifier change
   that drops a case must be explained in `MEASURED.md`, not deleted from the data.
@@ -108,7 +108,8 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
   Benchmark v2.12.0: 1,916 / 0 FP / 0 FN. Closure 61 modules.
 - Inverted reading landed: band()/bound(), refutations manifest, counterexamples, scribe narrow_way. Band
   coverage 49.1% of attempted refutations (1,502 of 3,061) (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
-- Transparency layer live-proven against the public Rekor log (index 3428399704); production has no issuer
-  key yet, so its receipts say "self-attested".
+- Transparency layer live in production: the api reports issuer key ed25519:d198c25edae9e641, and seals are signed
+  (COSE_Sign1) and logged on Rekor (checked 2026-12-19, index 4491260865).
+- Suite: 309 s on the cloud container (2026-12-19), against the 60 s rule above. Not yet split.
 - Next per PRODUCT_PLAN M1/M2: listings (PyPI, MCP registries), scribe benchmark with non-Claude writers,
   a synthetic-memo pilot presented end to end, scorer packages (DeepEval/autoevals), LangGraph node.

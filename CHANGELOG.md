@@ -5,6 +5,8 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- One front door (2026-12-19): `deploy/Caddyfile.com.snippet` sends narrowhighway.com's `/` to V3 for every caller, not only
+  browsers asking for HTML, and rewrites `/index.html` to `/`. curl, crawlers and link previews were getting the old landing.
 - Help first (2026-12-18): `audit()` adds `crisis: true` and `help` (the crisis words and two lines: 988, findahelpline.com)
   when `text.is_crisis` reads the text as a cry for help; never sealed. The front page shows it above the report, and its
   footer always carries both lines. `deploy/nh-v3.service` adds About, Contact and For agents to the host links. The
