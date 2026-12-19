@@ -7,6 +7,8 @@ claims the text contradicts (labelled «B|…»): how many read BROKEN, and how 
 
     PYTHONPATH=src python tools/language_eval.py           # exit 1 on any false BROKEN
     PYTHONPATH=src python tools/language_eval.py --misses  # also list every miss and every extra flag
+    PYTHONPATH=src python tools/language_eval.py --set heldout   # the set written before the 2026-12-19 rules
+    PYTHONPATH=src python tools/language_eval.py --set all       # both; the gate runs this
 """
 from __future__ import annotations
 
@@ -22,7 +24,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from concordance_core.audit import audit  # noqa: E402
 from concordance_core.config import EngineConfig  # noqa: E402
 
-KINDS = {"S": "superlative", "A": "unnamed_authority", "H": "hedge", "O": "opinion", "D": "dated_event", "C": "count"}
+KINDS = {"S": "superlative", "A": "unnamed_authority", "H": "hedge", "O": "opinion", "D": "dated_event", "C": "count",
+         "N": "attribution", "R": "citation", "U": "ambiguous"}
+SETS = {"first": "language_eval.txt", "heldout": "language_eval_heldout.txt"}
 
 
 def parse(line: str):
@@ -46,9 +50,9 @@ def parse(line: str):
     return "".join(out), spans
 
 
-def load():
+def load(name: str = "first"):
     genre, items = "", []
-    for line in (ROOT / "data" / "language_eval.txt").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "data" / SETS[name]).read_text(encoding="utf-8").splitlines():
         if line.startswith("# genre:"):
             genre = line.split(":", 1)[1].strip()
         elif line.strip() and not line.startswith("#"):
@@ -63,7 +67,7 @@ def _where(text: str, phrase: str, sentence: str) -> int:
     return p if p >= 0 else text.find(phrase)
 
 
-def main(show: bool) -> int:
+def main(show: bool, name: str = "first") -> int:
     cfg = EngineConfig(skip_schema_validation=True)
     tp = {k: 0 for k in KINDS.values()}
     fp = dict(tp)
@@ -73,7 +77,7 @@ def main(show: bool) -> int:
     asked = unasked = wrong_asks = 0
     asked_by = {}
     notes = []
-    items = load()
+    items = load(name)
     for n, (genre, text, spans) in enumerate(items, 1):
         r = audit(text, cfg, seal=False)
         labels = [(KINDS[k], s, e) for k, s, e in spans if k in KINDS]
@@ -120,9 +124,11 @@ def main(show: bool) -> int:
                 if c["status"] == "not_read":
                     not_read += 1
                     named += "nearest_domain" in c
-    print(f"language set: {len(items)} paragraphs, {sum(len(s) for _, _, s in items)} labels")
+    print(f"language set {name} ({SETS[name]}): {len(items)} paragraphs, {sum(len(s) for _, _, s in items)} labels")
     print(f"{'kind':<18}{'labels':>7}{'flags':>7}{'right':>7}{'precision':>11}{'recall':>8}")
     for k in KINDS.values():
+        if not (tp[k] + fp[k] + fn[k]):
+            continue
         flags, labels_k = tp[k] + fp[k], tp[k] + fn[k]
         prec = f"{tp[k] / flags:.0%}" if flags else "-"
         rec = f"{tp[k] / labels_k:.0%}" if labels_k else "-"
@@ -139,4 +145,7 @@ def main(show: bool) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main("--misses" in sys.argv))
+    name = sys.argv[sys.argv.index("--set") + 1] if "--set" in sys.argv else "first"
+    if name == "all":
+        sys.exit(max(main("--misses" in sys.argv, n) for n in SETS))
+    sys.exit(main("--misses" in sys.argv, name))
