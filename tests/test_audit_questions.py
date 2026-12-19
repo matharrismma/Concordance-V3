@@ -81,3 +81,18 @@ def test_front_page_shows_questions_and_hides_the_working():
     assert "Questions for you" in page and re.search(r"Try the question first", page)
     # an answer box under each question rewrites the sentence it is about and checks the whole text again
     assert "Check my answer" in page and "Before your answer: " in page and 'id="sampletext"' in page
+
+
+def test_front_page_seal_link_opens_the_readable_page():
+    # a person who clicks the seal gets the receipt page, not raw JSON; the hash in the link is unchanged
+    from concordance_core.http_api import _front_html
+    page = _front_html()[2].decode()
+    assert "r.seal.content_hash))+'?html=1'" in page
+
+
+def test_front_page_sample_opens_as_a_guess():
+    # the visitor picks the sentence they think breaks; the answer comes from the same sample report, then it shows
+    from concordance_core.http_api import _front_html
+    page = _front_html()[2].decode()
+    assert 'id="guess"' in page and "Which sentence? Tap it." in page and "Just show me" in page
+    assert "x.status==='MISMATCH'" in page and "That is a different finding from wrong." in page
