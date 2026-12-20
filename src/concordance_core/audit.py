@@ -4197,7 +4197,7 @@ _LANG_COUNT_WORDS = (r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|t
 # count ("covers 400 square feet", "takes 20 minutes"), and a verb that states a size, a price or a change is not
 # one either (_NOT_COUNT_VERB).
 _COUNT_VERB_PLAIN = (r"has|have|had|offer|serve|carry|employ|hold|own|run|operate|roast|grow|make|sell|ship|cover|"
-                     r"house|contain|include|stock|teach|train|treat|host|lend|publish|supply|manage|oversee|support|"
+                     r"contain|include|stock|teach|train|treat|host|lend|publish|supply|manage|oversee|support|"
                      r"wrote|won|held|grew|ran|built|sold|made|led|taught|bought|kept|oversaw")
 _NOT_COUNT_VERB = frozenset("""is was does says takes took costs cost lasts lasted weighs weighed measures measured averages
 averaged aged rose fell increased decreased saves saved earns earned pays paid needs needed uses used gets passed
