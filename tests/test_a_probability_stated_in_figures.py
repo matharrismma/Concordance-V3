@@ -309,6 +309,7 @@ def _usable(name, tiny=False):
             if carried(name, v) and (tiny or not 0 < abs(v) < SMALLEST_NORMAL)]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name", NINE)
 def test_every_claim_stated_in_figures_reads_as_the_truth_says(name):
     """The value written to 1 .. 17 figures, and that writing moved one and two units in its last place, each with a

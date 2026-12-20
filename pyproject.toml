@@ -50,7 +50,7 @@ signing = ["cryptography", "cbor2"]   # Ed25519 seals, COSE_Sign1 statements, Re
 scribe = ["numpy"]              # the multi-writer disagreement locator (SVD)
 schema = ["jsonschema"]         # full packet validation; without it, the sovereign structural fallback runs
 time = ["tzdata==2026.6"]       # IANA tz database 2026f, PINNED: every machine reads the same release (calendar_time)
-dev = ["pytest>=8", "coverage>=7", "ruff>=0.5"]
+dev = ["pytest>=8", "pytest-xdist>=3.5", "coverage>=7", "ruff>=0.5"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -60,7 +60,7 @@ concordance_core = ["schemas/*.json", "data/*.14c"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: heavy numeric checks (Riemann); run with -m slow in the nightly job"]
+markers = ["slow: a test over about 1 s on its own (heavy numeric checks, whole-sweep renames, tool subprocesses); CI's slow job runs them on every push with -m slow"]
 addopts = "-m 'not slow'"
 
 [tool.coverage.run]

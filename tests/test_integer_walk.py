@@ -53,6 +53,7 @@ def walked_verifiers():
 
 
 # ── the walk over the verifiers ───────────────────────────────────────────────────────────────────────────────
+@pytest.mark.slow
 def test_the_walk_makes_exactly_the_known_findings(walked_verifiers):
     tool = _tool()
     found = set(walked_verifiers["findings"])
@@ -305,6 +306,7 @@ def test_an_integer_fields_entry_names_a_site_a_why_and_a_test(tmp_path):
 
 
 # ── a scratch copy of the verifiers ───────────────────────────────────────────────────────────────────────────
+@pytest.mark.slow
 def test_an_int_of_a_parameter_added_to_a_scratch_copy_is_found(tmp_path, walked_verifiers):
     tool = _tool()
     copy = tmp_path / "verifiers"

@@ -1405,6 +1405,7 @@ def test_every_row_holds_a_symbol():
     assert len(SYMBOL_ROWS) == 318 + 20 + 1
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name", RENAMES)
 def test_every_row_reads_one_verdict_under_each_rename(name):
     moved = [(mode, spec, want, got) for mode, spec, want in SYMBOL_ROWS
@@ -1428,6 +1429,7 @@ def test_the_rename_keeps_a_stated_side():
 R4_DECLINES = "Piecewise("
 
 
+@pytest.mark.slow
 def test_every_row_r4_maps_reads_one_verdict_through_r4():
     R = _restate()
     moved, mapped, declined = [], 0, 0

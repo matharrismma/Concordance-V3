@@ -139,6 +139,7 @@ def test_the_lunation_number_rounds_as_meeus_writes_it():
     assert EP._lunation_near(new0 - 0.4 * EP._K_MONTH, True) == -0.5
 
 
+@pytest.mark.slow
 def test_the_canon_reads_through_the_checks():
     """Every eclipse of the fixture claimed by its body and kind, and by every other kind; every new or full moon
     of the windows the canon lists in full that had none. No true claim refuted, no false one held."""

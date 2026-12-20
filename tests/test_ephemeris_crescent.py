@@ -70,6 +70,7 @@ def test_q_is_yallops_q(no, iso, lat, lon, printed):
     assert abs(_q(iso, lat, lon)["q"] - printed) < 0.004, no
 
 
+@pytest.mark.slow
 def test_no_record_of_the_271_is_wrongly_decided():
     """Every evening attempt of the table, its claim the record's own (seen or not seen by eye): none is refuted, 67
     sightings and 13 failures are confirmed, and the rest, where a crescent may or may not be seen, are left open."""

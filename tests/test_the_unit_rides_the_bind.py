@@ -173,6 +173,7 @@ def test_a_conversion_is_named_only_where_the_factor_table_can_check_it():
     assert between("m2", "m3") is None and between(None, "m") is None
 
 
+@pytest.mark.slow
 def test_the_unit_module_reads_no_factor_table_of_its_own():
     """Seventeen domains read verifiers/si_units.py for dimensions. While the reader at its foot imported the factor
     table (compute.py, which also holds the plain-text reader), that file was in the memo closure of every one of

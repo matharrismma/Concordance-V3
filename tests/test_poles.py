@@ -468,6 +468,7 @@ def test_the_rename_rows_are_not_thin():
     assert {n for claim, _want in SYMBOL_ROWS for n in symbols(claim)} >= {"a", "b", "c", "d", "t", "v", "w", "x", "y", "z"}
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("name", RENAMES)
 def test_every_row_reads_one_verdict_under_each_rename(name):
     moved = [(claim, want) for claim, want in FAST_ROWS if verdict_of(renamed(claim, RENAMES[name])) != want]
@@ -476,6 +477,7 @@ def test_every_row_reads_one_verdict_under_each_rename(name):
     assert moved == []
 
 
+@pytest.mark.slow
 def test_every_row_reads_one_verdict_through_r4():
     moved, declined = read_through_r4([(c, params(c), w) for c, w in FAST_ROWS]
                                       + [(c, stated(c, lit), w) for c, lit, w in STATED_ROWS])
@@ -609,6 +611,7 @@ def same(claim):
     return M._same_zeros(*claim.split(" = "), [])
 
 
+@pytest.mark.slow
 def test_every_row_keeps_inside_each_count(expands, factored, polys, multiplied):
     """Each claim alone against the bound, and no claim factors, with the second zero test and the window rows among them."""
     paid = []

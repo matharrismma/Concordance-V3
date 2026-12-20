@@ -199,6 +199,7 @@ def test_the_chords_everyone_knows(notes, claimed, status, sentence):
     assert r.name == "music.chord_of_notes"
 
 
+@pytest.mark.slow
 def test_every_triad_under_every_name():
     """Each of the forty-eight triads, its notes written any way, against every name of every triad: confirmed when the
     name's keys are the notes' keys and refused otherwise. An augmented triad answers to three names."""
@@ -341,6 +342,7 @@ def test_the_notes_everyone_knows_two_chords_share(first, second, shared, count,
     assert r.data["actual_shared_count"] == count and r.data["actual_shared_notes"] == sentence.split(" share ")[1]
 
 
+@pytest.mark.slow
 def test_every_pair_of_triads_shares_what_their_keys_share():
     asked = 0
     for t in EVERY_TRIAD:

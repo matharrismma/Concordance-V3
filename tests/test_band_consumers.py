@@ -319,6 +319,7 @@ def test_the_walk_names_every_consumer():
     assert set(consumers()) == CONSUMERS
 
 
+@pytest.mark.slow
 def test_no_consumer_turns_an_error_into_a_pass_or_a_broken():
     found = {k: v for k, v in consumers().items() if v and k not in READ}
     assert not found, found

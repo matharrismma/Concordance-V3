@@ -227,6 +227,7 @@ def test_the_capture_sees_a_multi_step_listing_on_each_path(monkeypatch, tmp_pat
     assert Cap.unaccounted({held: {"tests": ["t.py::b"]}}, {}, {held}) == []                    # held
 
 
+@pytest.mark.slow
 def test_every_listing_the_sources_pass_is_in_the_tier_or_excluded(tmp_path):
     """Run the source tests, fast and slow, in a process of their own with verify_derivation wrapped under every
     name and the stores in tmp_path. Every listing they pass with 2+ steps or a cycle is a row by canonical hash,

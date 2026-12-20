@@ -10,12 +10,15 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import mc_fuzz  # noqa: E402
 
 
+@pytest.mark.slow
 def test_invariants_hold_under_fuzz(tmp_path):
     res = mc_fuzz.run(trials=80, seed=7, data_dir=str(tmp_path))
     assert res.false_certify == 0, "a false packet was certified HOLDS"

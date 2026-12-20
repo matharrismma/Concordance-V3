@@ -33,7 +33,7 @@ def _check():
 def test_check_py_holds_every_named_gate():
     C = _check()
     gates = {g.name: g for g in C.GATES}
-    assert gates["suite"].argv == [PY, "-m", "pytest", "-q"]
+    assert gates["suite"].argv == [PY, "-m", "pytest", "-q", "-n", "auto"]
     assert gates["benchmark"].argv == [PY, "tools/benchmark.py"]                 # fails on any FP or FN
     assert gates["benchmark --check"].argv == [PY, "tools/benchmark.py", "--check"]
     assert gates["benchmark --json"].argv == [PY, "tools/benchmark.py", "--json"]

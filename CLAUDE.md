@@ -42,7 +42,8 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
   nearest valid name. Golden pairs for every domain (`tests/test_schema_covers_goldens.py`).
 - **Vocabulary gate.** `tools/vocab_gate.py`: no organisational/house vocabulary in user-visible strings or docs.
   Say what the thing is.
-- **Suite ≤ 60 s.** Anything slower goes behind `-m slow` (runs nightly).
+- **Suite ≤ 60 s** with `-n auto` (pytest-xdist, in the dev extra). A test over about 1 s on its own goes behind
+  `-m slow`; CI's slow job runs those on every push, so nothing leaves CI.
 - **No new deps in the core.** stdlib HTTP. Optional extras are `math`, `signing` (cryptography + cbor2),
   `scribe` (numpy), `schema`, `time` (tzdata, pinned: one tz release on every machine). Import them lazily inside the function that needs them.
 - **Measure, then claim.** Every number in `README.md` or `MEASURED.md` comes from a tool in `tools/`. If you
@@ -73,7 +74,7 @@ deploy/           systemd unit (:8020), Caddy snippet, install.sh with gates and
 
 ```bash
 pip install -e ".[math,scribe,signing,time,dev]"
-PYTHONPATH=src python -m pytest -q                       # ≤ 60 s, must be green
+PYTHONPATH=src python -m pytest -q -n auto               # ≤ 60 s, must be green (-m slow, one worker, for the rest)
 python tools/check.py                                    # every gate, the list CI runs: manifest, suite, benchmark
                                                          # (plain, --check, --json), schemas, vocab, unreached, closure,
                                                          # negations, ruff
@@ -104,12 +105,12 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
 
 ## State (keep this section current)
 
-- v3.0.0a2 tagged 2026-12-07 (a GitHub pre-release, on the owner's yes). CI green. 15,476 tests collected (68 behind `-m slow`).
+- v3.0.0a2 tagged 2026-12-07 (a GitHub pre-release, on the owner's yes). CI green. 15,481 tests collected (217 behind `-m slow`).
   Benchmark v2.12.0: 1,916 / 0 FP / 0 FN. Closure 61 modules.
 - Inverted reading landed: band()/bound(), refutations manifest, counterexamples, scribe narrow_way. Band
   coverage 49.1% of attempted refutations (1,502 of 3,061) (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
 - Transparency layer live in production: the api reports issuer key ed25519:d198c25edae9e641, and seals are signed
   (COSE_Sign1) and logged on Rekor (checked 2026-12-19, index 4491260865).
-- Suite: 309 s on the cloud container (2026-12-19), against the 60 s rule above. Not yet split.
+- Suite: 48.9 s with `-n auto` on the 4-core cloud container (2026-12-20; 141 s on one worker, 329 s before the split).
 - Next per PRODUCT_PLAN M1/M2: listings (PyPI, MCP registries), scribe benchmark with non-Claude writers,
   a synthetic-memo pilot presented end to end, scorer packages (DeepEval/autoevals), LangGraph node.
