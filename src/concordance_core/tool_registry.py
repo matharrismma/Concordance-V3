@@ -67,7 +67,9 @@ REGISTRY: List[ToolSpec] = [
              {"type": "object", "properties": {"text": _S, "seal": _B}, "required": ["text"]}),
     ToolSpec("scribe", "derive",
              "Score one pass of a multi-writer draft: drafts=[{writer, claims:[{id, value, formula}]}] plus "
-             "packets={claim_id: steps}. Elimination, not averaging: per claim, the band the recompute names, the "
+             "packets={claim_id: steps}. Each packet must take the writer's value: put the literal string \"<value>\" "
+             "in a step's spec where the claimed number goes (or name that field claimed_value); a packet with "
+             "neither checks only its own numbers, and every cell reads UNCHECKED. Elimination, not averaging: per claim, the band the recompute names, the "
              "stated values it eliminated (with how far outside), the survivors, and their [min, max] bracket "
              "(narrow_way); plus the claim matrix, the SVD spectrum (triage: which claims to try to kill first), "
              "verdicts per writer, the nearest clean draft, and feedback per writer naming its counterexample. "
