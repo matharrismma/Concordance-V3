@@ -5,6 +5,11 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A quote's total, said the way a quote says it (2026-12-20): the "N items at $X each" reader takes "totaling", "for a
+  total of", "comes to", "adds up to", "amounting to", and "@" as the per-item marker. An outside review found
+  "40 chairs at $125 each, totaling $5,500" read nothing while "totals $5,500" read BROKEN. Suite 15,331 passed;
+  benchmark 0 FP / 0 FN; language sets unchanged, 0 false BROKEN. `tests/test_audit_extract.py` (+6).
+
 - Language plan, Phases 2 to 4 (2026-12-19): `audit` flags three more kinds, all CANNOT_CHECK — `attribution` (a named
   source), `citation` (author-year, doi, URL, chapter:verse; nothing is fetched) and `ambiguous` (a time with no anchor,
   an acronym never spelled out) — each with a question back to the writer. The unnamed-authority, superlative, count

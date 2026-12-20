@@ -9,6 +9,8 @@ wrong one.
 from __future__ import annotations
 
 import sys
+
+import pytest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -731,3 +733,19 @@ def test_area_first_rectangle_catches_a_wrong_area():
 
 def test_area_first_rectangle_with_units():
     assert audit("the area of a 5 m by 8 m rectangle comes to 40", CFG, seal=False)["held"] == 1
+
+
+@pytest.mark.parametrize("text", [
+    "40 chairs at $125 each, totaling $5,500.",          # a review (2026-12-20) found this read nothing
+    "40 chairs at $125 each, for a total of $5,500.",
+    "40 chairs at $125 each come to $5,500.",
+    "40 chairs at $125 each, adding up to $5,500.".replace("adding up to", "adds up to"),
+    "40 chairs @ $125 = $5,500",
+])
+def test_units_each_reads_the_ways_a_quote_states_its_total(text):
+    res = audit(text, CFG, seal=False)
+    assert [r["extractor"] for r in res["results"]] == ["units_each"] and res["verdict"] == "BROKEN", res
+
+
+def test_units_each_totaling_holds_when_right():
+    assert audit("40 chairs at $125 each, totaling $5,000.", CFG, seal=False)["verdict"] == "HOLDS"
