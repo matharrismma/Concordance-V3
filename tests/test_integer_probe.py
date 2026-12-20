@@ -68,6 +68,7 @@ def base(tmp_path_factory):
 
 
 # ── the probe over every check ────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.slow
 @WATCHES
 def test_the_probe_makes_exactly_the_known_findings(base):
     tool = _tool()
@@ -81,6 +82,7 @@ def test_the_probe_makes_exactly_the_known_findings(base):
     assert rc == 0
 
 
+@pytest.mark.slow
 @WATCHES
 def test_the_five_leaves_the_plan_names_are_found_while_their_files_have_findings(base):
     """At the base each of the five reaches its file's lossy call; a fix step removes a file's findings whole."""
@@ -92,6 +94,7 @@ def test_the_five_leaves_the_plan_names_are_found_while_their_files_have_finding
             assert (check, leaf) in found, f"{check} {leaf} is not a finding while {file} has findings"
 
 
+@pytest.mark.slow
 @WATCHES
 def test_every_site_the_probe_finds_is_a_finding_of_the_walk(base):
     tool = _tool()
@@ -115,12 +118,14 @@ def test_the_probe_known_list_only_shrinks_from_the_one_its_base_holds():
         assert not added, f"entries added to tests/integer_probe_known.json since HEAD: {added[:10]}"
 
 
+@pytest.mark.slow
 @WATCHES
 def test_the_probe_writes_nothing_into_data(base):
     _, rep, before, after = base
     assert rep["failure"] is None and before == after
 
 
+@pytest.mark.slow
 @WATCHES
 def test_no_named_field_is_a_site_that_receives_an_injected_value(base):
     tool = _tool()
@@ -130,6 +135,7 @@ def test_no_named_field_is_a_site_that_receives_an_injected_value(base):
 
 
 # ── it fails, never skips ─────────────────────────────────────────────────────────────────────────────────────
+@pytest.mark.slow
 @WATCHES
 def test_the_probe_fails_when_a_read_times_out(tmp_path):
     """number_theory.schoenfeld's clean read sieves to 100000 and takes most of a second warm on the laptop where
@@ -143,6 +149,7 @@ def test_the_probe_fails_when_a_read_times_out(tmp_path):
     assert rep["failure"].startswith("number_theory.schoenfeld clean: a read was shed (verify timed out")
 
 
+@pytest.mark.slow
 @WATCHES
 def test_the_probe_fails_when_a_true_spec_does_not_read_holds(tmp_path):
     tool = _tool()

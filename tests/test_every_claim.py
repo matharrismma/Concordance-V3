@@ -65,6 +65,7 @@ def _status(domain, packet):
     return D._reduce_domain_results(V.run_for_domain(domain, packet))["status"]
 
 
+@pytest.mark.slow
 def test_no_packet_holds_with_a_false_claim_in_it_whatever_field_is_missing():
     tried, held = 0, []
     for domain, key, true in _true_packets():

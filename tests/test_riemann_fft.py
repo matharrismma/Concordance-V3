@@ -98,6 +98,7 @@ def test_z_uniform_spans_an_m_boundary_without_a_seam():
     assert float(np.abs(got - ref).max()) < t0 ** -0.75
 
 
+@pytest.mark.slow
 def test_the_count_still_equals_the_strip_count_where_the_blocked_sum_is_live():
     # the real contract, unchanged: the on-line scan equals Backlund's independent count
     for T in (100.0, 1000.0):

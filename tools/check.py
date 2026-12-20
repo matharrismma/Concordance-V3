@@ -6,10 +6,11 @@
 Every gate below runs, in order, even after one fails, so one run names every failure. Each is a command
 run through this interpreter (sys.executable) with PYTHONPATH=src: no shell syntax, so it runs the same
 on Windows and Linux, and no pip install (installs stay in CI's setup step: `pip install -e
-".[math,scribe,signing,dev]"`). It loads no pytest plugin and enforces no threshold V3 does not state.
+".[math,scribe,signing,dev]"`). It loads one pytest plugin, pytest-xdist (in the dev extra), so the suite runs on every core: the 60 s rule is
+met in parallel (49 s on 4 cores, 141 s on one). It enforces no threshold V3 does not state.
 
   suite integrity     tests/MANIFEST.txt lists every tests/test_*.py, and every listed file is present
-  suite               python -m pytest -q
+  suite               python -m pytest -q -n auto
   benchmark           tools/benchmark.py: exits 1 unless every case is correct (0 false positives AND
                       0 false negatives)
   benchmark --check   every registered domain has a golden pair
@@ -97,7 +98,7 @@ class Gate:
 
 
 GATES: List[Gate] = [
-    Gate("suite", [PY, "-m", "pytest", "-q"], "the test suite"),
+    Gate("suite", [PY, "-m", "pytest", "-q", "-n", "auto"], "the test suite, one worker per core"),
     Gate("benchmark", [PY, "tools/benchmark.py"], "every case correct: 0 false positives and 0 false negatives"),
     Gate("benchmark --check", [PY, "tools/benchmark.py", "--check"], "every registered domain has a golden pair"),
     Gate("benchmark --json", [PY, "tools/benchmark.py", "--json"], "the benchmark.json package CI uploads",

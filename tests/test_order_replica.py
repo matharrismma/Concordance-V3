@@ -53,6 +53,7 @@ def _rule_count(k, n):
     return n == math.factorial(k) if k <= 6 else n >= 8
 
 
+@pytest.mark.slow
 def test_every_fast_tier_row_is_identical_under_every_order(tmp_path):
     """Every row from a fast source of up to 5 steps. The two 6-step rows (720 evaluation orders and 720 listings
     each, about 15 s together, nearly all of it the verifiers with the memo off) would breach the 60 s budget, so
@@ -214,6 +215,7 @@ def _tree(path):
     return out
 
 
+@pytest.mark.slow
 def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkeypatch):
     """As a subprocess, with the memo left on and the data, CAS and ledger paths pointed at a scratch copy of the
     real data directory: the scratch copy and the repository's data/ come back byte-identical. The control shows

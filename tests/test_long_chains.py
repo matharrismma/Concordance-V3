@@ -121,6 +121,7 @@ HAZARDS = [lead + chain + tail
                         " = (5)", " = 5 (", " = -5", ") = 5", ")) = 5", "\n3 + 4 = 7", " 3 + 4 = 7")]
 
 
+@pytest.mark.slow
 def test_skipping_changes_the_time_and_never_the_claims():
     rng = random.Random(20261204)
     texts = [t for t, _ in READ] + HAZARDS + ["".join(rng.choice(PIECES) for _ in range(rng.randint(1, 30)))

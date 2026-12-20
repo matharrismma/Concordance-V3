@@ -23,6 +23,7 @@ def test_li_criterion_holds_to_twelve_and_matches_the_known_values():
     assert "no RH counterexample by this route below 12" in r.detail
 
 
+@pytest.mark.slow
 def test_a_false_claim_is_refused_and_the_cap_is_honest():
     assert NT.verify_li_criterion({"li_to": 6, "claimed_li_positive": False}).status == "MISMATCH"
     assert NT.verify_li_criterion({"li_to": 0, "claimed_li_positive": True}).status == "ERROR"

@@ -171,6 +171,7 @@ def test_a_damaged_trace_is_not_read(stores, checker_a):
     assert receipts.traces(h) == []
 
 
+@pytest.mark.slow
 def test_no_verdict_rests_on_the_trace_so_adding_it_moved_no_fingerprint():
     V._load_plugins()
     by_module = {}

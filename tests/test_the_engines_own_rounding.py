@@ -753,6 +753,7 @@ def _family():
             {"numeric_expr": f"sqrt({a})", "claimed_value": c, "claimed_literal": lit}))
 
 
+@pytest.mark.slow
 def test_no_true_value_is_refuted_no_false_one_is_newly_confirmed_and_nothing_else_moves(monkeypatch):
     """480 generated cases over twelve checks, truth from 50-digit decimals. Each gives six TRUE claims (the truth to
     6, 12, 15, 16, 17 and 20 figures) and up to four FALSE ones (the truth to 3, 6, 9 and 12 figures, moved a whole

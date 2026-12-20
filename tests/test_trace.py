@@ -77,29 +77,34 @@ def test_a_path_or_a_module_name_means_the_same_module(trace):
         assert trace.module_of(outside) is None, outside
 
 
+@pytest.mark.slow
 def test_one_verifiers_file_touches_its_domain_and_no_other(trace):
     got = trace.resting_on(["src/concordance_core/verifiers/geography.py"])
     assert got["touched"] == {"geography": ["src/concordance_core/verifiers/geography.py"]}
     assert got["domains_touched"] == 1 and got["every_domain_rests_on"] == []
 
 
+@pytest.mark.slow
 def test_a_shared_file_touches_every_domain_and_is_named_as_shared(trace):
     got = trace.resting_on(["src/concordance_core/verifiers/base.py"])
     assert got["domains_touched"] == got["domains"] == len(set(V.VERIFIERS.values()))
     assert got["every_domain_rests_on"] == ["src/concordance_core/verifiers/base.py"]
 
 
+@pytest.mark.slow
 def test_a_file_that_is_not_checker_source_touches_nothing_and_is_said(trace):
     got = trace.resting_on(["README.md", "tools/benchmark.py"])
     assert got["touched"] == {} and got["not_checker_source"] == ["README.md", "tools/benchmark.py"]
 
 
+@pytest.mark.slow
 def test_a_checker_file_no_verdict_reads_is_said_apart(trace):
     got = trace.resting_on(["src/concordance_core/http_api.py"])
     assert got["touched"] == {} and got["no_domain_rests_on"] == ["src/concordance_core/http_api.py"]
     assert got["not_checker_source"] == []
 
 
+@pytest.mark.slow
 def test_the_reverse_agrees_with_the_forward_for_every_domain(trace):
     """A domain is touched by a file exactly when that file is among the bytes the domain rests on."""
     target = P + "verifiers.si_units"
@@ -110,6 +115,7 @@ def test_the_reverse_agrees_with_the_forward_for_every_domain(trace):
     assert "physical_constants" in forward and "geography" not in forward
 
 
+@pytest.mark.slow
 def test_a_domain_is_named_by_its_own_module_not_its_first_alias(trace):
     got = trace.resting_on(["src/concordance_core/verifiers/public_finance.py"])
     assert list(got["touched"]) == ["public_finance"]

@@ -103,6 +103,7 @@ def test_every_wording_it_offers_holds_when_the_check_is_asked_it():
     assert offered >= 150
 
 
+@pytest.mark.slow
 def test_a_refusal_given_no_value_is_one_where_no_value_would_hold():
     """Neither the rule's value nor the doubling time it stands for, to one, two or three decimals, holds where no
     value is offered: the two disagree there beyond the window a plain value earns."""
