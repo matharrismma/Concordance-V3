@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -e ".[math,scribe,signing,time,dev]"
-      - run: PYTHONPATH=src python -m pytest -q -m slow
+      - run: PYTHONPATH=src python -m pytest -q -m slow -n auto   # every test over ~1 s, on every push
       - run: PYTHONPATH=src python tools/mutate.py --sample 20 --seed 3 || true   # reported, not yet a hard gate
   verify-rs:
     # the independent Rust receipt checker: its own tests, then the same verdicts as docs/verify_receipt.py

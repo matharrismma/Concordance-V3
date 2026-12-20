@@ -434,6 +434,7 @@ def test_the_goldens_are_the_size_the_changelog_states():
     assert sum(isinstance(GOLD[d].get(label), dict) for d in DOMAINS for label in ("true", "false")) == 174
 
 
+@pytest.mark.slow
 def test_no_known_good_packet_carries_a_field_outside_its_domains_net():
     """So a clean packet nominates nothing, and is never run a second time."""
     for domain in DOMAINS:
@@ -451,6 +452,7 @@ def tracked_data(monkeypatch, tmp_path):
     monkeypatch.setenv("CONCORDANCE_LEDGER_DIR", str(tmp_path / "ledger"))
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("domain", DOMAINS)
 def test_a_key_nothing_reads_is_named_at_each_level_in_every_domain(domain, tracked_data):
     step = _gold_step(domain)

@@ -68,6 +68,7 @@ def test_an_unknown_domain_has_no_closure_and_no_fingerprint():
     assert bucket.key_for("no_such_domain", "a" * 64) is None
 
 
+@pytest.mark.slow
 def test_every_verifier_has_a_fingerprint_and_hashes_the_shared_comparison():
     from concordance_core import verifiers
     one_name_each = {module: domain for domain, module in verifiers.VERIFIERS.items()}

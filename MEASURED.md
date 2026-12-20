@@ -9,7 +9,7 @@
 | MCP tools | 102 | 8 | 8 |
 | server instructions | house metaphor | 98 words, no org vocabulary | < 120 words |
 | docs files | 44 | 5 + README (SEAL_SPEC, RECEIPT_SPEC, RUNBOOK, BENCHMARK, ARCHITECTURE) | ≤ 6 |
-| suite | 2,914 passed / 97 s | 795 passed, 25 skipped, 2 deselected / 28 s (2 Riemann tests behind `-m slow`, run nightly) | green, ≤ 60 s — MET |
+| suite | 2,914 passed / 97 s | 2026-12-20, 4-core cloud container: 15,248 passed, 16 skipped / **48.9 s** with `-n auto` (4 workers; 141 s on one). 217 tests over ~1 s each (49 functions) sit behind `-m slow`; CI's slow job runs them on every push. Before the split: 15,397 passed / 329 s on one worker | green, ≤ 60 s — MET in parallel |
 | benchmark | v1.0.0: 60 cases, 3 modes | v2.12.0: **1,916 cases, 0 FP, 0 FN** — 60 derivation + 158 per-domain goldens + 798 Lighthouse rows + 900 per-check goldens (v2.2.0's 782: 655 harvested from the suite, 127 written by hand against function field lists; v2.3.0 adds 62 for 31 checks, 46 harvested and 16 by hand; v2.4.0 adds 8 by hand, for ephemeris.eclipse and for julian_day and moon_phase before AD 1; v2.5.0 adds 12 by hand, from outside records: a year span across 1 BC, two Julian weekdays, a Julian leap year, a laboratory's radiocarbon age, and alpha at CODATA 2022; v2.6.0 adds 6 by hand, for ephemeris.separation: two planet lines of the diary VAT 4956 in 568 BC and read 20 years early, and the great conjunction of 2020; v2.7.0 adds 6 by hand, for archaeology.calibration: currycarbon's IntCal20 range for 4990 ± 30 BP and two shares of the same date; v2.8.0 adds 6 by hand, for ephemeris.crescent: two of Schaefer's evening records and the crescent two evenings after the eclipse of 585 BC; v2.9.0 adds 4 by hand, for ephemeris.separation: two lunar lines of VAT 4956, read 20 years early; v2.10.0 adds 6 by hand, for cryptography.key_strength on a date: RSA-2048 the day after 2030, RSA-3072 the year after 2035, and AES-128 beside RSA-3072 in 2036; v2.11.0 adds none and rewrites two false domain goldens, agriculture's and oceanography's, which claimed a value outside the verifier's vocabulary and read SYSTEM_ERROR, so that each claims a wrong value the verifier refutes; v2.12.0 adds 10 by hand for group_theory, a new domain: one domain golden pair and one pair for each of its 4 checks); 126 Lighthouse rows skipped by policy, 1 labelled policy disagreement | ≥ 200, 0 FP — MET |
 | mutation score (operator flips) | not measured | seed 3: 19/20; seed 7: 13/20 of which 5 are equivalent mutants (an error-message string, a constants listing, a detail string, a both-sides-negated balance, S=0 in a threshold) and 1 is Riemann–Siegel Z above the 8 s budget → effective 19/20 and 19/20. Published nightly, not yet a hard gate | 20/20 — effectively met; 1 real gap (_rs_z) |
 | coverage lie (compound sentence) | present | regression-tested gone (13 cases) | gone |
@@ -44,8 +44,9 @@ benchmark were the convergence test. Scribe reports `narrow_way` per claim (band
 [min, max] bracket); the receipt page shows the bands. 797 tests.
 
 Not done: PyPI publish and the GitHub Release (both need the owner's credentials — artifacts are in dist/);
-an issuer key on the production box (`python -m concordance keygen`, see RUNBOOK) — until then production
-receipts say "self-attested"; 
+an issuer key on the production box was listed here too. It is done: on 2026-12-20 the live /capabilities reports
+`issuer_key_configured: true`, kid `ed25519:d198c25edae9e641`, log rekor.sigstore.dev, publish by default, so
+production receipts are signed and logged, not "self-attested".
 Tests skipped from v2 are listed in tests/SKIPPED_FROM_V2.txt (all org-module tests).
 
 ## Halting and order-freedom of the derivation closure (2026-11-02, at 94b55dd)

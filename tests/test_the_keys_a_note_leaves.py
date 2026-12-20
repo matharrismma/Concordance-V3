@@ -331,6 +331,7 @@ def test_a_note_no_key_left_holds_and_notes_no_key_holds_are_errors_and_never_a_
         "the notes C, C#/Db, D lie in none of the 12 major keys, so there is no key for a further note to tell of")
 
 
+@pytest.mark.slow
 def test_every_set_of_notes_heard_and_every_further_note():
     told = left_none = held_none = 0
     for heard in EVERY_SET:

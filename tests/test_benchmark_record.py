@@ -78,6 +78,7 @@ def _fresh_run(monkeypatch) -> Dict[str, Any]:
     return {"total": n, "correct": correct, "false_positives": fp, "false_negatives": fn, "bands": dict(bands)}
 
 
+@pytest.mark.slow
 def test_the_saved_record_counts_what_a_fresh_benchmark_run_counts(monkeypatch):
     record = json.loads(RECORD.read_text(encoding="utf-8"))
     wrong = judge(record, lambda: _fresh_run(monkeypatch))

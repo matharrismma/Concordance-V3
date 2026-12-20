@@ -232,6 +232,7 @@ def _domains():
         return sorted({c["domains"][0] for c in tool.benchmark_population(H)})
 
 
+@pytest.mark.slow
 def test_the_fast_audit_sees_every_domain_and_its_exit_one_set_is_known(capsys):
     """The first benchmark case of every domain and every fast tier row: every domain is reached, its exit-1 set is
     KNOWN exactly, and only mathematics is reached by more than R1 (R2-R4 fit mathematics modes only)."""
@@ -293,6 +294,7 @@ def _tree(path):
     return out
 
 
+@pytest.mark.slow
 def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkeypatch):
     """As a subprocess, with the memo left on and the data, CAS and ledger paths pointed at a scratch copy of the
     real data directory: the scratch copy and the repository's data/ come back byte-identical. The control shows

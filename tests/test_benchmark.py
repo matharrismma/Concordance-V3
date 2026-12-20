@@ -10,11 +10,14 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 from benchmark import run  # noqa: E402
 
 
+@pytest.mark.slow
 def test_moat_is_green_zero_false_positives(monkeypatch):
     from pathlib import Path
     monkeypatch.setenv("CONCORDANCE_DATA_DIR", str(Path(__file__).resolve().parents[1] / "data"))  # other tests move it

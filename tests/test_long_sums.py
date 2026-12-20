@@ -338,6 +338,7 @@ def test_an_infinity_that_reduced_to_a_number_carries_nothing_further(monkeypatc
         M.parse_expression("x / oo + 1 - 7 + 1")
 
 
+@pytest.mark.slow
 def test_long_sums_against_exact_arithmetic_that_uses_nothing_of_the_engine():
     rng = random.Random(20261204)
     for _ in range(120):

@@ -366,6 +366,7 @@ def _tree(path):
     return out
 
 
+@pytest.mark.slow
 def test_the_tool_writes_nothing_to_the_stores_it_is_pointed_at(tmp_path, monkeypatch):
     """As a subprocess, with the memo left on and the data, CAS and ledger paths pointed at a scratch copy of the
     real data directory: the scratch copy and the repository's data/ come back byte-identical. The control shows
