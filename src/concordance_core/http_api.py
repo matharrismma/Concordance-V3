@@ -383,7 +383,7 @@ footer{margin-top:2.5rem;font-size:.9rem} .help{border:2px solid var(--bad);bord
 <div><b class="BROKEN">Broken</b><br>The recomputation disagrees, and the report shows the counterexample you can re-run.</div>
 <div><b class="INCOMPLETE">Can't check</b><br>A date, a count, an unnamed source: said plainly, with what would settle it. Not called wrong.</div></div>
 __HOST_LINKS__<h2>For developers and agents</h2>
-<p>MCP (Streamable HTTP): <code data-here="/mcp">/mcp</code></p>
+<p>MCP (Streamable HTTP), this engine's eight tools (verify, audit, discern, find_verifier, seal_fetch, scribe, capabilities, ledger_verify): <code data-here="/mcp">/mcp</code></p>
 <p>HTTP: <code>curl -s -X POST <span data-here="/audit">/audit</span> -d '{"text":"A $200,000 loan at 6% for 30 years costs $1,199.10 a month."}'</code></p>
 <footer class="muted"><p>In danger or thinking of harming yourself? Call or text <a href="tel:988">988</a> (US, 24/7), or <a href="https://findahelpline.com">find a line in your country</a>.</p>Checks arithmetic and formula application only, never whether a correct result is safe, lawful, or suitable. A verdict covers the checked claims, not the text around them.</footer>
 """
