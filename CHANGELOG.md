@@ -14,8 +14,15 @@ and the receipt format. See `docs/VERSIONING.md`.
   `tools/language_eval.py --set first|heldout|all` and `--residue [FILE ...]` (what nothing read, grouped: the growth
   loop). The `language` gate runs both sets. Held-out recall 37% → 96% (an upper bound, see the note), precision 97%,
   false BROKEN 0. `docs/BENCHMARK.md` has the language measure; `tests/test_language_phase2.py` (42). MEASURED.md,
-  measurement 16.
+  measurement 17.
 
+- Plain sentences (2026-12-19): two readers. `part_of` reads a part or multiple in words before a number ("half of 90 is
+  45", "two thirds of 90 = 60", "twice 7 is 14") and the question form ("is half of 90 45?", "is half of 90 is 40 true?").
+  `simple_interest` (slotfill.MONEY) reads I = P·r·t in any word order when the words "simple interest" are there,
+  including "Is the simple interest on $12,000 at 6% for 3 years $2,160?"; a question's quote keeps its "Is ... ?" so a host that
+  re-reads the quote alone reads the same claim. The structured-form template no longer drops a
+  word that acts on a lone number: "half of 90 workers is 40" offers `<Half of 90 workers>` = 40, not 90 = 40.
+  `tests/test_plain_sentences.py` (35). MEASURED.md, measurement 16.
 - The scribe tool's description now says how a packet takes each writer's value: the literal "<value>" in a step's
   spec, or a `claimed_value` field. Without it every cell reads UNCHECKED, and the description never said so
   (tool map review, 2026-12-19).

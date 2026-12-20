@@ -110,7 +110,7 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
   coverage 49.1% of attempted refutations (1,502 of 3,061) (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
 - Transparency layer live in production: the api reports issuer key ed25519:d198c25edae9e641, and seals are signed
   (COSE_Sign1) and logged on Rekor (checked 2026-12-19, index 4491260865).
-- Language plan (docs: MEASURED 13, 14, 16) is done through Phase 4: audit flags nine kinds, two labelled sets
+- Language plan (docs: MEASURED 13, 14, 17) is done through Phase 4: audit flags nine kinds, two labelled sets
   (`tools/language_eval.py --set all`, gate: 0 false BROKEN), `--residue` for the next rules. A third set, written by
   someone other than Claude after 2026-12-19, is the next clean measure.
 - Suite: 309 s on the cloud container (2026-12-19), against the 60 s rule above. Not yet split.

@@ -75,7 +75,7 @@ Pasted prose (`audit`) gets a coverage report: every sentence and clause is chec
 not read, verbatim. A flag names what arithmetic cannot settle and why, and never calls it wrong: a superlative, an
 unnamed or a named source, a citation, a date or a count no source here records, a time or acronym the text never
 fixes (CANNOT_CHECK), a hedge or an opinion (UNCHECKABLE). Measured on 120 labelled paragraphs with 0 false BROKEN
-(`tools/language_eval.py`, `MEASURED.md` measurement 16).
+(`tools/language_eval.py`, `MEASURED.md` measurement 17).
 
 ## What it checks, and what it does not
 

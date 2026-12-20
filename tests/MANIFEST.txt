@@ -275,3 +275,4 @@ test_negation_in_claim.py
 test_one_request.py
 test_seal_trace.py
 test_audit_questions.py
+test_plain_sentences.py

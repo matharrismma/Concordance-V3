@@ -417,6 +417,58 @@ def x_compound_interest_slots(text: str) -> List[Tuple[str, str, Dict[str, Any]]
     return out
 
 
+_SIMPLE = re.compile(r"\bsimple\s+interest\b", re.I)
+
+
+def x_simple_interest_slots(text: str) -> List[Tuple[str, str, Dict[str, Any]]]:
+    """Simple interest in any word order -> economics I = P·r·t (2026-12-19: "the simple interest on $12,000 at 6%
+    for 3 years is $2,160" reached nothing). The words "simple interest" are required, as "compound…" is for
+    compound growth. One rate %, one term, exactly two amounts: the claim is the one a claim verb introduces ("is",
+    "comes to", "=", "earns", "you get"; when both are, the one after the rate and term), or in a question that opens
+    with "is" the amount it ends on; the other is the principal. Anything more or less extracts nothing."""
+    out = []
+    for off, sent in _msentences(text):
+        kw = _SIMPLE.search(sent)
+        if not kw:
+            continue
+        nums = _mnumbers(sent)
+        rates = [n for n in nums if n["kind"] == "rate"]
+        terms = [n for n in nums if n["kind"] == "term"]
+        amounts = [n for n in nums if n["kind"] == "amount"]
+        if any(n["kind"] in ("monthly_rate", "monthly") for n in nums) or len(rates) != 1 or len(terms) != 1 \
+                or len(amounts) != 2:
+            continue
+        claims = [n for n in amounts if _SIMPLE_CLAIM_BEFORE.search(sent[:n["start"]])]
+        asked = None
+        if not claims and _ASKED.match(sent) and (text or "")[off + len(sent): off + len(sent) + 1] == "?":
+            last = max(nums, key=lambda n: n["start"])         # "Is the simple interest on $12,000 ... $2,160?"
+            claims = [last] if last in amounts and not sent[last["end"]:].strip() else []
+            asked = (len(sent) - len(sent.lstrip()), len(sent) + 1)
+        if len(claims) == 2:                                    # "the principal is $12,000 and the interest ... is $2,160"
+            after = max(rates[0]["start"], terms[0]["start"])
+            claims = [n for n in claims if n["start"] > after]
+        if len(claims) != 1:
+            continue
+        interest = claims[0]
+        p = next(n for n in amounts if n is not interest)
+        years = terms[0]["months"] / 12.0
+        if p["value"] <= 0 or years <= 0:
+            continue
+        spans = [(kw.start(), kw.end())] + [(n["start"], n["end"]) for n in (p, interest, rates[0], terms[0])]
+        if asked:
+            spans.append(asked)                                  # the quote keeps "Is ... ?", so it reads again alone
+        out.append((_mquote(text, off, sent, spans), "economics",
+                    {"ECON_VERIFY": {"principal": p["value"], "rate": rates[0]["value"] / 100.0, "time_years": years,
+                                     "claimed_simple_interest": interest["value"]}}))
+    return out
+
+
+_ASKED = re.compile(r"\s*(?:is|was|would|will|does|did)\b", re.I)
+_SIMPLE_CLAIM_BEFORE = re.compile(r"(?:\bis|\bwas|\bwill\s+be|\bwould\s+be|\bcomes?\s+(?:out\s+)?to|\bcame\s+to|"
+                                  r"\bworks?\s+out\s+to|\btotals?|\bearns?|\bearned|\bpays?|\bpaid|\byou(?:'ll)?\s+(?:get|earn|pay)|"
+                                  r"\bgives?|\byields?|\bsimple\s+interest\s+of|=|:)\s*" + _HEDGE_W + r"\$?\s*$", re.I)
+
+
 _LTV_KW = re.compile(r"\bltv\b|\bloan[-\s]to[-\s]value\b(?:\s+ratio)?", re.I)
 _LTV_LABELS = {"loan": re.compile(r"\b(?:loan|mortgage|borrow\w*|financ\w*|debt|owe[ds]?)\b", re.I),
                "value": re.compile(r"\b(?:property|home|hous\w*|place|building|apprais\w*|value[ds]?|worth|price[ds]?|"
@@ -532,6 +584,7 @@ MONEY = (
     ("ltv", x_ltv_slots),
     ("dscr", x_dscr_slots),
     ("compound_interest", x_compound_interest_slots),
+    ("simple_interest", x_simple_interest_slots),
 )
 
 

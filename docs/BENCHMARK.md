@@ -16,7 +16,7 @@ Four tiers, all labelled, FP and FN reported separately (a missed truth is never
 `tools/language_eval.py --set all` over two labelled sets of invented AI-style paragraphs (`data/language_eval.txt`,
 `data/language_eval_heldout.txt`; 120 paragraphs, 339 labels). It reports, per kind of flag, precision and recall;
 how many claims the text itself contradicts read BROKEN; **false BROKEN, which must be 0** (the `language` gate in
-`tools/check.py` fails otherwise); and how much of the text nothing read. Latest numbers: `MEASURED.md`, measurement 16.
+`tools/check.py` fails otherwise); and how much of the text nothing read. Latest numbers: `MEASURED.md`, measurement 17.
 Nobody else publishes what they did not check; this does, clause by clause.
 
 **Mutation evidence.** `tools/mutate.py --sample N` flips one operator token in N random verifier modules
