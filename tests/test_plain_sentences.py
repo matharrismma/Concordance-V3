@@ -48,6 +48,19 @@ def test_a_part_or_multiple_in_words_is_read(right, wrong):
     assert _verdict(wrong) == "BROKEN"
 
 
+@pytest.mark.parametrize("text", [
+    "Is half of 90 is 40 true?", "Is half of 90 40?", "Twice 7 is 15.",
+    "Is the simple interest on $12,000 at 6% for 3 years $2,160?",
+    "The principal is $12,000 and the simple interest at 6% for 3 years is $2,160.",
+])
+def test_each_quote_reads_again_on_its_own(text):
+    """A host re-reads a claim from its quote alone (concordance-2's candidate routing does): the quote of the question
+    form keeps its "Is ... ?", or the claim read in the sentence is lost when it is checked."""
+    for step in extract(text):
+        again = extract(step["claim"])
+        assert [s["spec"] for s in again] == [step["spec"]], (step["claim"], again)
+
+
 def test_the_question_quotes_the_claim_not_the_question_word():
     assert extract("Is half of 90 is 40 true?")[0]["claim"] == "half of 90 is 40"
     assert extract("Half of 90 is 40.")[0]["spec"]["params"]["expr_a"] == "90/2"

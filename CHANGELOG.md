@@ -8,9 +8,10 @@ and the receipt format. See `docs/VERSIONING.md`.
 - Plain sentences (2026-12-19): two readers. `part_of` reads a part or multiple in words before a number ("half of 90 is
   45", "two thirds of 90 = 60", "twice 7 is 14") and the question form ("is half of 90 45?", "is half of 90 is 40 true?").
   `simple_interest` (slotfill.MONEY) reads I = P·r·t in any word order when the words "simple interest" are there,
-  including "Is the simple interest on $12,000 at 6% for 3 years $2,160?". The structured-form template no longer drops a
+  including "Is the simple interest on $12,000 at 6% for 3 years $2,160?"; a question's quote keeps its "Is ... ?" so a host that
+  re-reads the quote alone reads the same claim. The structured-form template no longer drops a
   word that acts on a lone number: "half of 90 workers is 40" offers `<Half of 90 workers>` = 40, not 90 = 40.
-  `tests/test_plain_sentences.py` (30). MEASURED.md, measurement 16.
+  `tests/test_plain_sentences.py` (35). MEASURED.md, measurement 16.
 - One front door (2026-12-19): `deploy/Caddyfile.com.snippet` sends narrowhighway.com's `/` to V3 for every caller, not only
   browsers asking for HTML, and rewrites `/index.html` to `/`. curl, crawlers and link previews were getting the old landing.
 - Help first (2026-12-18): `audit()` adds `crisis: true` and `help` (the crisis words and two lines: 988, findahelpline.com)

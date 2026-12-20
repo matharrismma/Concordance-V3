@@ -439,9 +439,11 @@ def x_simple_interest_slots(text: str) -> List[Tuple[str, str, Dict[str, Any]]]:
                 or len(amounts) != 2:
             continue
         claims = [n for n in amounts if _SIMPLE_CLAIM_BEFORE.search(sent[:n["start"]])]
+        asked = None
         if not claims and _ASKED.match(sent) and (text or "")[off + len(sent): off + len(sent) + 1] == "?":
             last = max(nums, key=lambda n: n["start"])         # "Is the simple interest on $12,000 ... $2,160?"
             claims = [last] if last in amounts and not sent[last["end"]:].strip() else []
+            asked = (len(sent) - len(sent.lstrip()), len(sent) + 1)
         if len(claims) == 2:                                    # "the principal is $12,000 and the interest ... is $2,160"
             after = max(rates[0]["start"], terms[0]["start"])
             claims = [n for n in claims if n["start"] > after]
@@ -453,6 +455,8 @@ def x_simple_interest_slots(text: str) -> List[Tuple[str, str, Dict[str, Any]]]:
         if p["value"] <= 0 or years <= 0:
             continue
         spans = [(kw.start(), kw.end())] + [(n["start"], n["end"]) for n in (p, interest, rates[0], terms[0])]
+        if asked:
+            spans.append(asked)                                  # the quote keeps "Is ... ?", so it reads again alone
         out.append((_mquote(text, off, sent, spans), "economics",
                     {"ECON_VERIFY": {"principal": p["value"], "rate": rates[0]["value"] / 100.0, "time_years": years,
                                      "claimed_simple_interest": interest["value"]}}))
