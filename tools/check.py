@@ -110,7 +110,7 @@ GATES: List[Gate] = [
     Gate("closure", [PY, "tools/closure.py", *ENTRYPOINTS, "--lazy", "--src", "src/concordance_core"],
          "the core's lazy import closure within CORE_MODULES.txt", judge=_within_core),
     Gate("negations", [PY, "tools/negations.py"], "a sentence that denies a claim is never checked as asserting it"),
-    Gate("language", [PY, "tools/language_eval.py"], "no false BROKEN on the labelled AI-style paragraphs"),
+    Gate("language", [PY, "tools/language_eval.py", "--set", "all"], "no false BROKEN on the labelled AI-style paragraphs"),
     Gate("ruff", [PY, "-m", "ruff", "check", "src", "tools", "tests"], "the lint rules pyproject.toml selects"),
 ]
 

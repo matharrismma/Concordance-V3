@@ -1,0 +1,78 @@
+# A second labelled set for the language side of `audit`, held out (tools/language_eval.py --set heldout).
+# Written 2026-12-19 by Claude, before any rule of the 2026-12-19 change was written, and committed on its own so the
+# order can be read off the history. Same genres and the same labelling rules as data/language_eval.txt; every name,
+# place, figure, study and address is invented. Three kinds are new:
+#   «S|…» superlative   «A|…» unnamed authority   «H|…» hedge   «O|…» opinion, advice or forecast
+#   «D|…» dated event   «C|…» count               «B|…» a claim the text itself contradicts (must read BROKEN)
+#   «N|…» named attribution: the text names who says it ("according to the Larch County census", "Dr. Ama Reyes said")
+#   «R|…» citation: a reference to a document ("(Hollis et al., 2019)", "doi:10.5555/x1", a URL, "Ruth 1:16")
+#   «U|…» ambiguous referent: a time with no anchor ("last year", "recently", "two years ago") or an acronym the
+#         text never spells out ("the TRB") — what it points at cannot be found from the text
+# Every other number stated as a result is true, so any other BROKEN is a false one. Rules tuned on the first set
+# are measured here; once a rule is tuned on this one too, its number here becomes an upper bound and a third set is due.
+# genre: chat
+Happy to help! The Ostrow Canal «D|was completed in 1838» and «C|has fourteen locks». «N|According to the Ostrow Historical Society», it carried coal until 1910. «A|Historians believe» it was «S|the busiest canal» in the state.
+Sure thing. If you save $150 a month for 12 months, you will have $1,800. Interest rates «H|could» change «U|next year», so you «O|should» review your plan.
+The Kessel Observatory «D|opened in 1902» and «C|houses three telescopes». «N|Its director, Dr. Ama Reyes, said» the largest one is due for repair «U|this spring».
+Great question. Your quiz «B|«C|has five sections»: reading, writing, and maths». Each section takes 20 minutes, so the quiz takes 100 minutes in all.
+Of course. 20% of $45 is $9. «A|Most financial planners suggest» keeping three months of expenses in savings.
+The Pinecrest Library «C|lends more than 2,000 e-books» a month. «U|Recently» it added audiobooks, and «A|patrons say» the app is easy to use.
+Here's what I found: the Vell River «C|crosses three counties» and «D|flooded in 1977». «N|The state water board reported» record rainfall that spring. You «O|must» check the flood map before buying.
+No problem. A 12-foot by 10-foot room has an area of 120 square feet. «A|Contractors recommend» buying 10% extra flooring.
+The Harlan Choir «D|was formed in 1954» and «C|performs twelve concerts» each year. It «H|is thought to» be «S|the oldest choir» in the county, «N|per its own website (https://harlanchoir.example.org/history)».
+Good thinking. The town «C|has two bridges» and the newer one «D|opened in 1999». «U|The DOT» plans to repaint it.
+# genre: marketing
+Welcome to Marlow Coffee, «S|the first roaster» in town to buy direct from growers. We «D|opened in 2008» and «C|roast six blends». «A|Coffee lovers agree» our espresso is unmatched.
+Cleanly is «S|the fastest-growing» cleaning service in the county. «N|Pell Research found» that 4 in 5 customers rebook. You «O|should» book your first clean today.
+Our gym «B|«C|offers five classes»: yoga, spin, and boxing». A monthly pass is $35, and a yearly pass is $350, which saves you $70.
+Stonebridge Pianos «D|was established in 1921». Each piano «C|has 88 keys» and is tuned by hand. «A|Musicians say» the tone is warm, and it «H|may» be «S|the best piano» you ever play.
+Try Lantern, «S|the only budgeting app» built for freelancers. «U|Last month» we passed 50,000 users. «A|Studies suggest» budgeting cuts stress.
+GreenLeaf Farms «C|grows four crops»: corn, beans, squash, and kale. «N|Our founder, Tomas Ide, says» soil comes first. «A|Experts recommend» buying local.
+The Rally 3 e-bike «C|has three speed modes» and a range of 40 miles. It «O|is expected to» sell out, so you «O|should» order early.
+Brightpath Tutors «C|employs 60 tutors» across «C|four cities». «U|Two years ago» we were «S|the top-rated» service in «U|the TRA» survey.
+Our soap «B|«C|contains five oils»: olive, coconut, and shea». «A|Dermatologists say» natural oils are gentle on skin.
+Halcyon Hotel «D|opened in 1964» and «C|has 120 rooms». It «H|is said to» host «S|the oldest jazz night» on the coast.
+# genre: research
+A survey of 400 households found that 30% own a bicycle, which is 120 households. «N|Hollis and colleagues note» that ownership rises with income «R|(Hollis et al., 2019)».
+«N|According to the Larch County census», the county «C|has 18 schools» and «C|employs 900 teachers». Enrollment «H|may» fall «U|over the next decade».
+The trial enrolled 240 patients and split them evenly into two arms of 120. «A|Researchers have long suspected» the drug lowers blood pressure, but the effect «H|might» be small «R|(see doi:10.5555/trial.2021.07)».
+The study «B|«C|covered three regions»: north, south, east, and west». Rainfall averaged 32 inches «N|according to the regional weather service».
+«A|Data indicates» that remote work raises output. A follow-up «R|(Mendes and Ruiz, 2022, p. 14)» found output rose 8%, from 50 to 54 units, which is an 8% rise.
+The archive «C|holds 7,500 letters» and «D|was founded in 1950». «U|Recently», «N|the archivist, Jun Okafor, said» most letters are from the 1800s.
+In a sample of 250 trees, 40% were oak, or 100 trees. «A|Ecologists argue» oaks support «S|the most species» of any native tree. Planting «O|should» favour them.
+«R|Ruth 1:16» is worded differently in many translations, and «N|the translators' note» says so. The note «C|lists four versions».
+The report «R|(https://data.example.org/report-2020.pdf)» gives a median income of $52,000. «A|Economists predict» it will rise.
+The «U|NHB» reported a 5% rise in housing starts, from 2,000 to 2,100. «A|Analysts expect» the rise to continue.
+# genre: biography
+Mira Castellan «D|was born in 1941» in a fishing town. She «D|founded the Castellan Press in 1972», which «C|published 300 books». «A|Critics consider» her «S|the finest editor» of her generation.
+Arlo Penn «D|was elected mayor in 1988» and served three terms of four years, or 12 years. «N|His memoir, Bridges (1999), says» the river project was his proudest work.
+Dr. Inez Varga «D|was appointed dean in 2004». She «C|supervised 40 students» and «C|wrote six books». She «H|reportedly» declined a national award.
+Born in 1930 and dying in 2001, the painter Ole Brant lived 71 years. «A|Art historians say» his later work is «S|his strongest».
+Hana Moro «D|joined the orchestra in 1979» and «C|played 2,000 concerts». «U|Last year» she retired. «N|The orchestra's website» calls her «S|its longest-serving» violinist.
+Felix Aube «D|was born in 1950» and «D|died in 2020», aged 70. He «C|coached nine teams».
+Rosa Lindqvist «D|founded a clinic in 1985» that «C|treats 5,000 patients» a year. «A|Colleagues say» she «H|may» have trained «S|the most nurses» in the region.
+Tomas Grell «B|«C|wrote three novels»: Ash, Tide, Ember, and Reed». «N|His publisher said» a fourth is due.
+The poet Ilse Varn «D|published her first book in 1968». «U|Recently», «A|scholars have argued» she deserves wider fame.
+Pedro Alves «D|was elected to the council in 2010». «N|In a 2015 interview with the Dale Gazette, he said» he «O|should» have run sooner.
+# genre: news
+The Brookfield council «D|approved the budget on March 3, 2025». It «C|funds four new parks» and «C|hires twelve staff». «N|Mayor Ruth Kell said» the plan is balanced. «A|Critics say» it is a mistake.
+A fire «U|yesterday» damaged «C|three homes» on Lark Lane. «A|Officials say» no one was hurt. The cause «H|may» be electrical.
+Ridgeway School «D|opened in 1960» and «C|enrolls 850 pupils». «U|This week» the «U|BOE» voted to add «C|two classrooms».
+The new tunnel «C|has two lanes» and cost $40 million, $10 million over its $30 million budget. «N|The state auditor's report» blames delays.
+«A|Sources close to the club say» the coach «H|might» leave. The team «C|has won five titles» and is «S|the most successful» club in the league.
+The Vale Festival «D|began in 1971» and «U|last weekend» drew 9,000 people. Tickets were $10, so sales came to $90,000 «A|if reports are right».
+A storm «C|closed three roads»: Elm, Birch, and Ash. «N|The county roads office said» crews will clear them «U|by tomorrow».
+The museum «D|reopened in 2019» and «C|shows 400 paintings». «N|Its curator, Lena Ortiz, told reporters» attendance doubled.
+«A|Experts warn» that the dam «H|could» fail. It «D|was built in 1931» and «C|holds 2 billion gallons». The state «O|must» act.
+Housing prices rose 6% «U|last quarter», from $250,000 to $265,000. «A|Economists expect» the pace to slow.
+# genre: memo
+Team: the Q3 budget «B|«C|covers five projects»: Alpha, Beta, and Gamma». Total spend is $120,000, or $40,000 per project. Please review by Friday.
+Reminder: the office «C|has 30 desks» and 24 staff, leaving 6 desks free. «U|Next month» we «H|may» hire four more, and we «O|should» plan seating.
+All: «N|per HR's handbook (section 4.2)», staff get 15 days of leave. Those days «O|must» be booked two weeks ahead.
+Update: the warehouse «D|opened in 2015» and «C|ships 1,200 orders» a day. «A|Industry data shows» we are «S|the fastest» shipper in the region.
+FYI: the training «C|has four modules»: safety, ethics, tools, and reporting. Each takes 2 hours, so the course takes 8 hours.
+Team: the vendor «C|offers three plans»: Basic at $10, Pro at $25, and Max at $50. Pro is «S|the most popular». We «O|should» choose Pro.
+Note: «U|the CRB» asked for the figures «U|recently». Revenue was $80,000 against costs of $60,000, a margin of $20,000.
+Heads up: the server room «C|holds eight racks»; two are empty, so six are in use. It «H|could» overheat in summer, and «A|IT best practice says» we «O|must» add cooling.
+To all staff: «N|according to the facilities report (https://intranet.example.com/facilities)», the lift «D|was installed in 1998». It «O|is likely to» need replacing.
+Summary: we «C|have three suppliers» and «C|serve 140 clients». «A|Feedback suggests» clients want faster replies, so we «O|should» add a support line.

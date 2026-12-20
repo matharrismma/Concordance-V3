@@ -7,6 +7,9 @@ claims the text contradicts (labelled «B|…»): how many read BROKEN, and how 
 
     PYTHONPATH=src python tools/language_eval.py           # exit 1 on any false BROKEN
     PYTHONPATH=src python tools/language_eval.py --misses  # also list every miss and every extra flag
+    PYTHONPATH=src python tools/language_eval.py --set heldout   # the set written before the 2026-12-19 rules
+    PYTHONPATH=src python tools/language_eval.py --set all       # both; the gate runs this
+    PYTHONPATH=src python tools/language_eval.py --residue [FILE ...]   # what nothing read, grouped: the next rules
 """
 from __future__ import annotations
 
@@ -22,7 +25,9 @@ sys.path.insert(0, str(ROOT / "src"))
 from concordance_core.audit import audit  # noqa: E402
 from concordance_core.config import EngineConfig  # noqa: E402
 
-KINDS = {"S": "superlative", "A": "unnamed_authority", "H": "hedge", "O": "opinion", "D": "dated_event", "C": "count"}
+KINDS = {"S": "superlative", "A": "unnamed_authority", "H": "hedge", "O": "opinion", "D": "dated_event", "C": "count",
+         "N": "attribution", "R": "citation", "U": "ambiguous"}
+SETS = {"first": "language_eval.txt", "heldout": "language_eval_heldout.txt"}
 
 
 def parse(line: str):
@@ -46,9 +51,9 @@ def parse(line: str):
     return "".join(out), spans
 
 
-def load():
+def load(name: str = "first"):
     genre, items = "", []
-    for line in (ROOT / "data" / "language_eval.txt").read_text(encoding="utf-8").splitlines():
+    for line in (ROOT / "data" / SETS[name]).read_text(encoding="utf-8").splitlines():
         if line.startswith("# genre:"):
             genre = line.split(":", 1)[1].strip()
         elif line.strip() and not line.startswith("#"):
@@ -63,7 +68,7 @@ def _where(text: str, phrase: str, sentence: str) -> int:
     return p if p >= 0 else text.find(phrase)
 
 
-def main(show: bool) -> int:
+def main(show: bool, name: str = "first") -> int:
     cfg = EngineConfig(skip_schema_validation=True)
     tp = {k: 0 for k in KINDS.values()}
     fp = dict(tp)
@@ -73,7 +78,7 @@ def main(show: bool) -> int:
     asked = unasked = wrong_asks = 0
     asked_by = {}
     notes = []
-    items = load()
+    items = load(name)
     for n, (genre, text, spans) in enumerate(items, 1):
         r = audit(text, cfg, seal=False)
         labels = [(KINDS[k], s, e) for k, s, e in spans if k in KINDS]
@@ -120,15 +125,20 @@ def main(show: bool) -> int:
                 if c["status"] == "not_read":
                     not_read += 1
                     named += "nearest_domain" in c
-    print(f"language set: {len(items)} paragraphs, {sum(len(s) for _, _, s in items)} labels")
+    print(f"language set {name} ({SETS[name]}): {len(items)} paragraphs, {sum(len(s) for _, _, s in items)} labels")
     print(f"{'kind':<18}{'labels':>7}{'flags':>7}{'right':>7}{'precision':>11}{'recall':>8}")
-    for k in KINDS.values():
+    labelled = [k for k in KINDS.values() if tp[k] + fn[k]]
+    unlabelled = {k: fp[k] for k in KINDS.values() if k not in labelled and fp[k]}
+    for k in labelled:
         flags, labels_k = tp[k] + fp[k], tp[k] + fn[k]
         prec = f"{tp[k] / flags:.0%}" if flags else "-"
         rec = f"{tp[k] / labels_k:.0%}" if labels_k else "-"
         print(f"{k:<18}{labels_k:>7}{flags:>7}{tp[k]:>7}{prec:>11}{rec:>8}")
-    ta, fa, la = sum(tp.values()), sum(fp.values()), sum(tp.values()) + sum(fn.values())
+    ta, fa, la = (sum(tp[k] for k in labelled), sum(fp[k] for k in labelled),
+                  sum(tp[k] + fn[k] for k in labelled))
     print(f"{'all':<18}{la:>7}{ta + fa:>7}{ta:>7}{ta / max(ta + fa, 1):>11.0%}{ta / max(la, 1):>8.0%}")
+    if unlabelled:
+        print("kinds this set does not label (flags not scored): " + ", ".join(f"{k} {v}" for k, v in unlabelled.items()))
     print(f"contradicted claims: {broken_found} of {broken_expected} read BROKEN; false BROKEN: {false_broken}")
     print(f"clauses: {clauses}; not read: {not_read} ({not_read / max(clauses, 1):.0%}), of which {named} name a domain")
     print(f"questions: {asked} (" + ", ".join(f"{k} {v}" for k, v in sorted(asked_by.items())) + f"); broken or "
@@ -138,5 +148,47 @@ def main(show: bool) -> int:
     return 1 if false_broken else 0
 
 
+def _shape(clause: str) -> str:
+    """A clause's shape, for grouping the residue: its first verb-like word and whether it carries a number."""
+    words = re.findall(r"[A-Za-z][\w'’-]*|\d[\d,.]*%?", clause)
+    verb = next((w.lower() for w in words[1:] if re.fullmatch(r"[a-z]{3,}(?:s|ed)|is|are|was|were|has|have|had", w)
+                 and not w.lower().endswith("ss")), "-")
+    has_num = any(w[0].isdigit() for w in words)
+    return f"{verb}{' + number' if has_num else ''}"
+
+
+def residue(names, paths) -> int:
+    """The growth loop of the language plan (Phase 3): every clause that nothing read, grouped by the domain its words
+    name and by its shape, largest group first, so the next rule is written for the most common miss. Rules are
+    written by a person from this list and measured on a set written after them; nothing is generated here."""
+    cfg = EngineConfig(skip_schema_validation=True)
+    texts = [(n, t) for n in names for _, t, _ in load(n)]
+    texts += [(str(pth), para) for pth in paths
+              for para in re.split(r"\n\s*\n", Path(pth).read_text(encoding="utf-8")) if para.strip()]
+    groups = {}
+    total = 0
+    for src, text in texts:
+        r = audit(text, cfg, seal=False)
+        for row in (r.get("coverage") or {}).get("sentences") or []:
+            for c in row.get("clauses") or [row]:
+                if c["status"] != "not_read":
+                    continue
+                total += 1
+                dom = (c.get("nearest_domain") or {}).get("domain", "no domain")
+                groups.setdefault((dom, _shape(c["text"])), []).append(c["text"])
+    print(f"residue: {total} clauses nothing read, in {len(groups)} groups (domain named, verb + number)")
+    for (dom, shape), rows in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        print(f"{len(rows):>4}  {dom:<20} {shape}")
+        for x in rows[:3]:
+            print(f"        {x[:110]}")
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(main("--misses" in sys.argv))
+    if "--residue" in sys.argv:
+        extra = [a for a in sys.argv[sys.argv.index("--residue") + 1:] if not a.startswith("--")]
+        sys.exit(residue(list(SETS), extra))
+    name = sys.argv[sys.argv.index("--set") + 1] if "--set" in sys.argv else "first"
+    if name == "all":
+        sys.exit(max(main("--misses" in sys.argv, n) for n in SETS))
+    sys.exit(main("--misses" in sys.argv, name))

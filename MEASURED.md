@@ -1212,3 +1212,52 @@ re-reads each claim from its quote, and the claim was held unjudged there until 
 Limits: a part or multiple is read only with the number right before the claim verb, so "half of the 90 workers is 45"
 stays unread. Reported and hypothetical uses ("he said half of 90 is 40", "if half of 90 is 40, then") are read as
 claims, as the arithmetic readers already do.
+
+## The language side, Phase 2 and a held-out set: measurement 17 (2026-12-19, on c90b926 and this change)
+
+Three new kinds of flag, all CANNOT_CHECK, none ever a verdict on the claim: **attribution** (the text names its
+source: "according to the Larch County census", "Dr. Ama Reyes said", "per its own website"), **citation** (a
+reference to a document: "(Hollis et al., 2019)", a doi, a URL, "Ruth 1:16"; the engine fetches nothing, and a cited
+passage the host's shelf holds is checked only when its words are quoted) and **ambiguous** (a time the text never
+fixes, "last year", "two years ago", "recently", or an acronym it never spells out: the plan's stop rule, no guess and
+no rewrite). The readers of measurement 13 were widened along the misses it listed: an authority named by its trade
+or crowd ("Nutritionists recommend", "critics say", "sources close to the club say", "data shows"); a count after any
+verb in -s or -ed ("carries four lanes", "oversees 85 staff"), never a measure ("covers 400 square feet"); any -est
+superlative, "the leading", "most-read", a missing noun ("its longest-serving"); a dated event after any past tense
+with up to four words before the date ("was elected mayor in 1988", "approved the budget on March 3, 2025").
+
+`data/language_eval_heldout.txt` was written first (60 paragraphs, 195 labels, three new label kinds) and committed
+on its own (c90b926) before any of these rules. `tools/language_eval.py --set all`:
+
+| set | kind | labels | flags | right | precision | recall |
+|---|---|---:|---:|---:|---:|---:|
+| first (tuned on) | the six old kinds | 139 | 138 | 129 | 93% | 93% |
+| held out, before | all nine kinds | 189 | 74 | 70 | 95% | 37% |
+| held out, after | all nine kinds | 189 | 186 | 181 | 97% | 96% |
+| held out, after | attribution | 21 | 21 | 21 | 100% | 100% |
+| held out, after | citation | 5 | 6 | 5 | 83% | 100% |
+| held out, after | ambiguous | 21 | 21 | 21 | 100% | 100% |
+
+**False BROKEN: 0 on both sets**; contradicted claims 4 of 5 and 6 of 6 read BROKEN. Clauses nothing read: first set
+52 → 32 of 163 (20%), held-out set 95 → 22 of 168 (13%). On the first set, which labels none of the three new kinds,
+11 such flags are listed and not scored, and the 21 questions "asked about a phrase no label marks" are those 11
+plus the old kinds' extras. Opinion lost 0 and superlative 2: "the best value" and "the best bread" stay a
+judgement (opinion), as `tests/test_language_flags.py` pins, and the first set's labels call them superlatives.
+
+**The held-out number is an upper bound, not a clean one.** The set was written before the rules, but the first
+`--misses` run printed its misses beside the first set's, and the rules were written after reading both; the
+measured jump (37% → 96%) is therefore partly tuning. A third set, written after this change and preferably by a
+writer other than Claude, is the next clean measure. The capital rule costs recall on purpose: a capitalised word
+before a crowd is read as a name ("Yale scientists say", and so also "Art historians say" at the start of a sentence);
+that is where 5 of the held-out set's unnamed-authority labels are missed.
+
+**Phase 3, the growth loop:** `tools/language_eval.py --residue [FILE ...]` groups every clause nothing read, over
+both sets and any text files given, by the domain its words name and by its first verb and whether it carries a
+number, largest group first. On both sets: 54 clauses in 39 groups; the largest that carry a number are prices and
+savings ("Membership is $40 a month, or $400 a year … which saves you $80") and changes stated from-to with a
+percentage ("rose from 200 hours to 260 hours, a 30% increase"). Those are numeric readers, not language flags.
+
+Not built, and why: a pronoun with no antecedent (D4's third stop) needs a parse to know what came before; a
+sentence-opening "It"/"They" is almost always resolved by the previous sentence, and a rule would mostly be wrong. A
+URL is never fetched (the core makes no outbound call; an application in front of it may). A dependency parser stays
+out (plan, Phase 3: only when residue is dominated by split failures; it is not).

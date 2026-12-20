@@ -71,6 +71,12 @@ the edge of a band, the time a reply is stamped with, and how plain text is read
 Plain-language claims (`verify {claim: "…"}`) are checked only where an extractor recognises a tight span;
 compound sentences report the unchecked clause. Prefer packets.
 
+Pasted prose (`audit`) gets a coverage report: every sentence and clause is checked, declined, flagged or listed as
+not read, verbatim. A flag names what arithmetic cannot settle and why, and never calls it wrong: a superlative, an
+unnamed or a named source, a citation, a date or a count no source here records, a time or acronym the text never
+fixes (CANNOT_CHECK), a hedge or an opinion (UNCHECKABLE). Measured on 120 labelled paragraphs with 0 false BROKEN
+(`tools/language_eval.py`, `MEASURED.md` measurement 17).
+
 ## What it checks, and what it does not
 
 `capabilities` reports the live counts (today: 79 verifier modules, 433 named checks — finance, public
