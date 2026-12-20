@@ -1190,3 +1190,24 @@ every registered domain has a golden pair. `tools/unreached.py`: 0 gaps.
 Limits: only the cyclic and dihedral families. A claim written in another notation for the square's group (D8, for
 its order) is read as the octagon's group and would read BROKEN on a true claim; the packet must say D4. Symmetric
 groups, matrix groups and presentations are not here.
+
+## Plain sentences read: measurement 16 (2026-12-19)
+
+"Half of 90 is 40" and "the simple interest on $12,000 at 6% for 3 years is $2,160" reached no verifier, so a host that
+routes unread text elsewhere (concordance-2's ask door) answered them with a reading list, not a verdict. Two readers
+were added: `part_of` (half, third ... tenth, with a count, and double, twice, triple, thrice, quadruple, right before the
+number) and `simple_interest` (economics I = P·r·t; one rate, one term, two amounts, in any order).
+
+`tests/test_plain_sentences.py` (35): 17 pairs (10 part or multiple, 7 simple interest), each read by its reader, the right
+one HOLDS and its wrong twin BREAKS; 11 near misses extract nothing ("half of 90 workers is 40", "one and a half of 90
+is 45", "half of 8 + 1 = 5", "45%", a sentence without the words "simple interest", a missing term, three amounts, a
+monthly rate).
+
+`python tools/benchmark.py`: 1,916 cases, 0 FP, 0 FN, BANDS line unchanged (1,502 of 3,077). `tools/language_eval.py`:
+unchanged (precision 95%, recall 75%, false BROKEN 0): the 60 paragraphs carry no such sentence. `tools/negations.py`:
+24 of 24. Suite: 15,432 passed. A quote of the question form keeps its "Is ... ?" so it reads again on its own: concordance-2
+re-reads each claim from its quote, and the claim was held unjudged there until it did.
+
+Limits: a part or multiple is read only with the number right before the claim verb, so "half of the 90 workers is 45"
+stays unread. Reported and hypothetical uses ("he said half of 90 is 40", "if half of 90 is 40, then") are read as
+claims, as the arithmetic readers already do.
