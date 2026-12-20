@@ -74,7 +74,7 @@ deploy/           systemd unit (:8020), Caddy snippet, install.sh with gates and
 
 ```bash
 pip install -e ".[math,scribe,signing,time,dev]"
-PYTHONPATH=src python -m pytest -q -n auto               # ≤ 60 s, must be green (-m slow -n auto for the rest)
+PYTHONPATH=src python -m pytest -q -n auto               # ≤ 60 s, must be green (-m slow, one worker, for the rest)
 python tools/check.py                                    # every gate, the list CI runs: manifest, suite, benchmark
                                                          # (plain, --check, --json), schemas, vocab, unreached, closure,
                                                          # negations, ruff
