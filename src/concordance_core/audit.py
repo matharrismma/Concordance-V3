@@ -680,6 +680,80 @@ def _x_percent(text: str):
     return out
 
 
+# A PART OR A MULTIPLE IN WORDS (2026-12-19). "Half of 90 is 40" reached nothing: the grammar reads numbers and
+# operators, and "half of" is neither, so the sentence fell to the structured form, whose template dropped the word
+# and offered 90 = 40. The part or multiple must stand right before the number and the number right before the claim
+# verb ("half of 90 is 45", "two thirds of 90 = 60", "twice 7 is 14"); "half of 90 workers is 40", "half of 8 + 1"
+# and "one and a half of 90" stay unread, a miss and never a guess.
+_PARTS = {"half": (1, 2), "third": (1, 3), "quarter": (1, 4), "fourth": (1, 4), "fifth": (1, 5), "sixth": (1, 6),
+          "seventh": (1, 7), "eighth": (1, 8), "ninth": (1, 9), "tenth": (1, 10)}
+_PART_COUNT = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+               "eight": 8, "nine": 9}
+_MULTIPLES = {"double": 2, "twice": 2, "triple": 3, "thrice": 3, "quadruple": 4}
+_NUM_BODY = r"\$?\s*(?P<{}>\d[\d,]*(?:\.\d+)?(?:\s*(?:thousand|million|billion|trillion)\b)?)"
+_PART_HEAD = (r"(?:(?P<count>a|an|one|two|three|four|five|six|seven|eight|nine)[\s-]+)?(?P<part>half|"
+              r"(?:third|quarter|fourth|fifth|sixth|seventh|eighth|ninth|tenth)s?)\s+of\s+(?:the\s+number\s+)?")
+_MULT_HEAD = r"(?P<mult>double|twice|triple|thrice|quadruple)\s+(?:of\s+)?(?:the\s+number\s+)?"
+# the statement ("half of 90 is 45") or, after a leading "is", the question ("is half of 90 45?", "... equal to 45?")
+_PART_TAIL = (_NUM_BODY.format("base") + r"(?:\s*" + _EQ + r"\s+" + _HEDGE + _NUM_BODY.format("said")
+              + r"|(?<=\d)\s+(?:equal\s+to\s+)?" + _HEDGE + _NUM_BODY.format("asked") + r"\s*\?)")
+_PART_RX = re.compile(r"(?<![\w-])(?P<ask>is\s+)?" + _PART_HEAD + _PART_TAIL, re.I)
+_MULTIPLE_RX = re.compile(r"(?<![\w-])(?P<ask>is\s+)?" + _MULT_HEAD + _PART_TAIL, re.I)
+
+
+def _part_quote(text: str, m: re.Match):
+    """(quote, claimed) for a part/multiple match, or None: a question needs its "is", and "45%" is not 45."""
+    claimed = m.group("said") or m.group("asked")
+    if m.group("asked") and not m.group("ask"):
+        return None
+    if m.group("said") and _PERCENT_SIGN.match(text, m.end()):
+        return None
+    if m.group("asked") and re.search(r"%\s*\?$", m.group(0)):
+        return None
+    if not _q(text, m):
+        return None
+    start = m.end("ask") if m.group("said") and m.group("ask") else m.start()   # "is half of 90 is 40 true?"
+    return re.sub(r"\s+", " ", text[start:m.end()]).strip()[:160], claimed
+
+
+def _part_expr(times: int, base: float, den: int) -> str:
+    e = f"{base:.15g}"
+    e = e if times == 1 else f"{times}*{e}"
+    return e if den == 1 else f"{e}/{den}"
+
+
+def _x_part_of(text: str):
+    out = []
+    for m in _PART_RX.finditer(text):
+        if re.search(r"\band\s*$", text[:m.start()], re.I):
+            continue                                                  # "one and a half of 90" is not half of 90
+        part = m.group("part").lower()
+        count_w = (m.group("count") or "").lower()
+        if part.endswith("s"):
+            if count_w in ("", "a", "an", "one"):
+                continue                                              # "thirds of 90" names no count
+            part = part[:-1]
+        elif count_w not in ("", "a", "an", "one"):
+            continue                                                  # "two third of 90" is not read
+        qc = _part_quote(text, m)
+        if qc is None:
+            continue
+        count = _PART_COUNT.get(count_w, 1)
+        num, den = _PARTS[part]
+        out.append((qc[0], "mathematics",
+                    {"mode": "equality", "params": {"expr_a": _part_expr(count * num, _f(m.group("base")), den),
+                                                    "expr_b": f"{_f(qc[1]):.15g}", "claimed_literal": qc[1]}}))
+    for m in _MULTIPLE_RX.finditer(text):
+        qc = _part_quote(text, m)
+        if qc is None:
+            continue
+        k = _MULTIPLES[m.group("mult").lower()]
+        out.append((qc[0], "mathematics",
+                    {"mode": "equality", "params": {"expr_a": _part_expr(k, _f(m.group("base")), 1),
+                                                    "expr_b": f"{_f(qc[1]):.15g}", "claimed_literal": qc[1]}}))
+    return out
+
+
 def _x_gross_pay(text: str):
     out = []
     # A single descriptor word may sit between the count and "hours" — a real quote says
@@ -3553,11 +3627,12 @@ _EXTRACTORS: Tuple[Tuple[str, Callable], ...] = (
     ("kinematics", _x_kinematics),
     ("molar_mass", _x_molar_mass), ("element_fact", _x_element_fact),
     ("sequence_fact", _x_sequence_fact), ("primality", _x_primality), ("divisor_count", _x_divisor_count),
-    ("units_each", _x_each), ("list_count", _x_list_count), ("quotation", _x_quotation), ("percent", _x_percent),
+    ("units_each", _x_each), ("list_count", _x_list_count), ("quotation", _x_quotation), ("percent", _x_percent), ("part_of", _x_part_of),
     ("gross_pay", _x_gross_pay), ("annual_hourly", _x_annual_hourly),
     ("loan_payment", _MONEY["loan_payment"]), ("ltv", _MONEY["ltv"]), ("dscr", _MONEY["dscr"]),
     ("balance_sheet", _x_balance_sheet),
-    ("compound_interest", _MONEY["compound_interest"]), ("rule_of_72", _x_rule72),
+    ("compound_interest", _MONEY["compound_interest"]), ("simple_interest", _MONEY["simple_interest"]),
+    ("rule_of_72", _x_rule72),
     ("hourly_annual", _x_hourly_annual), ("math_constant", _x_math_constant),
     ("elapsed_years", _x_elapsed_years), ("day_of_week", _x_day_of_week),
     ("leap_year", _x_leap_year), ("nutrition_label", _x_nutrition),
@@ -3741,7 +3816,10 @@ def _as_expression(words: str) -> str:
     s = re.sub(r"(?<=\d)\s*x\s*(?=\d)", " * ", s, flags=re.I)
     kept = re.findall(r"\d+(?:\.\d+)?|[-+*/^()%]", s)
     if len(kept) == 1 and re.match(r"\d", kept[0]):
-        return kept[0]                                         # a lone number is already an expression
+        # A lone number is already an expression, unless a word stands before it: "half of 90" is not 90, and
+        # the template offered 90 = 40 for "half of 90 is 40" (2026-12-19). Words after it are units ("12 dollars").
+        before = re.split(r"\d", words, maxsplit=1)[0]
+        return "<" + re.sub(r"\s+", " ", words.strip()) + ">" if re.search(r"[^\W\d_]", before) else kept[0]
     # valid only when numbers and binary operators alternate (parentheses aside): "40 18.50 /" is not arithmetic
     core = [t for t in kept if t not in "()"]
     alternates = (len(core) >= 3 and all(bool(re.match(r"\d", t)) == (i % 2 == 0) for i, t in enumerate(core))
