@@ -642,17 +642,25 @@ def _x_quotation(text: str):
 _SMALL_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                 "ten": 10, "eleven": 11, "twelve": 12, "sixteen": 16, "twenty": 20, "twenty-four": 24}
 
+_EACH_EQ = (r"(?:" + _EQ + r"|totall?ing|(?:for|at|with)\s+a\s+total\s+(?:of|cost\s+of)|(?:comes?|came)\s+to|"
+            r"adds?\s+up\s+to|added\s+up\s+to|amounting\s+to|amounts?\s+to)")
+
+
 def _x_each(text: str):
     """"N units at $X each = $Y" — quantity times unit price. Unambiguous: the words name the
     relationship (a count, a per-item price, a claimed total). A descriptor of up to a few words may
     sit between the count and "at"; the price MUST carry a per-item marker (each / apiece / per
-    unit), so "50 brackets at $12.40 = $620" without "each" is left to the reader, not guessed."""
+    unit), so "50 brackets at $12.40 = $620" without "each" is left to the reader, not guessed. "@" is that marker
+    on its own ("40 chairs @ $125"). The total may be stated the way a quote or an invoice states it: "totaling",
+    "for a total of", "comes to", "adds up to", "amounting to" (2026-12-20: "40 chairs at $125 each, totaling
+    $5,500" read nothing, and "totals $5,500" read BROKEN)."""
     out = []
     for m in re.finditer(
-            r"(\d[\d,]*(?:\.\d+)?)\s+[a-z][a-z\- ]{0,24}?\s+at\s+\$?\s*(\d[\d,]*(?:\.\d+)?)"
-            r"\s*(?:each|apiece|a piece|/ea\b|per (?:unit|piece|part|item|ea))\b"
-            r"[^.\n]{0,20}?" + _EQ + r"\s*" + _NUM, text, re.I):
-        qty, unit, total = _f(m.group(1)), _f(m.group(2)), _f(m.group(3))
+            r"(\d[\d,]*(?:\.\d+)?)\s+[a-z][a-z\- ]{0,24}?\s*(?:\s+at\s+\$?\s*(\d[\d,]*(?:\.\d+)?)"
+            r"\s*(?:each|apiece|a piece|/ea\b|per (?:unit|piece|part|item|ea))\b|@\s*\$?\s*(\d[\d,]*(?:\.\d+)?)"
+            r"(?:\s*(?:each|apiece|/ea\b))?)"
+            r"[^.\n]{0,20}?" + _EACH_EQ + r"\s*" + _NUM, text, re.I):
+        qty, unit, total = _f(m.group(1)), _f(m.group(2) or m.group(3)), _f(m.group(4))
         out.append((_q(text, m), "mathematics",
                     {"mode": "equality", "params": {"expr_a": f"{qty}*{unit}", "expr_b": str(total)}}))
     return out
