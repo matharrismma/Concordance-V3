@@ -390,7 +390,9 @@ __HOST_LINKS__<h2>For developers and agents</h2>
 
 _FRONT_SCRIPT = r"""
 const KIND={superlative:'Superlative: "first", "only", "largest" need an exhaustive source',unnamed_authority:'Source invoked, none named',
-hedge:'Hedged: listed, not checkable',opinion:'Opinion: listed, not checkable',dated_event:'Date of an event: no source here dates it',count:'Count: no source here counts it'};
+hedge:'Hedged: listed, not checkable',opinion:'Opinion: listed, not checkable',dated_event:'Date of an event: no source here dates it',count:'Count: no source here counts it',
+attribution:'Named source: a reader can look it up; not held here',citation:'Citation: the document is not held here',
+ambiguous:'Points at a time or name the text never fixes'};
 const SENT={checked:'checked',declined:'declined (negated or reported)',cannot_check:"can't check",uncheckable:'opinion or hedge',not_read:'not read'};
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
 function fold(s){return (s||'').replace(/\s+/g,' ').trim();}

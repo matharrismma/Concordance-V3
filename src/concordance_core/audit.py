@@ -4051,10 +4051,27 @@ _UNNAMED_AUTHORITY = re.compile(
     r"recognized|recognised|established)\b"
     r"|\b(?:everyone|everybody)\s+knows\b"
     r"|\b(?:many|most)\s+people\s+(?:say|agree|know)\b", re.I)
+# An authority named only by its trade or its crowd ("Nutritionists recommend", "critics say", "art historians
+# agree", "data shows", "sources close to the club say", 2026-12-19): a plural of people, or data/evidence/feedback,
+# then a verb of saying or believing. The same word-before test as above leaves "Harvard nutritionists say" and "the
+# critics say" alone, and the plural must be a lowercase word (or open its sentence), so "the Smiths say" is a name.
+_TRADE_AUTHORITY = re.compile(
+    r"(?<![\w'’-])(?:(?:[Mm]any|[Mm]ost|[Ss]ome|[Oo]ther|[Ss]everal|[Mm]ost\s+[a-z]+)\s+)?(?:(?!(?:which|whose|that|and|but|or|if|so|as)\s)[A-Za-z][a-z]+\s+)?"
+    r"(?P<who>[A-Za-z][a-z]{2,}(?:ists|ysts|ians|ers|erts|ors|ics|ants|ents|ees|als|ives|ars|ies)|[Ll]ocals|[Oo]fficials|"
+    r"[Cc]olleagues|[Pp]atrons|[Cc]ritics|[Pp]eers|[Ff]ans|[Uu]sers|[Ss]ources(?:\s+close\s+to\s+(?:the\s+)?[a-z]+)?|"
+    r"[Dd]ata|[Ee]vidence|[Ff]eedback|(?:best\s+)?[Pp]ractice|[Ee]xperience)"
+    r"\s+(?:(?:have|has)\s+(?:long\s+)?)?(?:all\s+|generally\s+|widely\s+)?"
+    r"(?:say|says|said|agree|agrees|agreed|recommend|recommends|suggest|suggests|believe|believe[sd]|argue|argues|"
+    r"argued|warn|warns|warned|expect|expects|predict|predicts|consider|considers|suspect|suspects|suspected|"
+    r"claim|claims|insist|insists|indicates|shows|show)\b")
+_NOT_A_CROWD = frozenset("this his its was has does thus plus as us yes is bus gas less unless across always perhaps "
+                         "series news means analysis basis bonus campus census status focus process success access "
+                         "address business glass class".split())
 _NAMED_DET = frozenset("the this that these those our his her their its my your whose which".split())
 _OPENERS = frozenset("so and but or now today yes also well still then plus however indeed yet because since and, "
                      "actually honestly basically clearly obviously sadly fortunately unfortunately remember look "
-                     "listen hey".split())
+                     "listen hey recently lately meanwhile again often sometimes historically traditionally "
+                     "generally".split())
 _UNNAMED_REASON = ("rests on an unnamed authority ('{}'): it names no study, person or data that could be checked, "
                    "so it was not checked — it is not called wrong")
 
@@ -4077,6 +4094,29 @@ def _unnamed_authority_matches(text: str):
         phrase = re.sub(r"\s+", " ", m.group(0)).strip()
         out.append(({"phrase": phrase, "sentence": sentence, "status": "CANNOT_CHECK",
                      "reason": _UNNAMED_REASON.format(phrase)}, m))
+    for m in _TRADE_AUTHORITY.finditer(text or ""):
+        if any(x.start() < m.end() and m.start() < x.end() for _, x in out):
+            continue
+        words = m.group(0).split()
+        if (words[0].lower() in _NAMED_DET and words[0].lower() not in ("which", "whose")) or \
+                m.group("who").split()[0].lower() in _NOT_A_CROWD:
+            continue                                    # "the critics say", "this says": a determiner names them
+        if any(w[0].isupper() for w in words[1:]) or (
+                words[0][0].isupper() and words[0].lower() not in ("many", "most", "some", "other", "several")
+                and not m.group("who").startswith(words[0])):
+            continue                                    # "Pell Research found", "Yale scientists say": a name
+        before = re.split(r"[.!?;:\n]", text[max(0, m.start() - 60):m.start()])[-1].strip()
+        last = before.split()[-1] if before else ""
+        if last and ((last.lower() in _NAMED_DET and last.lower() not in ("which", "whose")) or last[0].isdigit()
+                     or (last[0].isupper() and last.lower().strip(",") not in _OPENERS)):
+            continue                                    # "Harvard nutritionists say", "the 40 critics said"
+        s0 = max((x.end() for x in _SENT_BREAK.finditer(text, 0, m.start())), default=0)
+        e = _SENT_BREAK.search(text, m.end())
+        sentence = re.sub(r"\s+", " ", text[s0:e.start() if e else len(text)]).strip()
+        phrase = re.sub(r"\s+", " ", m.group(0)).strip()
+        out.append(({"phrase": phrase, "sentence": sentence, "status": "CANNOT_CHECK",
+                     "reason": _UNNAMED_REASON.format(phrase)}, m))
+    out.sort(key=lambda x: x[1].start())
     return out
 
 
@@ -4106,12 +4146,19 @@ part parts chapter section paragraph item items row rows column columns term ter
 day days night nights decade decades century minute minutes hour hours season summer winter spring fall payment
 payments digit digits letter letters name names word words number numbers one ones two three few couple round
 draft version edition issue question questions point points example case cases instance option""".split())
+# 2026-12-19: any "-est" word (not one of _NOT_EST; "best"/"worst" stay a judgement, under opinion), "leading", "foremost", "top-rated" and the like,
+# "most-read"; the noun after it may be missing ("its longest-serving", "the most popular."); "the first X in town to".
+_NOT_EST = frozenset("""interest forest test honest modest rest request guest west nest chest harvest contest protest
+quest crest priest pest vest digest manifest arrest invest behest conquest midwest northwest southwest earnest unrest
+inquest attest detest suggest latest""".split())
 _SUPERLATIVE = re.compile(
     r"\b(?:the|" + _POSSESSIVE + r")\s+(?:(?:very|single|world['’]s|nation['’]s|country['’]s|state['’]s|region['’]s)\s+)?"
-    r"(?P<sup>only|sole|" + _SUP_EST + r"|most\s+[a-z]+|least\s+[a-z]+)\s+(?P<noun>[A-Za-z][\w\-]*)"
+    r"(?P<sup>only|sole|leading|foremost|(?:top|highest|best)-(?:rated|ranked|selling)|" + _SUP_EST +
+    r"|(?-i:[a-z]{2,}est)(?:-[a-z]+)?|most[-\s][a-z]+|least\s+[a-z]+)(?:\s+(?P<noun>[A-Za-z][\w\-]*))?(?![\w\-])"
     r"|\b" + _POSSESSIVE + r"\s+(?P<ord>first|last)\s+(?P<onoun>[A-Za-z][\w\-]*)"
-    r"|\bthe\s+(?P<ord2>first|last)\s+(?P<o2noun>[A-Za-z][\w\-]*)\s+(?:ever\b|to\s+[a-z]+|in\s+(?:history|the\s+"
-    r"(?:world|country|nation|state|region|county|city))\b|of\s+its\s+kind\b)"
+    r"|\bthe\s+(?P<ord2>first|last)\s+(?P<o2noun>[A-Za-z][\w\-]*)\s+(?:in\s+[a-z]+\s+)?(?:ever\b|to\s+[a-z]+|in\s+"
+    r"(?:history|the\s+(?:world|country|nation|state|region|county|city))\b|of\s+its\s+kind\b)"
+    r"|\bmost-[a-z]+\b"
     r"|\b(?:first[-\s]ever|unprecedented|record[-\s](?:high|low|breaking|setting)|all[-\s]time\s+(?:high|low))\b", re.I)
 _HEDGE_WORDS = re.compile(
     r"\b(?:may|might|could|possibly|perhaps|probably|reportedly|allegedly|supposedly|apparently|seemingly|"
@@ -4136,18 +4183,116 @@ _LANG_REASON["dated_event"] = ("states when something happened ('{}'), and no so
 _LANG_REASON["count"] = ("states how many ('{}'), and no source the engine holds counts it — it was not checked, and "
                          "it is not called wrong; a cited record of the count would settle it")
 _LANG_MONTHS = r"(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+# 2026-12-19: any past tense in -ed (and a few irregular ones), with up to four words between it and the date: "was
+# elected mayor in 1988", "founded a clinic in 1985", "approved the budget on March 3, 2025", "began in 1971".
 _DATED_EVENT = re.compile(
-    r"\b(?:founded|created|established|opened|built|incorporated|born|signed|passed|launched|formed|completed|"
-    r"chartered|enacted|ratified|dedicated|organi[sz]ed|elected|appointed|died|closed)\s+(?:in|on)\s+"
+    r"\b(?:[a-z]{2,}ed|built|born|began|begun|won|wrote|became|held|ran|sold|made|took|led|rebuilt|founded)"
+    r"(?:\s+(?![Ii]n\b|[Oo]n\b)[A-Za-z'’\-]+){0,4}?\s+(?:in|on)\s+"
     r"(?:(?:" + _LANG_MONTHS + r"\s+(?:\d{1,2}(?:st|nd|rd|th)?,?\s+)?)|(?:\d{1,2}(?:st|nd|rd|th)?\s+" + _LANG_MONTHS +
     r",?\s+))?(?:1[0-9]{3}|20[0-9]{2})\b")
 _LANG_COUNT_WORDS = (r"one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|"
                 r"thirty|forty|fifty|dozens|hundreds|thousands|millions")
+# 2026-12-19: any verb in -s or -ed (lowercase), a few irregular pasts and the plain forms after a plural subject,
+# then a count and its noun — "carries four lanes", "oversees 85 staff", "we roast six blends". A measure is not a
+# count ("covers 400 square feet", "takes 20 minutes"), and a verb that states a size, a price or a change is not
+# one either (_NOT_COUNT_VERB).
+_COUNT_VERB_PLAIN = (r"has|have|had|offer|serve|carry|employ|hold|own|run|operate|roast|grow|make|sell|ship|cover|"
+                     r"house|contain|include|stock|teach|train|treat|host|lend|publish|supply|manage|oversee|support|"
+                     r"wrote|won|held|grew|ran|built|sold|made|led|taught|bought|kept|oversaw")
+_NOT_COUNT_VERB = frozenset("""is was does says takes took costs cost lasts lasted weighs weighed measures measured averages
+averaged aged rose fell increased decreased saves saved earns earned pays paid needs needed uses used gets passed
+reached exceeds exceeded totals totaled totalled equals equalled ranks ranked scores scored lived means meant gives
+seems seemed lies lay stands stood sits sat runs ran rises falls drops dropped climbed climbs""".split())
+_COUNT_UNIT = frozenset("""square sq feet foot ft miles mile km kilometres kilometers meters metres metre meter inches
+inch yards yard minutes minute hours hour seconds second days day weeks week months month years year decades decade
+percent per degrees pounds lbs lb kg kilograms grams ounces oz tons tonnes times points dollars cents euros of and or
+to in on at by for from than""".split())
 _COUNT_CLAIM = re.compile(
-    r"\b(?:has|have|had|covers|covered|employs|employed|serves|served|contains|contained|spans|spanned|includes|"
-    r"included|houses|housed|operates|operated|owns|owned|counts|counted|numbers|numbered|enrolls|enrolled)\s+"
-    r"(?:(?:about|nearly|almost|over|roughly|some|more\s+than|fewer\s+than|at\s+least)\s+)?"
-    r"(?:\d[\d,]*(?:\.\d+)?|" + _LANG_COUNT_WORDS + r")\s+(?:[a-z][\w\-]*\s+)?(?=[a-z])[a-z][\w\-]*", re.I)
+    r"\b(?P<v>(?-i:[a-z]{2,}(?:s|ed))|(?-i:" + _COUNT_VERB_PLAIN + r"))\s+"
+    r"(?:(?:about|nearly|almost|over|roughly|some|more\s+than|fewer\s+than|at\s+least|up\s+to)\s+)?"
+    r"(?:\d[\d,]*(?:\.\d+)?(?:\s+(?:hundred|thousand|million|billion))?|" + _LANG_COUNT_WORDS +
+    r")\s+(?:(?P<adj>[a-z][\w\-]*)\s+(?!(?:and|or|of|to|in|on|at|by|for|from|than|across|with|each|a|the)\b))?"
+    r"(?=[a-z])(?P<noun>[a-z][\w\-]*)", re.I)
+# ── WHO SAYS IT, WHERE IT IS WRITTEN, AND WHAT IT POINTS AT (Phase 2 of the language plan, 2026-12-19) ─────────
+#   attribution  "according to the Larch County census", "Dr. Ama Reyes said", "per its own website": the text names
+#                its source. Named is better than unnamed — a reader can go and look — but the engine holds none of
+#                these sources, so the claim was not checked. CANNOT_CHECK.
+#   citation     "(Hollis et al., 2019)", "doi:10.5555/x", a URL, "Ruth 1:16": a reference to a document. The engine
+#                fetches nothing; a cited passage the host's shelf holds is checked only when its words are quoted.
+#                CANNOT_CHECK.
+#   ambiguous    "last year", "recently", "two years ago", or an acronym the text never spells out ("the TRB"): what
+#                it points at cannot be found from the text, so nothing it says can be held to a record. The plan's
+#                stop rule: no guess, no rewrite. CANNOT_CHECK.
+_SAY_VERB = (r"(?:said|says|say|reported|reports|found|finds|told(?:\s+reporters)?|notes?|noted|wrote(?=\s+that\b)|writes(?=\s+that\b)|stated|"
+             r"states|announced|announces|confirmed|confirms|calls(?!\s+for)|called(?!\s+for)|blames|blamed|"
+             r"estimated|estimates|argued|argues|concluded|concludes|explained|explains|added|adds|testified)\b")
+_NAMED_SUBJECT = (
+    r"(?:(?:Dr|Mr|Mrs|Ms|Prof|Mayor|Senator|Judge|Gov|Governor|Rev|Chief|Director|President)\.?\s+)?"
+    r"[A-Z][\w'’\-]+(?:\s+(?:(?:of|the|for|and|&)\s+)?[A-Z][\w'’\-]+){0,5}"
+    r"(?:\s+and\s+(?:colleagues|co-?authors|others|her\s+team|his\s+team|their\s+team))?"
+    r"|(?:(?i:the|its|his|her|our|their)|[A-Z]?[\w\-]+['’]s)\s+(?:[A-Za-z][\w'’\-]*\s+){0,4}?[a-z][\w'’\-]*"
+    r"|(?<![\w'’])(?:[Hh]e|[Ss]he)")
+_ATTRIBUTION = re.compile(
+    r"\b[Aa]ccording\s+to\s+(?!(?:many\s+|most\s+|some\s+)?(?:experts|studies|research|researchers|scientists|"
+    r"doctors|sources|reports)\b)[^,.;:()\n]{3,70}"
+    r"|\bper\s+(?:(?:its|his|her|their|our|the)\s+(?:own\s+)?[a-z][\w'’\-]*(?:\s+[a-z][\w'’\-]*)?|"
+    r"[A-Z][\w\-]*['’]s\s+[a-z][\w'’\-]*)(?:\s*\([^()\n]{1,40}\))?"
+    r"|(?P<subj>" + _NAMED_SUBJECT + r")(?:\s*,\s*[^,;!?\n]{2,40}?,)?\s+" + _SAY_VERB)
+_NOT_A_SOURCE = frozenset("it this that there which who what we you they i one each every some all none the a an its "
+                          "his her our their these those".split())
+_CITATION = re.compile(
+    r"\((?:see\s+)?[A-Z][\w'’\-]+(?:\s+(?:et\s+al\.?|and|&)(?:\s+[A-Z][\w'’\-]+)?)?,?\s+(?:1[5-9]|20)\d{2}[a-z]?"
+    r"(?:,\s*(?:p|pp)\.\s*\d+(?:[-–]\d+)?)?\)"
+    r"|\(?(?:see\s+)?\bdoi:\s*10\.\d{4,9}/[^\s)]+\)?"
+    r"|\bhttps?://[^\s)\]>\"']+[^\s)\]>\"'.,;:]"
+    r"|(?<![\w:])(?:[1-3]\s?)?(?!(?:At|By|Until|From|Before|After|Around|About|Since|Till|Page|Room|Gate|Psalm\s)\b)"
+    r"[A-Z][a-z]+\.?\s\d{1,3}:\d{1,3}(?:[-–]\d{1,3})?(?![\d:])")
+_RELATIVE_TIME = re.compile(
+    r"\b(?:(?:last|next|this|past|coming)\s+(?:year|month|week|weekend|quarter|spring|summer|autumn|fall|winter|"
+    r"decade|season|term|semester)"
+    r"|over\s+the\s+(?:next|past|last)\s+(?:few\s+|several\s+|\w+\s+)?(?:years?|months?|weeks?|decades?|days?)"
+    r"|(?:a|one|two|three|four|five|six|seven|eight|nine|ten|a\s+few|several|\d+)\s+(?:days?|weeks?|months?|"
+    r"years?|decades?)\s+ago"
+    r"|recently|lately|yesterday|tomorrow|the\s+other\s+day)\b", re.I)
+_ACRONYM = re.compile(r"(?<![\w&.-])(?:(?:the|The)\s+)?(?P<acr>[A-Z]{2,5})s?(?![\w&.-])")
+# Acronyms a reader of English is expected to know, and shapes that are not acronyms (roman numerals, shouting).
+_KNOWN_ACRONYMS = frozenset("""US USA UK EU UN AI CEO CFO COO CTO IT HR TV PC PDF URL DNA RNA NASA FBI CIA GDP OK AM PM
+BC AD BCE CE ID FAQ NGO MD PHD ATM VAT IRS FYI ASAP RSVP DIY USB GPS SMS PIN API CPU LED LCD HTML CSS PR MBA IQ ICU ER
+UV CO2 NATO WHO FDA EPA CDC IMF NBA NFL MLB NHL BBC CNN UFO COVID HIV AIDS ISBN DOI ZIP QA RD""".split())
+_ROMAN = re.compile(r"^[IVXLCDM]+$")
+
+
+def _acronym_defined(text: str, acr: str) -> bool:
+    """Whether the text spells out an acronym: "(ACR)" or "ACR (" beside it, or capitalised words whose initials
+    give it ("Tri-county Road Board"), skipping of/and/the/for."""
+    if re.search(r"\(\s*" + acr + r"s?\s*\)|\b" + acr + r"\s*\(", text):
+        return True
+    words = [w for w in re.findall(r"[A-Za-z][\w'’]*", text) if w.lower() not in ("of", "and", "the", "for", "on", "in")]
+    parts = [p for w in words for p in w.split("-")] if "-" in text else words
+    for seq in (words, parts):
+        initials = "".join(w[0] for w in seq)
+        caps = "".join(w[0] if w[0].isupper() else "." for w in seq)
+        if acr in caps or acr.upper() in initials.upper() and acr in caps.replace(".", ""):
+            if acr in caps:
+                return True
+    return False
+
+
+_LANG_REASON_MORE = {
+    "attribution": ("names its source ('{}'), so a reader can look it up — but the engine holds no copy of that "
+                    "source, so it was not checked, and it is not called wrong"),
+    "citation": ("cites a document ('{}'), and the engine fetches nothing — it was not checked, and it is not called "
+                 "wrong; quote the cited words and they can be held to the document"),
+    "citation_held": ("cites a passage ('{}') that the host's shelf holds — quote its words and they are checked "
+                      "against it; the reference alone was not checked"),
+    "ambiguous_time": ("points at a time the text never fixes ('{}'): no date anchors it, so nothing said about it can "
+                       "be held to a record — not checked, not called wrong"),
+    "ambiguous_acronym": ("uses an acronym the text never spells out ('{}'): which body it names cannot be found from "
+                          "the text, so nothing said about it can be held to a record — not checked, not called "
+                          "wrong"),
+}
+
+
 _ABBREV = frozenset("mr mrs ms dr prof sr jr st vs etc inc ltd co corp no fig approx est dept gen gov sen rep lt col "
                     "capt sgt mt ft jan feb mar apr jun jul aug sep sept oct nov dec e.g i.e a.m p.m u.s u.k".split())
 _SENT_END = re.compile(r"[.!?]+[\"'”’)\]]*(?=\s|$)|\n\s*\n|\n(?=\s*(?:[-*•]|\d+[.)])\s)")
@@ -4205,17 +4350,53 @@ def language_flags(text: str) -> List[Dict[str, str]]:
 
     for f, m in _unnamed_authority_matches(t):
         add("unnamed_authority", m, "CANNOT_CHECK", f["reason"])
+    for m in _ACRONYM.finditer(t):
+        acr = m.group("acr")
+        if acr in _KNOWN_ACRONYMS or _ROMAN.match(acr) or _acronym_defined(t, acr):
+            continue
+        if re.search(r"[A-Z]{2,}[\s,]+$", t[max(0, m.start() - 12):m.start()]) or re.match(r"[\s,]+[A-Z]{2,}\b",
+                                                                                         t[m.end():m.end() + 12]):
+            continue                                    # two capitalised words together: a heading, or shouting
+        add("ambiguous", m, "CANNOT_CHECK", _LANG_REASON_MORE["ambiguous_acronym"].format(m.group(0)))
+    for m in _ATTRIBUTION.finditer(t):
+        subj = (m.group("subj") or "").strip()
+        if subj:
+            first = subj.split()[0].lower().strip(",")
+            if (first in _NOT_A_SOURCE and len(subj.split()) == 1) or first in _OPENERS or first in (
+                    "it", "this", "that", "there", "which", "who", "what", "we", "you", "they", "i"):
+                continue
+        add("attribution", m, "CANNOT_CHECK", _LANG_REASON_MORE["attribution"].format(
+            re.sub(r"\s+", " ", m.group(0)).strip()))
+    for m in _CITATION.finditer(t):
+        ref = re.sub(r"\s+", " ", m.group(0)).strip()
+        held = None
+        if re.match(r"(?:[1-3]\s?)?[A-Z][a-z]+\.?\s\d", ref):
+            from . import library
+            held = library.passage(ref)
+        add("citation", m, "CANNOT_CHECK",
+            _LANG_REASON_MORE["citation_held" if held else "citation"].format(ref))
+    for m in _DATED_EVENT.finditer(t):
+        add("dated_event", m, "CANNOT_CHECK", _LANG_REASON["dated_event"].format(re.sub(r"\s+", " ", m.group(0))))
     for m in _SUPERLATIVE.finditer(t):
         noun = (m.group("onoun") or m.group("noun") or m.group("o2noun") or "").lower()
         if (m.group("ord") or m.group("sup")) and noun in _ORDINAL_NOUNS:
             continue
         if m.group("sup") and noun in _ORDINAL_NOUNS:
             continue
+        sup = (m.group("sup") or "").lower()
+        if sup.split("-")[0] in _NOT_EST or re.match(r"(?:most|least)\s+of$", sup):
+            continue                                    # "the interest", "the forest"; "the most of it"
+        if m.group("sup") and not noun and re.match(r"(?:leading|only|sole)$", sup):
+            continue                                    # "the only." stands for something said before
         add("superlative", m, "CANNOT_CHECK", _LANG_REASON["superlative"].format(re.sub(r"\s+", " ", m.group(0))))
-    for m in _DATED_EVENT.finditer(t):
-        add("dated_event", m, "CANNOT_CHECK", _LANG_REASON["dated_event"].format(re.sub(r"\s+", " ", m.group(0))))
     for m in _COUNT_CLAIM.finditer(t):
+        v, adj, noun = m.group("v").lower(), (m.group("adj") or "").lower(), m.group("noun").lower()
+        if v in _NOT_COUNT_VERB or v.endswith("ss") or adj in _COUNT_UNIT or (noun in _COUNT_UNIT and not adj):
+            continue
         add("count", m, "CANNOT_CHECK", _LANG_REASON["count"].format(re.sub(r"\s+", " ", m.group(0))))
+    for m in _RELATIVE_TIME.finditer(t):
+        add("ambiguous", m, "CANNOT_CHECK", _LANG_REASON_MORE["ambiguous_time"].format(re.sub(r"\s+", " ",
+                                                                                          m.group(0))))
     for m in _OPINION.finditer(t):
         add("opinion", m, "UNCHECKABLE", _LANG_REASON["opinion"].format(re.sub(r"\s+", " ", m.group(0))))
     for m in _HEDGE_WORDS.finditer(t):
@@ -4394,6 +4575,12 @@ _Q_FLAG = {
              "what makes you sure? If not, what would settle it?",
     "opinion": "'{sentence}' is a judgement ('{phrase}'). What facts would have to be true for it to follow, and "
                "which of them can be checked?",
+    "attribution": "'{phrase}': where exactly does that source say it — which page, record or recording — and does "
+                   "it say it in these words?",
+    "citation": "'{phrase}': what does that document say, word for word or figure for figure? Quote the line you "
+                "rely on, and it can be held to the claim.",
+    "ambiguous": "Which, exactly? '{phrase}' points at something the text never fixes. Give the date, or spell out "
+                 "the name, so a reader can find it.",
 }
 _Q_SETTLES = {
     "broken": "your own recomputation, set beside the one in the report",
@@ -4406,6 +4593,9 @@ _Q_SETTLES = {
     "count": "a cited record of the count",
     "hedge": "whether this is a claim at all",
     "opinion": "the facts the judgement rests on, which may be checkable",
+    "attribution": "the named source, read at the place cited",
+    "citation": "the cited line, quoted",
+    "ambiguous": "a date or a full name in place of the reference",
     "not_read": "a plain statement with its numbers, which a reader may then take up",
 }
 MAX_QUESTIONS = 12
@@ -4608,7 +4798,10 @@ def _audit(text: str, config, seal: bool = True, index: bool = True, card: bool 
     leftover = _material_fragments(norm, [s_["claim"] for s_ in steps], locate)
     # a date or a count that a reader took into a claim was read there; it is not also a claim nothing checked
     quoted = [re.sub(r"\s+", " ", s_["claim"] or "") for s_ in steps]
-    flags = [f for f in flags if not (f["kind"] in ("dated_event", "count") and any(f["phrase"] in q for q in quoted))]
+    # so is an acronym a check read as the thing it checked ("TLS 1.0 is deprecated"), and a reference a quotation
+    # check held its words to
+    flags = [f for f in flags if not (f["kind"] in ("dated_event", "count", "ambiguous", "citation")
+                                      and any(f["phrase"] in q for q in quoted))]
     cannot = [f for f in flags if f["status"] == "CANNOT_CHECK"]
     complete = not leftover and not governed and not cannot
     verdict = dres["verdict"]

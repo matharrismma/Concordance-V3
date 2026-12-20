@@ -5,6 +5,17 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- Language plan, Phases 2 to 4 (2026-12-19): `audit` flags three more kinds, all CANNOT_CHECK — `attribution` (a named
+  source), `citation` (author-year, doi, URL, chapter:verse; nothing is fetched) and `ambiguous` (a time with no anchor,
+  an acronym never spelled out) — each with a question back to the writer. The unnamed-authority, superlative, count
+  and dated-event readers are wider (trade and crowd names; any -s/-ed verb before a count, never a measure; any -est;
+  any past tense before a date). An acronym or reference a check read is not also flagged. A held-out set,
+  `data/language_eval_heldout.txt` (60 paragraphs, 195 labels), was committed before the rules;
+  `tools/language_eval.py --set first|heldout|all` and `--residue [FILE ...]` (what nothing read, grouped: the growth
+  loop). The `language` gate runs both sets. Held-out recall 37% → 96% (an upper bound, see the note), precision 97%,
+  false BROKEN 0. `docs/BENCHMARK.md` has the language measure; `tests/test_language_phase2.py` (42). MEASURED.md,
+  measurement 16.
+
 - One front door (2026-12-19): `deploy/Caddyfile.com.snippet` sends narrowhighway.com's `/` to V3 for every caller, not only
   browsers asking for HTML, and rewrites `/index.html` to `/`. curl, crawlers and link previews were getting the old landing.
 - Help first (2026-12-18): `audit()` adds `crisis: true` and `help` (the crisis words and two lines: 988, findahelpline.com)
