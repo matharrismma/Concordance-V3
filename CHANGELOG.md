@@ -5,6 +5,9 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- The scribe tool's description now says how a packet takes each writer's value: the literal "<value>" in a step's
+  spec, or a `claimed_value` field. Without it every cell reads UNCHECKED, and the description never said so
+  (tool map review, 2026-12-19).
 - One front door (2026-12-19): `deploy/Caddyfile.com.snippet` sends narrowhighway.com's `/` to V3 for every caller, not only
   browsers asking for HTML, and rewrites `/index.html` to `/`. curl, crawlers and link previews were getting the old landing.
 - Help first (2026-12-18): `audit()` adds `crisis: true` and `help` (the crisis words and two lines: 988, findahelpline.com)
