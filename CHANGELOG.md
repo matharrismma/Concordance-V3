@@ -5,6 +5,11 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A quote's total, said the way a quote says it (2026-12-20): the "N items at $X each" reader takes "totaling", "for a
+  total of", "comes to", "adds up to", "amounting to", and "@" as the per-item marker. An outside review found
+  "40 chairs at $125 each, totaling $5,500" read nothing while "totals $5,500" read BROKEN. Suite 15,331 passed;
+  benchmark 0 FP / 0 FN; language sets unchanged, 0 false BROKEN. `tests/test_audit_extract.py` (+6).
+
 - Front page names what `/mcp` serves: this engine's eight tools, by name (an outside review, 2026-12-20, found
   people reaching narrowhighway.com/mcp and expecting the whole house). `docs/BENCHMARK.md` says plainly that most
   cases are the engine's own regression set (the check tier's false goldens are kept only when already rejected), so
