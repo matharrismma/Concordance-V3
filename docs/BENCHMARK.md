@@ -24,5 +24,9 @@ and reports whether the benchmark or the per-domain tests go red. Equivalent mut
 string, a symmetric balance both sides of which are negated); the score is published in `MEASURED.md`
 rather than rounded up.
 
-**What it does not establish:** anything outside these packets. A verifier with a check no case reaches is
+**What it does not establish:** anything outside these packets. Most cases are the engine's own regression set:
+the check tier's false goldens are kept only when the engine already rejects them, and the domain and check tiers
+were written alongside the verifiers they test. So 0 FP / 0 FN here says the engine still does what it did, not how
+often it is right on documents nobody here wrote. That needs a blind set from outside, scored as three numbers:
+wrong claims caught, right claims wrongly rejected, and claims nothing read (the language measure's `not_read`). A verifier with a check no case reaches is
 unmeasured; `tools/harvest_goldens.py` and the mutation score are how that gap is found.

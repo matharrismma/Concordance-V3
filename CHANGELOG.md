@@ -10,6 +10,12 @@ and the receipt format. See `docs/VERSIONING.md`.
   "40 chairs at $125 each, totaling $5,500" read nothing while "totals $5,500" read BROKEN. Suite 15,331 passed;
   benchmark 0 FP / 0 FN; language sets unchanged, 0 false BROKEN. `tests/test_audit_extract.py` (+6).
 
+- Front page names what `/mcp` serves: this engine's eight tools, by name (an outside review, 2026-12-20, found
+  people reaching narrowhighway.com/mcp and expecting the whole house). `docs/BENCHMARK.md` says plainly that most
+  cases are the engine's own regression set (the check tier's false goldens are kept only when already rejected), so
+  0 FP / 0 FN is not accuracy on outside documents; the next measure is a blind outside set scored three ways.
+  Benchmark re-run: 1,916 / 0 FP / 0 FN.
+
 - Language plan, Phases 2 to 4 (2026-12-19): `audit` flags three more kinds, all CANNOT_CHECK — `attribution` (a named
   source), `citation` (author-year, doi, URL, chapter:verse; nothing is fetched) and `ambiguous` (a time with no anchor,
   an acronym never spelled out) — each with a question back to the writer. The unnamed-authority, superlative, count
