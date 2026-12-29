@@ -1261,3 +1261,23 @@ Not built, and why: a pronoun with no antecedent (D4's third stop) needs a parse
 sentence-opening "It"/"They" is almost always resolved by the previous sentence, and a rule would mostly be wrong. A
 URL is never fetched (the core makes no outbound call; an application in front of it may). A dependency parser stays
 out (plan, Phase 3: only when residue is dominated by split failures; it is not).
+
+## Prime counts past the sieve: measurement 18 (2026-12-29)
+
+`number_theory.prime_counting` counts the primes to 2e7. Past that it now holds a claimed count to the window a true
+count must lie in, |pi(x) - li(x)| < sqrt(x) ln(x) / 8 pi, up to x = 10^300.
+
+`tests/test_prime_count_window.py`: the published counts of primes up to 10^n for n = 8 to 29 (OEIS A006880), 22 counts,
+all fall inside; one count past either edge of each window reads MISMATCH. At four limits the sieve reaches, the count
+it gives is inside the window too.
+
+| x | window, either side of li(x) | as a share of the count |
+|---|---|---|
+| 10^12 | 1,099,403 | 2.9e-5 |
+| 10^18 | 1.65e9 | 6.7e-8 |
+| 10^24 | 2.20e12 | 1.2e-10 |
+
+Limits: the window refutes; it cannot confirm. A wrong count inside it is not caught, so inside reads PARTIAL and never
+HOLDS. The engine re-derives neither ground the window rests on: to 1.101e26 the zeros of zeta checked to height 3e12
+(Johnston, arXiv:2109.02249), past it the 2026 machine-checked proof of the Riemann hypothesis with Schoenfeld (1976).
+The benchmark gains no case: a true claim here reads PARTIAL, which its true/false tiers do not score.
