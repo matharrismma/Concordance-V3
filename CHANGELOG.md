@@ -5,6 +5,11 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A curve against its wave (2026-12-29): `elliptic_curves.curve_and_wave` checks, at one prime, a claimed count of points
+  on an elliptic curve over Q and the claimed coefficient of its modular form, exactly. Given the form as an eta product
+  it multiplies it out and compares the two sides with no theorem; without one it cites modularity (2001). Bad primes are
+  declined. Benchmark v2.13.0: 1,918 cases (+2 by hand), 0 FP, 0 FN. `tests/test_curve_and_wave.py`. MEASURED.md, measurement 19.
+
 - Prime counts past the sieve (2026-12-29): `number_theory.prime_counting` counted to 2e7 and declined past it. Now, to
   10^300, a claimed count is held to the window |pi(x) - li(x)| < sqrt(x) ln(x) / 8 pi. Outside reads BROKEN with the
   window. Inside reads PARTIAL, never HOLDS, because a count one off the true one is inside too. `data.rests_on` names

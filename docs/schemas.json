@@ -5809,6 +5809,18 @@
     "tolerance_relative",
     "torsion_order"
    ],
+   "curve_and_wave": [
+    "a_invariants",
+    "at_prime",
+    "claimed_point_count",
+    "claimed_wave_coefficient",
+    "eta_quotient",
+    "exact",
+    "from_curve",
+    "from_wave",
+    "point_count",
+    "rests_on"
+   ],
    "l_value": [
     "ERROR",
     "L1",
@@ -5850,6 +5862,15 @@
         "object"
        ]
       },
+      "at_prime": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
       "claimed_L1": {
        "type": [
         "number",
@@ -5878,6 +5899,15 @@
        ]
       },
       "conductor": {
+       "type": [
+        "number",
+        "string",
+        "boolean",
+        "array",
+        "object"
+       ]
+      },
+      "eta_quotient": {
        "type": [
         "number",
         "string",

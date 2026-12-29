@@ -19,10 +19,10 @@
 |---|---|---|
 | core modules reached from the 8 tools | 61 (23,486 lines) | lazy import closure, `tools/closure.py` |
 | verifier modules | 79 | distinct verifier modules registered (a module is one domain) |
-| named checks | 433 | named checks across modules (from each module's docstring list, else its verify_* functions) |
+| named checks | 434 | named checks across modules (from each module's docstring list, else its verify_* functions) |
 | domain names accepted | 199 | domain names the dispatcher accepts, aliases included |
 | MCP tools | 8 | verify, discern, find_verifier, seal_fetch, audit, scribe, capabilities, ledger_verify |
-| benchmark v2.12.0 | 1916 cases, 0 FP, 0 FN | `tools/benchmark.py --json` |
+| benchmark v2.13.0 | 1918 cases, 0 FP, 0 FN | `tools/benchmark.py --json` |
 
 ## Request path
 
