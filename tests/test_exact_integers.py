@@ -543,10 +543,21 @@ def test_the_critical_line_reads_a_real_height_as_before():
     assert verdict(_NT, {"NUM_VERIFY": {"critical_line_height": 100.25, "claimed_zeros_on_line": 30}}) == B
 
 
+def test_the_prime_count_window_rounds_its_own_real_edges():
+    spec = {"NUM_VERIFY": {"limit": 10 ** 12, "claimed_prime_count": 37607912018.5}}
+    assert verdict(_NT, spec) == E                           # past the sieve a float is refused, not rounded
+    assert verdict(_NT, {"NUM_VERIFY": {"limit": 10 ** 12, "claimed_prime_count": "37607912018.5"}}) == B
+    assert verdict(_NT, {"NUM_VERIFY": {"limit": 10 ** 12 + 0.5, "claimed_prime_count": 37607912018}}) == E
+
+
 def test_each_named_field_is_a_rounding_of_this_step_and_none_reads_a_spec_value():
     named = [f for f in json.loads((ROOT / "tests" / "integer_fields.json").read_text(encoding="utf-8"))["fields"]
              if f["site"].split(":", 1)[0] in FILES]      # step fix-b names others, in the other files
     assert sorted(f["site"] for f in named) == sorted([
+        "number_theory.py:_prime_count_window:int(mp.floor(li - half))#1",         # the window's own, 2026-12-29
+        "number_theory.py:_prime_count_window:int(mp.ceil(li + half))#1",
+        "number_theory.py:_prime_count_window:int(mp.nint(li))#1",
+        "number_theory.py:_prime_count_window:int(mp.floor(half))#1",
         "number_theory.py:_rs_z:int(a)#1", "number_theory.py:_count_above_np:math.ceil((b - start) / h)#1",
         "number_theory.py:_zeros_in_strip:int(T / 400)#1", "number_theory.py:_zeros_in_strip:round(N)#1",
         "number_theory.py:_zeros_on_line_checked:round(n_strip)#1",

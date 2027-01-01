@@ -20,7 +20,8 @@ ELLIPTIC_VERIFY packet shape:
      "claimed_L1": 0.253842, "claimed_analytic_rank": 0}            (either claim, or both)
 
 Checks: elliptic_curves.l_value — L(E,1) (and L'(E,1) for w = -1) against the claims, with the rank consequence
-and the theorem it rests on. Deterministic; sources: Cohen, A Course in Computational Algebraic Number Theory
+and the theorem it rests on; elliptic_curves.curve_and_wave — at one prime, the count of points on the curve and the
+coefficient of the modular form (the "wave") that goes with it, exact whole numbers. Deterministic; sources: Cohen, A Course in Computational Algebraic Number Theory
 §7 (the AFE); Kolyvagin, Gross–Zagier as cited in the result.
 """
 from __future__ import annotations
@@ -319,7 +320,116 @@ def verify_bsd_formula(spec: Dict[str, Any]) -> VerifierResult:
                          f"{', regulator ' + format(data['cited']['regulator'], '.10f') if rank == 1 else ''} cited from {source}); {data['theorem']}", data)
 
 
+_WAVE_MAX_COUNT = 100_000        # the largest prime the points are counted at (one pass over every x)
+_WAVE_MAX_EXPAND = 5_000         # the largest prime a given wave is multiplied out to
+
+
+def _eta_coefficient(parts: Dict[int, int], n: int) -> int:
+    """The coefficient of q^n in the product over d of eta(d z)^r = q^(d r / 24) prod_k (1 - q^(d k))^r, where the
+    leading powers add up to q^1. Each factor is multiplied in (or divided out, r < 0) by Euler's pentagonal series
+    prod_k (1 - q^k) = 1 - q - q^2 + q^5 + q^7 - ..., in whole numbers throughout."""
+    m = n - 1
+    f = [0] * (m + 1)
+    f[0] = 1
+    for d, r in parts.items():
+        terms, k = [], 1
+        while d * k * (3 * k - 1) // 2 <= m:
+            sign = -1 if k % 2 else 1
+            terms.append((d * k * (3 * k - 1) // 2, sign))
+            terms.append((d * k * (3 * k + 1) // 2, sign))
+            k += 1
+        for _ in range(abs(r)):
+            if r > 0:
+                for i in range(m, -1, -1):
+                    f[i] += sum(sg * f[i - e] for e, sg in terms if e <= i)
+            else:
+                for i in range(m + 1):
+                    f[i] -= sum(sg * f[i - e] for e, sg in terms if e <= i)
+    return f[m]
+
+
+def _read_eta(given: Any) -> Dict[int, int]:
+    """{d: r} from [[d, r], ...], held to weight 2 with leading term q^1: sum r = 4 and sum d r = 24."""
+    if not isinstance(given, (list, tuple)) or not 1 <= len(given) <= 12:
+        raise ValueError("eta_quotient must be a list of [d, r] pairs, such as [[1, 2], [11, 2]]")
+    parts: Dict[int, int] = {}
+    for pair in given:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError("eta_quotient must be a list of [d, r] pairs, such as [[1, 2], [11, 2]]")
+        d, r = _exact_integer(pair[0], "eta_quotient d"), _exact_integer(pair[1], "eta_quotient r")
+        if not 1 <= d <= 1000 or not 1 <= abs(r) <= 24 or d in parts:
+            raise ValueError("eta_quotient: each d is 1 to 1000 and given once, each r is 1 to 24 or its negative")
+        parts[d] = r
+    if sum(parts.values()) != 4 or sum(d * r for d, r in parts.items()) != 24:
+        raise ValueError("eta_quotient must have weight 2 and start at q: the r sum to 4 and the d*r sum to 24")
+    return parts
+
+
+def verify_curve_and_wave(spec: Dict[str, Any]) -> VerifierResult:
+    """A CURVE AND ITS WAVE AT ONE PRIME (2026-12-29). For an elliptic curve E over Q and a prime p of good reduction,
+    the points on E mod p are counted, #E(F_p), and p + 1 - #E(F_p) is the coefficient of q^p in the modular form of
+    E. Whole numbers on both sides, nothing rounded.
+
+    Without eta_quotient the coefficient is read off the count, and that they agree is a cited theorem (modularity:
+    Wiles 1995; Breuil, Conrad, Diamond, Taylor 2001, for every E over Q). With it, the form is also multiplied out
+    here, the two sides are compared, and no theorem is used. One prime shows agreement at that prime; it does not
+    show that the form belongs to the curve.
+      ELLIPTIC_VERIFY: {"a_invariants": [0,-1,1,-10,-20], "at_prime": 7, "claimed_point_count": 10,
+                        "claimed_wave_coefficient": -2, "eta_quotient": [[1,2],[11,2]]}   (either claim, or both)"""
+    name = "elliptic_curves.curve_and_wave"
+    try:                                   # inputs, then claimed results (THE RULE)
+        ainv = [_exact_integer(x, "a_invariants") for x in spec.get("a_invariants")]
+        p = _exact_integer(spec.get("at_prime"), "at_prime")
+        claims = {k: _claimed_integer(spec[k], k) for k in ("claimed_point_count", "claimed_wave_coefficient")
+                  if spec.get(k) is not None}
+        eta = _read_eta(spec["eta_quotient"]) if spec.get("eta_quotient") is not None else None
+    except (TypeError, ValueError) as e:
+        return error(name, str(e))
+    if len(ainv) != 5:
+        return error(name, "a_invariants must be five integers [a1,a2,a3,a4,a6]")
+    if not claims:
+        return na(name, "nothing claimed: give claimed_point_count and/or claimed_wave_coefficient")
+    if p > _WAVE_MAX_COUNT:
+        return na(name, f"at_prime {p} is past {_WAVE_MAX_COUNT}, the largest prime counted here")
+    if p < 2 or any(p % d == 0 for d in range(2, math.isqrt(p) + 1)):
+        return error(name, f"at_prime must be a prime: {p}")
+    if eta is not None and p > _WAVE_MAX_EXPAND:
+        return na(name, f"at_prime {p} is past {_WAVE_MAX_EXPAND}, the largest prime a given wave is multiplied out to")
+    disc = _c4_c6(*ainv)[2]
+    if disc == 0:
+        return error(name, "the discriminant is zero: not an elliptic curve")
+    if disc % p == 0:
+        return na(name, f"{p} divides this equation's discriminant: the match is stated at primes that do not; declined")
+    from_curve = _ap_good(p, *ainv)
+    count = p + 1 - from_curve
+    data: Dict[str, Any] = {"a_invariants": ainv, "at_prime": p, "point_count": count, "from_curve": from_curve,
+                            "from_wave": None, "exact": True, **claims}
+    problems = []
+    if eta is not None:
+        data["eta_quotient"] = [[d, r] for d, r in eta.items()]
+        data["from_wave"] = wave = _eta_coefficient(eta, p)
+        data["rests_on"] = "both sides computed here; no theorem is used"
+        if wave != from_curve:
+            problems.append(f"at {p} the wave's coefficient is {wave} and the curve gives {from_curve}: "
+                            f"this wave is not this curve's")
+    elif "claimed_wave_coefficient" in claims:
+        data["rests_on"] = ("the points are counted here; that p + 1 - count is the wave's coefficient is the modularity "
+                            "theorem (Wiles 1995; Breuil, Conrad, Diamond, Taylor 2001), cited")
+    else:
+        data["rests_on"] = "the points are counted here; no theorem is used"
+    if claims.get("claimed_point_count", count) != count:
+        problems.append(f"the curve has {count} points mod {p}, claimed {claims['claimed_point_count']}")
+    if claims.get("claimed_wave_coefficient", from_curve) != from_curve:
+        problems.append(f"the curve gives coefficient {from_curve} at {p}, claimed {claims['claimed_wave_coefficient']}")
+    if problems:
+        return mismatch(name, "; ".join(problems), data)
+    both = "; the wave, multiplied out here, gives the same" if eta is not None else ""
+    return confirm(name, f"{count} points mod {p}, so the coefficient is {p} + 1 - {count} = {from_curve}{both}; "
+                         f"{data['rests_on']}", data)
+
+
 _RULES = [
+    (lambda ev: "a_invariants" in ev and "at_prime" in ev, verify_curve_and_wave),
     (lambda ev: all(k in ev for k in ("a_invariants", "conductor", "root_number", "tamagawa_product", "torsion_order")), verify_bsd_formula),
     (lambda ev: all(k in ev for k in ("a_invariants", "conductor", "root_number")) and "tamagawa_product" not in ev, verify_l_value),
 ]
@@ -334,5 +444,5 @@ def run(packet: Dict[str, Any]) -> List[VerifierResult]:
 # clause that uses them and that no reader caught. Phrases of at most three words of three letters or more.
 VOCABULARY = (
     "elliptic curve", "bsd", "birch swinnerton", "swinnerton dyer", "rank the curve", "mordell", "weierstrass",
-    "rational points", "cremona",
+    "rational points", "cremona", "modular form", "points the curve",
 )

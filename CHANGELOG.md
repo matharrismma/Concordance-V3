@@ -5,6 +5,18 @@ and the receipt format. See `docs/VERSIONING.md`.
 
 ## Unreleased
 
+- A curve against its wave (2026-12-29): `elliptic_curves.curve_and_wave` checks, at one prime, a claimed count of points
+  on an elliptic curve over Q and the claimed coefficient of its modular form, exactly. Given the form as an eta product
+  it multiplies it out and compares the two sides with no theorem; without one it cites modularity (2001). Bad primes are
+  declined. Benchmark v2.13.0: 1,918 cases (+2 by hand), 0 FP, 0 FN. `tests/test_curve_and_wave.py`. MEASURED.md, measurement 19.
+
+- Prime counts past the sieve (2026-12-29): `number_theory.prime_counting` counted to 2e7 and declined past it. Now, to
+  10^300, a claimed count is held to the window |pi(x) - li(x)| < sqrt(x) ln(x) / 8 pi. Outside reads BROKEN with the
+  window. Inside reads PARTIAL, never HOLDS, because a count one off the true one is inside too. `data.rests_on` names
+  what the window stands on: to 1.101e26 the zeros checked to height 3e12 (Johnston, 2022), past it the 2026 Lean proof
+  of the Riemann hypothesis, cited and not re-run. A float is refused past the sieve. Benchmark cases unchanged.
+  `tests/test_prime_count_window.py`. MEASURED.md, measurement 18.
+
 - A quote's total, said the way a quote says it (2026-12-20): the "N items at $X each" reader takes "totaling", "for a
   total of", "comes to", "adds up to", "amounting to", and "@" as the per-item marker. An outside review found
   "40 chairs at $125 each, totaling $5,500" read nothing while "totals $5,500" read BROKEN. Suite 15,331 passed;

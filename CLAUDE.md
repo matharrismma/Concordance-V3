@@ -32,7 +32,7 @@ or vocabulary) enters this repo, its fixtures, its docs, or its examples. The fi
 - **A measurement is never served from the bucket.** `bucket.py` memoises verdicts for production; the suite
   (conftest), the benchmark, the coverage gate and the mutation tool all run with `CONCORDANCE_MEMO=0`. A gate
   that reads a memo measures nothing — the coverage gate dropped to 2/443 the first time this was forgotten.
-- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,916 cases, four tiers) fails on any
+- **Benchmark 0 false positives.** The plain `tools/benchmark.py` run (1,918 cases, four tiers) fails on any
   false positive or false negative; `--check` verifies that every registered domain has a golden pair;
   `tools/check.py` runs both. A verifier change
   that drops a case must be explained in `MEASURED.md`, not deleted from the data.
@@ -106,7 +106,7 @@ Changing a receipt field: `docs/SEAL_SPEC.md` / `RECEIPT_SPEC.md` first, then co
 ## State (keep this section current)
 
 - v3.0.0a2 tagged 2026-12-07 (a GitHub pre-release, on the owner's yes). CI green. 15,481 tests collected (217 behind `-m slow`).
-  Benchmark v2.12.0: 1,916 / 0 FP / 0 FN. Closure 61 modules.
+  Benchmark v2.13.0: 1,918 / 0 FP / 0 FN. Closure 61 modules.
 - Inverted reading landed: band()/bound(), refutations manifest, counterexamples, scribe narrow_way. Band
   coverage 49.1% of attempted refutations (1,502 of 3,061) (benchmark BANDS line); the rest are exact/boolean/symbolic by nature.
 - Transparency layer live in production: the api reports issuer key ed25519:d198c25edae9e641, and seals are signed

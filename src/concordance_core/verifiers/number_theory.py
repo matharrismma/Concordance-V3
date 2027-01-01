@@ -272,6 +272,61 @@ def verify_perfect_number(spec: Dict[str, Any]) -> VerifierResult:
     return mismatch(name, f"is_perfect({nf}) = {actual}, claimed {cl}", data)
 
 
+_SIEVE_CAP = 20_000_000            # up to here pi(x) is counted; past it a claim is held to a window
+_WINDOW_CHECKED_TO = 1101 * 10 ** 23   # 1.101e26: Johnston (2022), from the zeros checked to height 3e12
+_WINDOW_CAP = 10 ** 300            # past this a plain float cannot hold the count a reader is shown
+
+
+def _prime_count_window(name: str, x: int, claimed: Any, from_float: bool) -> VerifierResult:
+    """Past the sieve nothing is counted. A claimed pi(x) is held to the window a true count must lie in,
+    |pi(x) - li(x)| < sqrt(x) ln(x) / (8 pi) (Schoenfeld 1976, for every x >= 2657 if the Riemann hypothesis
+    holds). Outside it is a counterexample. Inside it has survived one refutation and is NOT shown to be the count, so
+    the result carries an incomplete `coverage` and the derivation reads PARTIAL, never HOLDS.
+
+    What the window rests on is named in `data.rests_on`, because the engine re-derives neither: up to 1.101e26 a
+    finite computation is enough (the zeros checked to height 3e12); past that it is the 2026 machine-checked proof
+    of the hypothesis. li is computed here to 20 digits past the units place, and the edges are whole numbers."""
+    if from_float:
+        return error(name, "past 2e7, send limit and claimed_prime_count as whole numbers (or their digits as text), "
+                           "not as floats: a float's own rounding can be wider than the window")
+    if x > _WINDOW_CAP:
+        return na(name, "limit exceeds 10^300, the largest this check holds a prime count to")
+    try:
+        import mpmath as mp
+    except ImportError:
+        return na(name, "past 2e7 a prime count is held to a window, which needs mpmath (the math extra)")
+    with mp.workdps(len(str(x)) + 20):
+        li = mp.li(x)
+        half = mp.sqrt(x) * mp.log(x) / (8 * mp.pi)
+        low, high = int(mp.floor(li - half)) + 1, int(mp.ceil(li + half)) - 1     # whole counts strictly inside
+        centre, width = int(mp.nint(li)), int(mp.floor(half))
+    checked = x <= _WINDOW_CHECKED_TO
+    rests_on = ("Schoenfeld's bound, for x up to 1.101e26 from the zeros of zeta checked to height 3e12 "
+                "(D. R. Johnston, Ramanujan J., 2022, arXiv:2109.02249); no proof of the Riemann hypothesis is used"
+                if checked else
+                "the Riemann hypothesis, by the machine-checked Lean proof of 2026 (L. Alpoge), through Schoenfeld, "
+                "Math. Comp. 30 (1976) 337-360; both cited, neither re-run here")
+    ground = ("by the zeros of zeta checked to height 3e12" if checked
+              else "by the cited 2026 proof of the Riemann hypothesis")       # first: a seal keeps 300 characters
+    whole = isinstance(claimed, int)
+    inside = whole and low <= claimed <= high
+    off = claimed - centre if whole else None
+    data = {"limit": x, "claimed": claimed, "li": centre, "method": "window, not a count", "rests_on": rests_on,
+            "band": {"what": "prime_count", "low": low, "high": high, "actual": centre, "claimed": claimed,
+                     "tolerance": width, "inside": inside, "off_by": off,
+                     "used": abs(off) / width if whole else None, "unit": ""}}
+    if inside:
+        data["coverage"] = {"complete": False, "unread": 1, "unit": "part",
+                            "left": [{"what": "the exact count", "why": "too many primes to count here"}]}
+        return confirm(name, f"{ground}: pi({x}) claimed {claimed} is inside the window [{low}, {high}] a true count must lie "
+                             f"in; not counted, so not shown to be the exact number", data)
+    data["counterexample"] = {"what": "prime_count", "claimed": claimed, "recomputed": centre, "band": [low, high],
+                              "off_by": off}
+    if not whole:
+        return mismatch(name, f"claimed pi({x}) = {claimed}, but a count of primes is a whole number", data)
+    return mismatch(name, f"{ground}: pi({x}) claimed {claimed} is outside the window [{low}, {high}] every true count lies in", data)
+
+
 def verify_prime_counting(spec: Dict[str, Any]) -> VerifierResult:
     """The Prime Number Theorem — the bridge from the primes to the logarithm.
 
@@ -280,6 +335,8 @@ def verify_prime_counting(spec: Dict[str, Any]) -> VerifierResult:
     is governed, in the large, by a continuous logarithm. This is the one calculation that joins
     number theory to the analytic (log) world — the seam analytic number theory lives on, and (by
     the Atlas's own topology) the single connection that closes its one irreducible void.
+
+    Past 2e7 the primes are not counted: the claim is held to a window (_prime_count_window).
     """
     import math
     name = "number_theory.prime_counting"
@@ -293,8 +350,8 @@ def verify_prime_counting(spec: Dict[str, Any]) -> VerifierResult:
         return error(name, str(e))
     if x < 2:
         actual = 0
-    elif x > 20_000_000:
-        return na(name, "limit exceeds the exact-sieve cap (2e7); the PNT is an asymptotic law")
+    elif x > _SIEVE_CAP:
+        return _prime_count_window(name, x, claimed, isinstance(given, float) or isinstance(given_claim, float))
     else:
         sieve = bytearray([1]) * (x + 1)
         sieve[0] = sieve[1] = 0
